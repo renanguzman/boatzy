@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import { Bell, CheckCheck, ChevronRight, X } from 'lucide-react';
 import NotificacaoItem from './NotificacaoItem';
 import { useNotificacoes } from './useNotificacoes';
-import { visualNotificacao, type Notificacao } from '@/lib/notificacoes/apresentacao';
+import { hrefNotificacao, visualNotificacao, type Notificacao } from '@/lib/notificacoes/apresentacao';
 import { useTextoNotificacao } from './useTextoNotificacao';
 
 /**
@@ -141,7 +141,7 @@ export default function SinoNotificacoes({ userId }: { userId: string }) {
         >
           <div className="flex items-start gap-3">
             <Link
-              href={toast.link ?? '/notificacoes'}
+              href={toast.link ? hrefNotificacao(toast.link) : '/notificacoes'}
               onClick={() => abrir(toast)}
               className="flex min-w-0 flex-1 items-start gap-3"
             >

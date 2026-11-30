@@ -405,6 +405,21 @@ técnicos: SPEC §20.4–20.5.
 - O avatar do cliente no `Header` abre um menu com **Minhas reservas**, **Minha conta** e **Sair**.
 - `/minhas-reservas`: o cliente vê todas as reservas que solicitou com status, dados do pedido,
   adicionais, total e a **resposta do gestor** (observação + data). Detalhes: SPEC §20.6.
+  **Reorganizada em 29/11/2026 (SPEC §111):**
+  - Duas seções em accordion: **"Próximas e pendentes"** (aguardando confirmação, aguardando pagamento e
+    confirmadas, aberta, da data mais próxima para a mais distante) e **"Histórico"** (concluídas, canceladas,
+    recusadas e expiradas, recolhida, da mais recente para a mais antiga), cada uma com contador. Com reserva
+    concluída ainda sem avaliação, o histórico mostra o selo "N para avaliar" mesmo fechado.
+  - **Filtro por situação** em chips roláveis no celular (Todas, Aguardando confirmação, Aguardando pagamento,
+    Confirmadas, Concluídas, Canceladas e recusadas), cada um com contador e escondido quando é zero.
+  - **"Ver mais"**: 10 por seção, mais 10 a cada clique, sem perder a posição. Filtro e quantidade ficam na URL, então
+    voltar do detalhe mantém a lista.
+  - **Card resumido**: foto, nome, local, data, pessoas, valor (selo "Pago" se pago pelo Boatzy) e situação. Uma faixa
+    aparece só quando há algo a fazer: **pagar até…** (botão Pagar), **cobrança adicional**, **avaliar** o passeio
+    concluído, ou o **recado do proprietário** (2 linhas). Rodapé com "Conversar com o dono" (com contador de não
+    lidas) e "Ver detalhes". No histórico o card é mais compacto.
+  - Adicionais, equipe, recado completo, cancelar e comprovante ficam em **Ver detalhes** (`/minhas-reservas/[id]`).
+    Os avisos do sino que apontavam para o card na lista agora abrem o detalhe da reserva.
 - `/minha-conta`: o cliente vê seus dados (avatar, nome, e-mail, "cliente desde", provedores de login vinculados) e **edita** nome, CPF (máscara + validação), celular (seletor de país + máscara) e **data de nascimento** (campo opcional, tipo data, sem restrição de idade — só valida que a data existe e não é futura). Tem também a seção **"Meu endereço"** (totalmente opcional): CEP, estado, município, bairro, logradouro, número e complemento — ao preencher o CEP os demais campos são autopreenchidos via ViaCEP (mesma lógica do cadastro de roteiro). Tem também a seção **"Notificações"** com o toggle **"Receber e-mail de notificação de novas conversas"** (padrão habilitado). Quando ativo, o usuário recebe **um e-mail agrupado** avisando de mensagens de chat não lidas — nunca um e-mail por mensagem: um job (Vercel Cron, a cada 5 min) aplica uma **janela anti-bombardeio** (envia após ~5 min sem novas mensagens, no máximo ~30 min) e junta tudo num único aviso via Resend. Detalhes: SPEC §21.4c. Também **altera a senha** — mas **apenas para contas criadas por e-mail** (exige a senha atual + nova senha forte com checklist); contas somente-SSO veem um aviso de que a senha é gerenciada pelo provedor. Detalhes: SPEC §20.6 / §Minha conta.
 
 #### ⛔ Descontinuado (12/10/2026) — Reserva de **embarcação** pelo site

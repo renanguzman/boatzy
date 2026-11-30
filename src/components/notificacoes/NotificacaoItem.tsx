@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { visualNotificacao, type Notificacao } from '@/lib/notificacoes/apresentacao';
+import { hrefNotificacao, visualNotificacao, type Notificacao } from '@/lib/notificacoes/apresentacao';
 import { useTextoNotificacao } from './useTextoNotificacao';
 
 /**
@@ -47,7 +47,7 @@ export default function NotificacaoItem({
   const classe = `flex items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50 ${naoLida ? 'bg-marinho/[0.04]' : ''}`;
 
   return n.link ? (
-    <Link href={n.link} onClick={() => onAbrir(n)} role="menuitem" className={classe}>
+    <Link href={hrefNotificacao(n.link)} onClick={() => onAbrir(n)} role="menuitem" className={classe}>
       {conteudo}
     </Link>
   ) : (

@@ -81,6 +81,28 @@
     },
     "chat": {
       "voltarReserva": "Voltar para a reserva"
+    },
+    "secaoProximas": "Próximas e pendentes",
+    "secaoHistorico": "Histórico",
+    "contadorSecao": "{count, plural, one {# reserva} other {# reservas}}",
+    "paraAvaliar": "{count, plural, one {# para avaliar} other {# para avaliar}}",
+    "verMais": "Ver mais ({count, plural, one {# restante} other {# restantes}})",
+    "semProximas": "Você não tem reservas próximas no momento.",
+    "filtroVazio": "Nenhuma reserva com esta situação.",
+    "limparFiltro": "Ver todas",
+    "recadoProprietario": "Recado do proprietário",
+    "avaliarTexto": "Como foi o passeio? Sua avaliação ajuda outros clientes.",
+    "avaliarBotao": "Avaliar",
+    "pago": "Pago",
+    "detalhes": "Ver detalhes",
+    "filtros": {
+      "rotulo": "Filtrar por situação",
+      "todas": "Todas",
+      "pendente": "Aguardando confirmação",
+      "aguardando_pagamento": "Aguardando pagamento",
+      "confirmada": "Confirmadas",
+      "concluida": "Concluídas",
+      "encerradas": "Canceladas e recusadas"
     }
   },
   "DetalheReserva": {

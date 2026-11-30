@@ -572,7 +572,11 @@ export default async function DetalheReserva({ reservaId: id, clienteId }: { res
             </section>
 
             {/* Avaliação (o componente já tem título e moldura) */}
-            {r.status === 'concluida' && <AvaliacaoReserva reservaId={r.id} avaliacao={avaliacao} />}
+            {r.status === 'concluida' && (
+              <div id="avaliacao" className="scroll-mt-24">
+                <AvaliacaoReserva reservaId={r.id} avaliacao={avaliacao} />
+              </div>
+            )}
 
             {/* Comunicações automáticas (lembretes, avisos e e-mails — SPEC §96) */}
             <ComunicacoesReserva

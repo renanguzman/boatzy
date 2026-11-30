@@ -278,7 +278,7 @@ async function enviarWhatsappLembrete(
     assunto: msg.template,
     destino: telefone,
     resumo: r.ok ? null : 'Envio por WhatsApp não concluído.',
-    provedor_id: r.ok ? r.ticketId : null,
+    provedor_id: r.ok ? (r.messageId ?? r.ticketId) : null,
     erro: r.ok ? null : r.error === 'no_provider' ? ERRO_WHATSAPP_SEM_PROVEDOR : r.error,
     tentativas: item.tentativas + 1,
     enviado_em: r.ok ? new Date().toISOString() : null,

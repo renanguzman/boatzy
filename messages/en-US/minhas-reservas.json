@@ -81,6 +81,28 @@
     },
     "chat": {
       "voltarReserva": "Back to the booking"
+    },
+    "secaoProximas": "Upcoming and pending",
+    "secaoHistorico": "History",
+    "contadorSecao": "{count, plural, one {# booking} other {# bookings}}",
+    "paraAvaliar": "{count, plural, one {# to review} other {# to review}}",
+    "verMais": "Show more ({count, plural, one {# left} other {# left}})",
+    "semProximas": "You have no upcoming bookings right now.",
+    "filtroVazio": "No bookings with this status.",
+    "limparFiltro": "Show all",
+    "recadoProprietario": "Message from the owner",
+    "avaliarTexto": "How was your trip? Your review helps other guests.",
+    "avaliarBotao": "Review",
+    "pago": "Paid",
+    "detalhes": "View details",
+    "filtros": {
+      "rotulo": "Filter by status",
+      "todas": "All",
+      "pendente": "Awaiting confirmation",
+      "aguardando_pagamento": "Awaiting payment",
+      "confirmada": "Confirmed",
+      "concluida": "Completed",
+      "encerradas": "Cancelled and declined"
     }
   },
   "DetalheReserva": {

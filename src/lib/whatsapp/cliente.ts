@@ -17,7 +17,8 @@ import { paraNumeroWhatsapp } from './telefone';
  *   POST {base}/template      — template sem variáveis
  *   POST {base}/templateBody  — template com `components` (body, header, botões)
  * Corpo: { number, isClosed, validateNumber, templateData: <payload da Cloud API da Meta> }.
- * Resposta de sucesso: { success: true, data: { message, ticketId } }.
+ * Resposta de sucesso: { success: true, data: { message, ticketId, info: { id: 'wamid…', message_status: 'accepted' } } }.
+ * "accepted" = a Meta aceitou na fila; a entrega é assíncrona e pode falhar depois (ver `consultarMensagemWhatsapp`).
  * Erros conhecidos (400): ERR_INVALID_TEMPLATE_DATA, ERR_INVALID_TEMPLATE_COMPONENTS,
  * ERR_INVALID_TEMPLATE_PARAMETER, ERR_MISSING_NUMBER_OR_BSUID; 401 = token inválido.
  *
@@ -50,7 +51,7 @@ export type EnviarTemplateInput = {
 };
 
 export type EnviarWhatsappResult =
-  | { ok: true; ticketId: string | null }
+  | { ok: true; ticketId: string | null; messageId: string | null }
   | { ok: false; error: string; status?: number };
 
 export const ERRO_WHATSAPP_SEM_PROVEDOR = 'Provedor de WhatsApp não configurado (RGCONTACT_API_URL / RGCONTACT_API_BEARER_TOKEN)';
@@ -101,7 +102,7 @@ export async function enviarTemplateWhatsapp(input: EnviarTemplateInput): Promis
       cache: 'no-store',
     });
     const texto = await res.text().catch(() => '');
-    let json: { success?: boolean; data?: { ticketId?: string | number }; error?: unknown; message?: unknown } | null = null;
+    let json: { success?: boolean; data?: { ticketId?: string | number; info?: { id?: string } }; error?: unknown; message?: unknown } | null = null;
     try {
       json = texto ? JSON.parse(texto) : null;
     } catch {
@@ -113,9 +114,31 @@ export async function enviarTemplateWhatsapp(input: EnviarTemplateInput): Promis
       return { ok: false, status: res.status, error: `rgcontact_${res.status}: ${String(detalhe).slice(0, 250)}` };
     }
     const ticketId = json?.data?.ticketId;
-    return { ok: true, ticketId: ticketId != null ? String(ticketId) : null };
+    return { ok: true, ticketId: ticketId != null ? String(ticketId) : null, messageId: json?.data?.info?.id ?? null };
   } catch (err) {
     const msg = err instanceof Error ? (err.name === 'TimeoutError' ? 'timeout' : err.message) : 'erro';
     return { ok: false, error: `rgcontact: ${msg}` };
+  }
+}
+
+/**
+ * Situação da mensagem no RG Contact (`GET {base}/getMessageByMessageId?messageId=<wamid>`), atualizada pelos
+ * webhooks de status da Meta. `ack` (convenção do ZPRO): -1 falhou · 0 pendente · 1 enviada · 2 entregue · 3 lida.
+ */
+export async function consultarMensagemWhatsapp(messageId: string): Promise<{ ack: number | null; status: string | null } | null> {
+  const base = process.env.RGCONTACT_API_URL?.replace(/\/+$/, '');
+  const token = process.env.RGCONTACT_API_BEARER_TOKEN;
+  if (!base || !token) return null;
+  try {
+    const res = await fetch(`${base}/getMessageByMessageId?messageId=${encodeURIComponent(messageId)}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      cache: 'no-store',
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { data?: { ack?: number; status?: string } };
+    return { ack: json.data?.ack ?? null, status: json.data?.status ?? null };
+  } catch {
+    return null;
   }
 }

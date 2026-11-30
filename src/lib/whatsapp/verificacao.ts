@@ -105,7 +105,7 @@ export async function enviarCodigoVerificacao(userId: string): Promise<EnviarCod
     console.error('[whatsapp/verificacao] envio', userId, erro);
     return { ok: false, error: 'envio_falhou' };
   }
-  await supabaseAdmin.from('verificacao_whatsapp').update({ ticket_id: r.ticketId }).eq('id', id);
+  await supabaseAdmin.from('verificacao_whatsapp').update({ ticket_id: r.messageId ?? r.ticketId }).eq('id', id);
 
   return {
     ok: true,

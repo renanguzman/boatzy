@@ -10120,7 +10120,13 @@ Sem URL/token, `enviarTemplateWhatsapp` não chama nada e devolve `{ ok:false, e
   payload da Cloud API da Meta. `validateNumber: false` é a recomendação do ZPRO para WABA (número exatamente como
   enviado, sem ajuste do 9º dígito). `isClosed: true` fecha o atendimento depois do envio (não ocupa a fila; resposta do
   cliente abre um novo).
-- Sucesso: `{ success: true, data: { message, ticketId } }`. O `ticketId` é gravado em `provedor_id` / `ticket_id`.
+- Sucesso: `{ success: true, data: { message, ticketId, info: { id: 'wamid…', message_status: 'accepted' } } }`. O
+  **wamid** (ou o ticketId, se não vier) é gravado em `provedor_id` / `ticket_id`. `accepted` = aceito na fila da Meta;
+  a entrega é assíncrona e pode falhar depois.
+- Situação: `GET {base}/getMessageByMessageId?messageId=<wamid>` → `data.ack` (-1 falhou · 0 pendente · 1 enviada ·
+  2 entregue · 3 lida), atualizado pelos webhooks de status da Meta no RG Contact. Helper `consultarMensagemWhatsapp`
+  (`cliente.ts`); ainda não há job que sincronize o status na linha do tempo. O código de erro da Meta não vem nessa
+  resposta (ver no atendimento do RG Contact ou no WhatsApp Manager).
 - Erros: 400 `ERR_INVALID_TEMPLATE_DATA` | `ERR_INVALID_TEMPLATE_COMPONENTS` | `ERR_INVALID_TEMPLATE_PARAMETER` |
   `ERR_MISSING_NUMBER_OR_BSUID`; 401 token inválido. Gravados como `rgcontact_<status>: <detalhe>`. Timeout 15 s.
 - **Não há webhook de status** (entregue/lida) documentado no ZPRO: "enviado" significa aceito pelo RG Contact. A Meta
@@ -10191,7 +10197,10 @@ Sem URL/token, `enviarTemplateWhatsapp` não chama nada e devolve `{ ok:false, e
 - `ComunicacoesReserva`: cliente e gestor passam a ver os itens de WhatsApp, exceto os `pendente_integracao`. O
   `assunto` (nome do template) só aparece para o admin. O destino continua mascarado (`•••• 5678`).
 - `scripts/whatsapp-teste.mjs`: `node --env-file=.env.local scripts/whatsapp-teste.mjs <numero> [template] [idioma]
-  [params…] [--codigo N] [--url sufixo] [--imagem URL]`. Imprime o payload e a resposta crua do RG Contact.
+  [params…] [--codigo N] [--url sufixo] [--imagem URL]` (template), `<numero> --texto "…"` (texto livre, só com a janela
+  de 24h aberta) e `--status <wamid>` (ack da entrega). Imprime o payload e a resposta crua do RG Contact.
+- 29/11/2026: teste com `lembrete_passeio_48h` (MARKETING, cabeçalho IMAGE) → `accepted`, mas `ack -1` (não entregue).
+  Imagem pública OK (200, image/jpeg); contato resolvido pela Meta sem o 9º dígito (`554899149452`).
 - Validação do token sem enviar mensagem: `GET {base}/listChannels` (só leitura) — em 29/11/2026 respondeu 200 com o
   canal `waba` `CONNECTED`.
 
@@ -10227,3 +10236,64 @@ Ligado por `WHATSAPP_RESERVAS_ATIVO=true`. Disparado em `after()`, junto dos e-m
   no idioma do cliente. Prazo em `formatarDataHora` (Brasília).
 - **Atalho `GET /pagar/[reservaId]`** (`src/app/pagar/[reservaId]/route.ts`): redireciona para `/reservas/<id>/pagar`
   (id que não é UUID vai para `/minhas-reservas`). Existe porque a Meta só aceita a variável no **final** da URL do botão.
+
+---
+
+## 111. Minhas reservas — seções, filtro, "Ver mais" e card resumido (29/11/2026)
+
+PRD §6.5 ("Menu do cliente + Minhas reservas"). Substitui a lista única de cards completos de `/minhas-reservas`.
+
+### 111.1 Arquivos
+- `src/app/minhas-reservas/page.tsx`: Server Component com `searchParams` (`Promise`).
+- `src/app/minhas-reservas/_lib/lista.ts` (puro): `STATUS_PROXIMAS` (`pendente`, `aguardando_pagamento`, `confirmada`),
+  `STATUS_HISTORICO` (`concluida`, `cancelada`, `recusada`, `expirada`), `FILTROS` (`todas`, `pendente`,
+  `aguardando_pagamento`, `confirmada`, `concluida`, `encerradas` = cancelada+recusada+expirada), `POR_PAGINA = 10`,
+  `lerFiltro`, `lerLimite` (múltiplo de 10, de 10 a 200), `statusDaSecao`, `hrefLista`.
+- `src/app/minhas-reservas/_components/CartaoReserva.tsx`: Server Component do card. Props `{ r, usuarioId, naoLidas,
+  avulsa, compacto? }`.
+
+### 111.2 URL e consultas
+- `?status=<filtro>&proximas=<n>&historico=<n>`. Os chips trocam o filtro e zeram as quantidades. O "Ver mais" soma 10
+  na seção. Links com `scroll={false}`.
+- Antes de listar: `expirarPedidosVencidosSemFalhar()` + `concluirReservasVencidas()` (lazy, como antes).
+- Resumo leve: `reserva.select('status, avaliacao ( id )').eq('cliente_id')`, usado em contadores de chips e seções,
+  "restantes" e "para avaliar" (concluída sem avaliação).
+- Por seção (só a parte visível): `in('status', statusDaSecao)`, `order(data_reserva)` (asc em próximas, desc no
+  histórico), depois `solicitado_em desc`, `range(0, limite-1)`. Select enxuto: pedido (`numero, status, expira_em,
+  valor_total`), roteiro (nome, município/UF, imagens), `avaliacao(id)`.
+- `resumoAvulsasPorReserva` e `chat_nao_lidas_por_gestor` só para as reservas visíveis.
+
+### 111.3 Seções (`<details>` nativo, sem JS)
+- "Próximas e pendentes": sempre aberta. Sem itens com o filtro "todas": vazio com "Explorar roteiros".
+- "Histórico": recolhido por padrão. Abre quando há filtro, quando não há próximas ou quando `historico > 10`. Selo
+  `paraAvaliar` no `summary`.
+- Seção cujo status não passa pelo filtro não aparece. Filtro sem resultado: "Nenhuma reserva com esta situação" e
+  "Ver todas".
+
+### 111.4 Card
+- O topo inteiro é link para o detalhe: foto (64 px no celular, 96×80 no desktop; 56 px no compacto), tipo, nome (2
+  linhas), local (fora do compacto), data curta (`weekday short, dd, mês short`, com ano quando não é o ano atual; `±N
+  dias` da flexibilidade), pessoas, valor (`pedido.valor_total` se pago ou aguardando, senão `total_estimado`) com "Pago"
+  e selo de status.
+- Faixas, só quando aplicável: aguardando pagamento → `pagueAte` + "Pagar {valor}" (`/reservas/<id>/pagar`); cobrança
+  avulsa aberta → `Cobranca.pendentes` + pagar (detalhe); concluída sem avaliação → `avaliarTexto` + "Avaliar"
+  (`/minhas-reservas/<id>#avaliacao`; `DetalheReserva` ganhou `id="avaliacao"`); recado do gestor (2 linhas, fora do
+  compacto, em pendente/aguardando/confirmada/recusada).
+- Rodapé: `ConversarDonoReserva` (variante `link`, com não lidas; desabilitado quando dono = cliente) + "Ver
+  detalhes". No compacto, o rodapé só aparece com mensagens não lidas.
+- Saíram da lista e continuam no detalhe: adicionais, desconto, equipe, recado completo, cancelar, comprovante.
+
+### 111.5 Links do sino — `hrefNotificacao(link)` (`src/lib/notificacoes/apresentacao.ts`)
+Os triggers gravam `/minhas-reservas#reserva-<id>`. `NotificacaoItem` e o toast do `SinoNotificacoes` reescrevem esse
+link para `/minhas-reservas/<id>`, porque o card pode não estar visível com paginação ou histórico recolhido. Vale
+também para avisos antigos; os triggers não mudaram.
+
+### 111.6 i18n
+`MinhasReservas.{secaoProximas, secaoHistorico, contadorSecao, paraAvaliar, verMais, semProximas, filtroVazio,
+limparFiltro, recadoProprietario, avaliarTexto, avaliarBotao, pago, detalhes, filtros.*}` em pt-BR, en-US e es.
+
+### 111.7 Validação
+`tsc`, `eslint` e `i18n:verificar` limpos. Sem login, a rota redireciona para `/entrar`. O card e as seções foram
+renderizados numa rota temporária (já removida) com dados fictícios, em 390 px e 1100 px: sem erros no console e sem
+corte ou sobreposição. **Não exercitado:** a página logada contra o banco (consultas por seção, contadores, "Ver
+mais").

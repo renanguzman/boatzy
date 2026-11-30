@@ -62,3 +62,12 @@ export function tituloNotificacao(n: Pick<Notificacao, 'tipo' | 'titulo' | 'quan
   return n.titulo;
 }
 
+
+/**
+ * Avisos antigos (e os triggers) apontam para o card na lista — `/minhas-reservas#reserva-<id>`. Com a
+ * lista paginada e o histórico recolhido (SPEC §111) o card pode não estar na tela: vai direto ao detalhe.
+ */
+export function hrefNotificacao(link: string): string {
+  const m = /^\/minhas-reservas#reserva-([0-9a-f-]{36})$/i.exec(link);
+  return m ? `/minhas-reservas/${m[1]}` : link;
+}
