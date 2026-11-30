@@ -69,6 +69,7 @@ export type OperadorPerfilConteudo = {
 /** Linha do tempo de comunicações da reserva (SPEC §96). */
 export type ComunicacaoPapel = 'cliente' | 'gestor';
 export type ComunicacaoCanal = 'email' | 'notificacao' | 'whatsapp';
+export type VerificacaoWhatsappStatus = 'enviado' | 'falhou' | 'verificado' | 'substituido';
 export type ComunicacaoStatus = 'agendado' | 'enviado' | 'falhou' | 'dispensado' | 'pendente_integracao';
 /** Documentos da embarcação e do condutor (SPEC §95). */
 export type DocumentoTipo = 'tie' | 'tiem' | 'dpem' | 'prpm' | 'cha' | 'cir' | 'outro';
@@ -426,6 +427,9 @@ export type Database = {
           notif_email_conversas: boolean;
           idioma: string | null;
           chat_aviso_ciente_em: string | null;
+          /** Celular confirmado por código no WhatsApp (SPEC §110) — verificado quando === phone. Só o servidor grava. */
+          phone_verificado: string | null;
+          phone_verificado_em: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -449,6 +453,8 @@ export type Database = {
           notif_email_conversas?: boolean;
           idioma?: string | null;
           chat_aviso_ciente_em?: string | null;
+          phone_verificado?: string | null;
+          phone_verificado_em?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -472,6 +478,8 @@ export type Database = {
           notif_email_conversas?: boolean;
           idioma?: string | null;
           chat_aviso_ciente_em?: string | null;
+          phone_verificado?: string | null;
+          phone_verificado_em?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -2561,6 +2569,53 @@ export type Database = {
             columns: ['reserva_id'];
             isOneToOne: false;
             referencedRelation: 'reserva';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      // Códigos de verificação do celular por WhatsApp (SPEC §110) — só o servidor acessa.
+      verificacao_whatsapp: {
+        Row: {
+          id: string;
+          user_id: string;
+          telefone: string;
+          codigo_hash: string;
+          expira_em: string;
+          tentativas: number;
+          status: VerificacaoWhatsappStatus;
+          erro: string | null;
+          ticket_id: string | null;
+          verificado_em: string | null;
+          criado_em: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          telefone: string;
+          codigo_hash: string;
+          expira_em: string;
+          tentativas?: number;
+          status?: VerificacaoWhatsappStatus;
+          erro?: string | null;
+          ticket_id?: string | null;
+          verificado_em?: string | null;
+          criado_em?: string;
+        };
+        Update: {
+          codigo_hash?: string;
+          expira_em?: string;
+          tentativas?: number;
+          status?: VerificacaoWhatsappStatus;
+          erro?: string | null;
+          ticket_id?: string | null;
+          verificado_em?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'verificacao_whatsapp_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
             referencedColumns: ['id'];
           },
         ];

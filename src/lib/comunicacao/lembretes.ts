@@ -7,6 +7,9 @@ import { montarLembreteCliente, montarLembreteGestor } from '@/lib/emails/lembre
 import { ERRO_SEM_PROVEDOR } from './registrar';
 import { agendaLembretes, MARCOS_LEMBRETE, somarDiasISO, type MarcoLembrete } from './agenda';
 import { carregarDadosPasseio, carregarExtras, type DadosPasseio, type ExtrasPasseio } from './dados-passeio';
+import { enviarTemplateWhatsapp, ERRO_WHATSAPP_SEM_PROVEDOR } from '@/lib/whatsapp/cliente';
+import { paraNumeroWhatsapp } from '@/lib/whatsapp/telefone';
+import { lembreteCliente, lembreteGestor } from '@/lib/whatsapp/templates';
 import type { ComunicacaoPapel } from '@/types/supabase';
 
 /**
@@ -15,7 +18,8 @@ import type { ComunicacaoPapel } from '@/types/supabase';
  * do marco (D-1 / H-3, ver `agenda.ts`) está aberta, envia ao cliente e ao gestor:
  *   - e-mail (Resend), registrado em `reserva_comunicacao`;
  *   - aviso no sino (`notificacao` tipo `lembrete_passeio` — o trigger registra na linha do tempo);
- *   - WhatsApp: ainda sem integração — o item fica `pendente_integracao` (só o admin vê).
+ *   - WhatsApp (RG Contact, SPEC §110): template de lembrete, com a mesma idempotência do e-mail,
+ *     quando `WHATSAPP_LEMBRETES_ATIVO=true`. Desligado, o item fica `pendente_integracao`.
  *
  * Idempotência: a chave 'lembrete:<reserva>:<marco>:<papel>:<canal>' é única. O e-mail é
  * "reservado" (status `agendado`) antes do envio; falha volta como `falhou` e é tentada de novo
@@ -28,11 +32,15 @@ const MAX_TENTATIVAS = 3;
 const AGENDADO_TRAVADO_MS = 10 * 60_000;
 const PAPEIS: ComunicacaoPapel[] = ['cliente', 'gestor'];
 
+/** Liga o envio real dos lembretes por WhatsApp — só depois dos templates aprovados na Meta (SPEC §110.3). */
+const whatsappLembretesAtivo = () => process.env.WHATSAPP_LEMBRETES_ATIVO === 'true';
+type Canal = 'email' | 'whatsapp';
+
 type Motivo = 'confirmada_tarde' | 'janela_perdida' | 'sem_contato';
 
 export type ResultadoLembretes = { reservas: number; enviados: number; falhas: number; dispensados: number };
 
-const chave = (reservaId: string, marco: MarcoLembrete, papel: ComunicacaoPapel, canal: 'email' | 'whatsapp') =>
+const chave = (reservaId: string, marco: MarcoLembrete, papel: ComunicacaoPapel, canal: Canal) =>
   `lembrete:${reservaId}:${marco}:${papel}:${canal}`;
 const tipoLembrete = (marco: MarcoLembrete) => `lembrete_${marco}`;
 
@@ -88,30 +96,34 @@ async function processarReserva(d: DadosPasseio, agora: Date, resultado: Resulta
     extras ??= await carregarExtras(d);
     for (const papel of PAPEIS) {
       await avisarNoSino(d, marco, papel);
-      await registrarWhatsappPendente(d, marco, papel, inicio);
-      const r = await enviarEmailLembrete(d, marco, papel, extras, inicio);
-      if (r === 'enviado') resultado.enviados++;
-      else if (r === 'falhou') resultado.falhas++;
-      else if (r === 'dispensado') resultado.dispensados++;
+      const resultados = [await enviarEmailLembrete(d, marco, papel, extras, inicio)];
+      if (whatsappLembretesAtivo()) resultados.push(await enviarWhatsappLembrete(d, marco, papel, inicio));
+      else await registrarWhatsappPendente(d, marco, papel, inicio);
+      for (const r of resultados) {
+        if (r === 'enviado') resultado.enviados++;
+        else if (r === 'falhou') resultado.falhas++;
+        else if (r === 'dispensado') resultado.dispensados++;
+      }
     }
   }
 }
 
-/** Grava "não enviado" uma única vez por papel (a chave do e-mail ocupa o lugar do envio). */
+/** Grava "não enviado" uma única vez por papel e canal (a chave do envio fica ocupada). */
 async function dispensar(reservaId: string, marco: MarcoLembrete, motivo: Motivo, inicio: Date): Promise<number> {
+  const canais: Canal[] = whatsappLembretesAtivo() ? ['email', 'whatsapp'] : ['email'];
   const { data, error } = await supabaseAdmin
     .from('reserva_comunicacao')
     .upsert(
-      PAPEIS.map((papel) => ({
+      PAPEIS.flatMap((papel) => canais.map((canal) => ({
         reserva_id: reservaId,
         tipo: tipoLembrete(marco),
         papel,
-        canal: 'email' as const,
+        canal,
         status: 'dispensado' as const,
         erro: motivo,
-        chave: chave(reservaId, marco, papel, 'email'),
+        chave: chave(reservaId, marco, papel, canal),
         agendado_para: inicio.toISOString(),
-      })),
+      }))),
       { onConflict: 'chave', ignoreDuplicates: true },
     )
     .select('id');
@@ -146,7 +158,7 @@ async function avisarNoSino(d: DadosPasseio, marco: MarcoLembrete, papel: Comuni
   if (error && error.code !== '23505') console.error('[lembretes] aviso', d.id, papel, error.message);
 }
 
-/** Pendência: integração com WhatsApp (PRD §6.15). O item fica registrado para o admin acompanhar. */
+/** WhatsApp desligado (`WHATSAPP_LEMBRETES_ATIVO`): o item fica registrado para o admin acompanhar. */
 async function registrarWhatsappPendente(d: DadosPasseio, marco: MarcoLembrete, papel: ComunicacaoPapel, inicio: Date) {
   const { error } = await supabaseAdmin.from('reserva_comunicacao').upsert(
     {
@@ -224,16 +236,67 @@ async function enviarEmailLembrete(
   }
 }
 
+/** Mesmo fluxo do e-mail (reserva a chave → envia → grava o resultado), pelo template do RG Contact. */
+async function enviarWhatsappLembrete(
+  d: DadosPasseio,
+  marco: MarcoLembrete,
+  papel: ComunicacaoPapel,
+  inicio: Date,
+): Promise<'enviado' | 'falhou' | 'dispensado' | null> {
+  const telefone = papel === 'cliente' ? d.cliente.telefone : d.gestor.telefone;
+  const item = await reservar(chave(d.id, marco, papel, 'whatsapp'), {
+    reserva_id: d.id,
+    tipo: tipoLembrete(marco),
+    papel,
+    canal: 'whatsapp',
+    destino: telefone,
+    agendado_para: inicio.toISOString(),
+  });
+  if (!item) return null;
+
+  if (!paraNumeroWhatsapp(telefone)) {
+    await supabaseAdmin.from('reserva_comunicacao')
+      .update({ status: 'dispensado', erro: 'sem_contato', tentativas: MAX_TENTATIVAS })
+      .eq('id', item.id);
+    return 'dispensado';
+  }
+
+  const dados = {
+    reservaId: d.id,
+    passeio: d.item,
+    dataReserva: d.dataReserva,
+    horarioSaida: d.horarioSaida,
+    embarque: d.endereco ?? d.origem,
+    cliente: { nome: d.cliente.nome, idioma: d.cliente.idioma },
+    gestor: { nome: d.gestor.nome },
+    pessoas: d.pessoas,
+  };
+  const msg = papel === 'cliente' ? lembreteCliente(marco, dados) : lembreteGestor(marco, dados);
+  const r = await enviarTemplateWhatsapp({ telefone: telefone!, template: msg.template, idioma: msg.idioma, componentes: msg.componentes });
+  await supabaseAdmin.from('reserva_comunicacao').update({
+    status: r.ok ? 'enviado' : 'falhou',
+    assunto: msg.template,
+    destino: telefone,
+    resumo: r.ok ? null : 'Envio por WhatsApp não concluído.',
+    provedor_id: r.ok ? r.ticketId : null,
+    erro: r.ok ? null : r.error === 'no_provider' ? ERRO_WHATSAPP_SEM_PROVEDOR : r.error,
+    tentativas: item.tentativas + 1,
+    enviado_em: r.ok ? new Date().toISOString() : null,
+  }).eq('id', item.id);
+  return r.ok ? 'enviado' : 'falhou';
+}
+
 type ItemReservado = { id: string; tentativas: number };
 
 /**
  * Cria o item `agendado` com a chave; se já existe, só o retoma quando falhou (com tentativas
- * sobrando) ou ficou travado em `agendado`. A troca de status é condicional — duas execuções
+ * sobrando), ficou travado em `agendado` ou é um WhatsApp `pendente_integracao` gravado antes de
+ * a integração ser ligada. A troca de status é condicional — duas execuções
  * simultâneas não enviam o mesmo e-mail.
  */
 async function reservar(
   k: string,
-  base: { reserva_id: string; tipo: string; papel: ComunicacaoPapel; canal: 'email'; destino: string | null; agendado_para: string },
+  base: { reserva_id: string; tipo: string; papel: ComunicacaoPapel; canal: Canal; destino: string | null; agendado_para: string },
 ): Promise<ItemReservado | null> {
   const { data: novo, error } = await supabaseAdmin
     .from('reserva_comunicacao')
@@ -250,7 +313,7 @@ async function reservar(
     .maybeSingle();
   if (!atual || atual.tentativas >= MAX_TENTATIVAS) return null;
   const travado = atual.status === 'agendado' && Date.now() - new Date(atual.atualizado_em).getTime() > AGENDADO_TRAVADO_MS;
-  if (atual.status !== 'falhou' && !travado) return null;
+  if (atual.status !== 'falhou' && atual.status !== 'pendente_integracao' && !travado) return null;
 
   const { data: retomado } = await supabaseAdmin
     .from('reserva_comunicacao')

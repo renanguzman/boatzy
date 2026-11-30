@@ -54,7 +54,10 @@ export default async function ComunicacoesReserva({
       .eq('reserva_id', reservaId)
       .order('criado_em', { ascending: true }),
   ]);
-  const linhas = ((data ?? []) as Linha[]).filter((l) => visao === 'admin' || l.canal !== 'whatsapp');
+  // WhatsApp ainda não integrado (`pendente_integracao`) só o admin vê; os enviados/tentados aparecem para todos (SPEC §110).
+  const linhas = ((data ?? []) as Linha[]).filter(
+    (l) => visao === 'admin' || l.canal !== 'whatsapp' || l.status !== 'pendente_integracao',
+  );
 
   const rotuloTipo = (tipo: string) => {
     const chave = `tipos.${tipo}` as 'tipos.outro';
@@ -116,7 +119,7 @@ export default async function ComunicacoesReserva({
                   {t(`canal.${l.canal}`)} · {rotuloPara(l.papel)}
                   {destino && <span className="text-slate-400"> · <span className="break-all">{destino}</span></span>}
                 </p>
-                {l.assunto && <p className="mt-0.5 text-xs text-slate-400 break-words">“{l.assunto}”</p>}
+                {l.assunto && (visao === 'admin' || l.canal !== 'whatsapp') && <p className="mt-0.5 text-xs text-slate-400 break-words">“{l.assunto}”</p>}
                 {motivo && <p className="mt-0.5 text-xs text-slate-400">{motivo}</p>}
                 {visao === 'admin' && (l.erro && !motivo || l.provedor_id || l.tentativas > 1) && (
                   <p className="mt-0.5 font-mono text-[11px] text-slate-400 break-all">

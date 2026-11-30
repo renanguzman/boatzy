@@ -1825,7 +1825,10 @@ reserva (passeio, embarque, paradas, adicionais, atendentes, recado do gestor, d
 gestor, pedidos e cobranças vinculados, aceite do termo, avaliação) e a linha do tempo de comunicações. O
 detalhe do pedido ganhou o atalho "Reserva completa e comunicações".
 
-#### ⏸️ Pendência — Lembretes por WhatsApp
+#### 🔧 Lembretes por WhatsApp — integração pronta, aguardando templates (29/11/2026)
+
+O envio foi implementado via RG Contact (ver §6.17). Liga quando os templates forem aprovados na Meta
+(`WHATSAPP_LEMBRETES_ATIVO=true`). Plano original, mantido como histórico:
 
 Os mesmos lembretes (véspera e dia do passeio, cliente e gestor) devem sair também por **WhatsApp** quando a
 integração for implementada. Já preparado: o canal `whatsapp` existe na linha do tempo e cada lembrete grava
@@ -1911,6 +1914,52 @@ embarcação; tradução automática da apresentação.
 Detalhes técnicos: `SPEC.md` §99.
 
 ---
+
+### 6.17 WhatsApp — integração com o RG Contact (29/11/2026)
+
+O Boatzy envia mensagens de WhatsApp pelo **número WABA do Boatzy**, conectado ao **RG Contact** (omnichannel
+white label do ZPRO), por meio da API externa dele. Só são enviados **modelos (templates) aprovados pela Meta**.
+Detalhes técnicos: SPEC §110.
+
+#### ✅ Implementado — Base da integração
+- Envio de templates com variáveis e botões. Telefone do cadastro convertido para o formato do WhatsApp (DDI + número).
+  Falhas registradas com o erro do RG Contact.
+- Sem as credenciais configuradas, nada é enviado e nada quebra (mesmo comportamento do e-mail sem provedor).
+- Script de teste para o time validar token e templates (`scripts/whatsapp-teste.mjs`).
+
+#### 🔧 Implementado, aguardando templates — Lembretes D-1 e H-3 por WhatsApp
+- Os mesmos lembretes de §6.15 (véspera e dia do passeio, cliente e gestor) saem também por WhatsApp quando
+  ligados (`WHATSAPP_LEMBRETES_ATIVO`). Cliente no idioma da conta (pt-BR, en-US, es); gestor em pt-BR.
+- Mensagem curta com nome, passeio, data, horário de saída e ponto de embarque (cliente) ou cliente e nº de pessoas
+  (gestor), e um botão que abre a reserva no Boatzy.
+- Mesmas regras do e-mail: nada em duplicidade, até 3 tentativas em caso de falha, "Não enviado" quando a reserva foi
+  confirmada tarde ou quando não há celular.
+- Na linha do tempo da reserva, cliente e gestor passam a ver os WhatsApps enviados (celular mascarado). O admin vê
+  também o template e o erro técnico.
+
+#### 🔧 Implementado no servidor, sem tela — Verificação do celular por código
+- Código de 6 dígitos enviado por WhatsApp (template de autenticação com botão "copiar código"). Vale 10 minutos e
+  aceita 5 tentativas. Reenvio só depois de 1 minuto, no máximo 5 por hora. Confirmado, o celular fica marcado como
+  verificado. Trocar o celular exige verificar de novo.
+- **Próximo passo**: definir os gatilhos, ou seja, em que tela pedir a verificação (cadastro do cliente, cadastro do
+  gestor, Minha conta) e se ela é obrigatória.
+
+#### 🔧 Implementado, aguardando templates — Solicitação e resposta da reserva por WhatsApp (29/11/2026)
+Ligado por `WHATSAPP_RESERVAS_ATIVO`, junto dos e-mails que já existem:
+- **Gestor**, quando o cliente envia a solicitação: "<cliente> solicitou <passeio> para <data> (<n> pessoas)", com
+  botão para aceitar ou recusar no painel.
+- **Cliente**, quando o gestor responde:
+  - **aceita com pagamento online**: valor total e prazo para pagar, com botão "Pagar" que leva direto ao pagamento;
+  - **aceita sem pagamento online** (cobrança desligada no admin): reserva confirmada;
+  - **recusada**: aviso gentil, com botão para ver a reserva (onde aparece o recado do gestor).
+- Cliente no idioma da conta (pt-BR, en-US, es); gestor em pt-BR. Cada envio aparece na linha do tempo da reserva.
+
+#### ⏸️ Pendências
+- Criar/aprovar na Meta os 9 templates (SPEC §110.3) e configurar as credenciais na Vercel.
+- Consentimento (opt-in) para WhatsApp no cadastro e opção de parar de receber.
+- Status de entrega/leitura: o RG Contact/ZPRO não oferece webhook de status documentado. Hoje "Enviado" significa
+  aceito pelo RG Contact.
+- Outros gatilhos a definir (confirmação de reserva, pagamento, novas mensagens no chat etc.).
 
 ## 7. Modelagem de Dados (Simplificada)
 

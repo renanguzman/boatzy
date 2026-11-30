@@ -9,6 +9,7 @@ import { motivoIndisponivel } from '@/lib/disponibilidade';
 import { getTaxaEfetiva } from '@/lib/taxas';
 import { expirarPedidosVencidosSemFalhar } from '@/lib/pagamentos/pedidos';
 import { notificarGestorNovaSolicitacao } from '@/lib/emails/reserva-solicitada';
+import { whatsappSolicitacaoGestor } from '@/lib/whatsapp/reserva';
 import { capacidadeMaxima } from '@/lib/capacidade';
 import { getFormatos } from '@/i18n/formatos-servidor';
 import type { CupomTipoDesconto, ReservaModalidadePreco } from '@/types/supabase';
@@ -576,6 +577,8 @@ export async function criarReserva(input: CriarReservaInput): Promise<CriarReser
 
   // Avisa o gestor por e-mail depois da resposta ao cliente (falha não afeta a solicitação).
   after(() => notificarGestorNovaSolicitacao(reserva.id));
+  // E por WhatsApp, quando ligado (SPEC §110.8).
+  after(() => whatsappSolicitacaoGestor(reserva.id));
 
   return { ok: true, reservaId: reserva.id, aceite };
 }

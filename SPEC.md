@@ -9101,6 +9101,9 @@ D-1 se o cron-job.org falhar). Rodar a mais é seguro (idempotente).
 
 ### 96.9 Pendência — WhatsApp
 
+> **29/11/2026:** integração implementada via RG Contact (SPEC §110). O envio é ligado por `WHATSAPP_LEMBRETES_ATIVO`
+> depois da aprovação dos templates. O texto abaixo é o histórico.
+
 Canal e status prontos (`whatsapp` / `pendente_integracao`, gravados pelo job com o celular de destino).
 Falta: provedor, modelos aprovados pela Meta (D-1/H-3 × cliente/gestor × idiomas do cliente), opt-in, telefone
 em E.164, envio no job (`registrarWhatsappPendente` → envio real) e webhook de status. Ver PRD §6.15.
@@ -10085,3 +10088,142 @@ estorno). **F4 pendente** (liquidação/tarifa da conta Gateway → `recebido` +
 - Validar no sandbox: endpoint de tokens (`/tokens?appId=`), `billing_address` dentro de `card` com `card_token`,
   `PASSPORT` com DNI/cédula, códigos de recusa, formato dos webhooks.
 - Filtro por gateway na lista de Pedidos (a forma de pagamento já separa Pix × cartão).
+
+---
+
+## 110. WhatsApp via RG Contact (ZPRO) — envio de templates WABA (29/11/2026)
+
+PRD §6.17. O número WABA do Boatzy está conectado ao **RG Contact** (omnichannel white label do ZPRO —
+doc da API: https://ajuda.zdg.com.br/central-do-assinante/referencia-da-api). O Boatzy só envia **templates
+aprovados pela Meta** (fora da janela de 24h aberta pelo cliente, mensagem livre não é entregue). Os gatilhos
+ligados nesta fase são os lembretes D-1/H-3 e a solicitação/resposta da reserva (§110.8), cada um atrás de uma flag. A verificação do celular está pronta no
+servidor, mas ainda não aparece em nenhuma tela.
+
+### 110.1 Variáveis de ambiente
+
+| Env | Uso |
+|---|---|
+| `RGCONTACT_API_URL` | URL base da API externa **com o id da API**, sem barra final: `https://api.rgcontact.com/v2/api/external/<apiId>` |
+| `RGCONTACT_API_BEARER_TOKEN` | Token gerado ao criar/renovar a API no RG Contact (`Authorization: Bearer`) |
+| `WHATSAPP_LEMBRETES_ATIVO` | `true` liga o envio dos lembretes por WhatsApp; outro valor mantém `pendente_integracao` |
+| `WHATSAPP_RESERVAS_ATIVO` | `true` liga o WhatsApp da solicitação e da resposta da reserva (§110.8); outro valor não envia nem registra |
+
+Sem URL/token, `enviarTemplateWhatsapp` não chama nada e devolve `{ ok:false, error:'no_provider' }` (gravado como
+"Provedor de WhatsApp não configurado…").
+
+### 110.2 API do RG Contact usada
+
+- `POST {base}/template`: template sem variáveis. `POST {base}/templateBody`: template com `components`.
+  (`POST {base}/templateMarketingBody` existe para marketing. **Não usamos**: lembrete e código são utilidade/autenticação.)
+- Corpo: `{ number: "5511999999999", isClosed: true, validateNumber: false, templateData: { messaging_product:
+  "whatsapp", to, type: "template", template: { name, language: { code }, components? } } }`. `templateData` é o
+  payload da Cloud API da Meta. `validateNumber: false` é a recomendação do ZPRO para WABA (número exatamente como
+  enviado, sem ajuste do 9º dígito). `isClosed: true` fecha o atendimento depois do envio (não ocupa a fila; resposta do
+  cliente abre um novo).
+- Sucesso: `{ success: true, data: { message, ticketId } }`. O `ticketId` é gravado em `provedor_id` / `ticket_id`.
+- Erros: 400 `ERR_INVALID_TEMPLATE_DATA` | `ERR_INVALID_TEMPLATE_COMPONENTS` | `ERR_INVALID_TEMPLATE_PARAMETER` |
+  `ERR_MISSING_NUMBER_OR_BSUID`; 401 token inválido. Gravados como `rgcontact_<status>: <detalhe>`. Timeout 15 s.
+- **Não há webhook de status** (entregue/lida) documentado no ZPRO: "enviado" significa aceito pelo RG Contact. A Meta
+  ainda pode filtrar ou atrasar a entrega.
+
+### 110.3 Módulo `src/lib/whatsapp/`
+
+- `telefone.ts` (puro): `paraNumeroWhatsapp(tel)`. E.164 `+5511…` vira `5511…`, BR sem DDI (10–11 dígitos) vira `55…`
+  e o resto, `null`.
+- `cliente.ts` (server-only): `enviarTemplateWhatsapp({ telefone, template, idioma, componentes?, fecharTicket? })` →
+  `{ ok:true, ticketId } | { ok:false, error, status? }`. `whatsappConfigurado()`. `ERRO_WHATSAPP_SEM_PROVEDOR`.
+  Tipos `ComponenteTemplate` / `ParametroTemplate` (body, header texto/imagem, botão `url`/`quick_reply`).
+- `templates.ts`: catálogo `TEMPLATES_WHATSAPP` e montagem dos `components`. Parâmetros normalizados (sem quebras de linha,
+  sem vazio → "—", máx. 200 caracteres). Idioma: `users.idioma` → `pt_BR|en_US|es`; idioma não aprovado no template cai no
+  primeiro da lista. **29/11/2026: todos cadastrados na Meta só em `pt_BR`** — `idiomas: ['pt-BR']` em todos; cliente
+  en-US/es recebe em português até as traduções serem aprovadas (então acrescentar o idioma no catálogo).
+
+| Chave | Nome na Meta | Categoria | Idiomas | Variáveis (ordem) | Botão (índice 0) |
+|---|---|---|---|---|---|
+| `codigoVerificacao` | `boatzy_codigo_verificacao` | AUTHENTICATION | pt_BR, en_US, es | {{1}} código | copiar código (recebe o código) |
+| `lembreteClienteD1` | `boatzy_lembrete_cliente_d1` | UTILITY | pt_BR, en_US, es | nome · passeio · data · horário · embarque | URL `https://boatzy.app/minhas-reservas/{{1}}` (id da reserva) |
+| `lembreteClienteDia` | `boatzy_lembrete_cliente_dia` | UTILITY | pt_BR, en_US, es | nome · passeio · horário · embarque | idem |
+| `lembreteGestorD1` | `boatzy_lembrete_gestor_d1` | UTILITY | pt_BR | nome · passeio · data · horário · cliente · pessoas | URL `https://boatzy.app/painel/agendamentos/{{1}}` |
+| `lembreteGestorDia` | `boatzy_lembrete_gestor_dia` | UTILITY | pt_BR | nome · passeio · horário · cliente · pessoas | idem |
+| `reservaSolicitadaGestor` | `boatzy_reserva_solicitada_gestor` | UTILITY | pt_BR | nome do gestor · cliente · passeio · data · pessoas | URL `https://boatzy.app/painel/agendamentos/{{1}}` |
+| `reservaAceitaCliente` | `boatzy_reserva_aceita_cliente` | UTILITY | pt_BR, en_US, es | nome · passeio · data · valor total · prazo para pagar | URL `https://boatzy.app/pagar/{{1}}` |
+| `reservaConfirmadaCliente` | `boatzy_reserva_confirmada_cliente` | UTILITY | pt_BR, en_US, es | nome · passeio · data | URL `https://boatzy.app/minhas-reservas/{{1}}` |
+| `reservaRecusadaCliente` | `boatzy_reserva_recusada_cliente` | UTILITY | pt_BR, en_US, es | nome · passeio · data | URL `https://boatzy.app/minhas-reservas/{{1}}` |
+
+  Data: "domingo, 06/12" (por idioma). Horário: "09:30" / "9:30 AM"; sem horário de saída vira "a confirmar com o
+  proprietário". Embarque: endereço do roteiro ou origem; sem nenhum, "veja os detalhes da reserva". O H-3 e o "hoje"
+  (roteiro sem horário) usam o mesmo template `_dia`.
+- `verificacao.ts` (server-only) e `verificacao-actions.ts` (server actions do usuário logado) — §110.4.
+
+### 110.4 Verificação do celular por código — migration `20261129_whatsapp.sql`
+
+- `users.phone_verificado` (E.164 confirmado) e `users.phone_verificado_em`. **Verificado = `phone_verificado = phone`**:
+  trocar o celular invalida sem trigger. `trg_users_protege_verificacao_whatsapp` (BEFORE UPDATE OF essas colunas)
+  descarta mudanças vindas de `anon`/`authenticated` (a policy `user_update_own` permite update da própria linha).
+- `verificacao_whatsapp`: `id`, `user_id` (FK CASCADE), `telefone`, `codigo_hash` (sha256 de `<id>:<código>`),
+  `expira_em`, `tentativas`, `status` (`enviado`|`falhou`|`verificado`|`substituido`), `erro`, `ticket_id`,
+  `verificado_em`, `criado_em`. RLS + GRANTs; só `service_role_all` (nenhuma leitura pelo navegador).
+- `enviarCodigoVerificacao(userId)`: código de 6 dígitos (`crypto.randomInt`) para o `users.phone` atual. O código vale
+  10 min. Reenvio só depois de 60 s e no máximo 5 envios por hora. O código pendente anterior vira `substituido`. Erros:
+  `sem_telefone`, `telefone_invalido`, `ja_verificado`, `aguarde` (+`reenvioEm`), `limite_hora`, `envio_falhou`, `erro`.
+- `confirmarCodigoVerificacao(userId, codigo)`: no máximo 5 tentativas por código. A tentativa é contada por UPDATE
+  condicional antes de conferir, e a comparação usa `timingSafeEqual`. Se o celular mudou depois do envio, responde
+  `telefone_mudou`. Sucesso → `status='verificado'` + `users.phone_verificado/_em`. Erros: `codigo_invalido` (+`restantes`),
+  `sem_codigo`, `expirado`, `tentativas_esgotadas`, `telefone_mudou`, `erro`.
+- Actions (`'use server'`): `obterStatusWhatsapp()`, `solicitarCodigoWhatsapp()`, `confirmarCodigoWhatsapp(codigo)`. O
+  telefone nunca vem do navegador. **Ainda não usadas por nenhuma tela**: os gatilhos (cadastro do cliente, cadastro do
+  gestor, Minha conta) serão definidos depois.
+
+### 110.5 Lembretes D-1/H-3 por WhatsApp (`src/lib/comunicacao/lembretes.ts`)
+
+- `WHATSAPP_LEMBRETES_ATIVO=true`: para cada marco e papel, `enviarWhatsappLembrete` segue o mesmo fluxo do e-mail:
+  `reservar` a chave `lembrete:<reserva>:<marco>:<papel>:whatsapp`, enviar e gravar `enviado`/`falhou` (`assunto` =
+  nome do template, `provedor_id` = ticketId). Falha é tentada de novo até 3 vezes enquanto a janela estiver aberta.
+  Sem celular válido: `dispensado` / `sem_contato`. `dispensar` (confirmada tarde / janela perdida) passa a gravar também
+  os itens de WhatsApp.
+- `reservar` também retoma itens `pendente_integracao` (gravados antes da integração ser ligada).
+- Desligado: comportamento anterior (`registrarWhatsappPendente`).
+- Opt-in: os lembretes vão para o `users.phone` cadastrado, sem exigir verificação nem opt-in separado (pendência
+  §110.7).
+
+### 110.6 Linha do tempo e teste manual
+
+- `ComunicacoesReserva`: cliente e gestor passam a ver os itens de WhatsApp, exceto os `pendente_integracao`. O
+  `assunto` (nome do template) só aparece para o admin. O destino continua mascarado (`•••• 5678`).
+- `scripts/whatsapp-teste.mjs`: `node --env-file=.env.local scripts/whatsapp-teste.mjs <numero> [template] [idioma]
+  [params…] [--codigo N] [--url sufixo] [--imagem URL]`. Imprime o payload e a resposta crua do RG Contact.
+- Validação do token sem enviar mensagem: `GET {base}/listChannels` (só leitura) — em 29/11/2026 respondeu 200 com o
+  canal `waba` `CONNECTED`.
+
+### 110.7 Pendências
+
+- Criar e aprovar os 9 templates da tabela §110.3 (nomes, variáveis e botões idênticos). Configurar `RGCONTACT_API_URL`
+  e `RGCONTACT_API_BEARER_TOKEN` na Vercel. Ligar `WHATSAPP_LEMBRETES_ATIVO` / `WHATSAPP_RESERVAS_ATIVO` quando os
+  respectivos templates estiverem aprovados.
+- Gatilhos da verificação (telas): cadastro do cliente (`/entrar` → depois do `setup-cliente`), cadastro do gestor
+  (`/painel/cadastro`), Minha conta / perfil do painel. Decidir se é obrigatório ou opcional.
+- Opt-in/consentimento explícito para WhatsApp no cadastro (texto junto ao campo de celular) e opção de descadastro.
+- Status de entrega/leitura: o ZPRO não documenta webhook de status. Avaliar `GET {base}/getMessageByMessageId` (pede o
+  `wamid`, que a resposta do envio não devolve) ou o webhook de mensagens do RG Contact.
+- **Não exercitado**: a migration não foi aplicada a partir desta sessão; nenhum envio real foi feito (token ausente no
+  `.env.local`). Validado: `tsc`, `eslint` e os payloads gerados pelos templates.
+
+### 110.8 Solicitação e resposta da reserva por WhatsApp — `src/lib/whatsapp/reserva.ts` (29/11/2026)
+
+Ligado por `WHATSAPP_RESERVAS_ATIVO=true`. Disparado em `after()`, junto dos e-mails já existentes:
+
+| Momento | Onde | Função | Para | Template | `tipo` na linha do tempo |
+|---|---|---|---|---|---|
+| Cliente solicita a reserva | `criarReserva` (`src/app/reservas/novo/actions.ts`) | `whatsappSolicitacaoGestor` | gestor | `boatzy_reserva_solicitada_gestor` | `reserva_solicitada` |
+| Gestor aceita com cobrança online | `aceitarComPagamento` (`painel/(gestao)/agendamentos/actions.ts`) | `whatsappReservaAceitaPagamento(id, valorTotal, expiraEm)` | cliente | `boatzy_reserva_aceita_cliente` | `aguardando_pagamento` |
+| Gestor aceita sem cobrança online | `responderReserva` → `confirmada` | `whatsappRespostaReserva(id, 'confirmada')` | cliente | `boatzy_reserva_confirmada_cliente` | `reserva_confirmada` |
+| Gestor recusa | `responderReserva` → `recusada` | `whatsappRespostaReserva(id, 'recusada')` | cliente | `boatzy_reserva_recusada_cliente` | `reserva_recusada` |
+
+- Item em `reserva_comunicacao` (`canal='whatsapp'`, `assunto` = nome do template). A chave única
+  `whatsapp:<tipo>:<reserva>:<papel>` impede envio duplicado. Tentativa única, sem reenvio automático. Sem celular
+  válido: `dispensado`/`sem_contato`. Nunca lança.
+- Não envia ao gestor quando ele mesmo é o cliente (`owner_id = cliente_id`).
+- Data: dia único "domingo, 06/12"; várias diárias "06/12 a 08/12" (en "to", es "al"). Valor em `formatCurrencyPrecise`
+  no idioma do cliente. Prazo em `formatarDataHora` (Brasília).
+- **Atalho `GET /pagar/[reservaId]`** (`src/app/pagar/[reservaId]/route.ts`): redireciona para `/reservas/<id>/pagar`
+  (id que não é UUID vai para `/minhas-reservas`). Existe porque a Meta só aceita a variável no **final** da URL do botão.

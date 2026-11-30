@@ -14,6 +14,7 @@ import { emailPagamentoPendente } from '@/lib/pagamentos/emails';
 import { emailReservaRecusada } from '@/lib/emails/reserva-recusada';
 import { emailReservaConfirmada } from '@/lib/emails/reserva-cliente';
 import { registrarRecadoReservaNoChat } from '@/lib/chat-recado-reserva';
+import { whatsappReservaAceitaPagamento, whatsappRespostaReserva } from '@/lib/whatsapp/reserva';
 import { calcularValoresPedido, multiplicadorDaReserva, VALOR_MINIMO_COBRANCA } from '@/lib/pagamentos/valores';
 import type { ReservaModalidadePreco } from '@/types/supabase';
 
@@ -243,6 +244,8 @@ async function aceitarComPagamento(params: {
     valorTotal: valores.valorTotal,
     expiraEm: expiraEm.toISOString(),
   });
+  // WhatsApp "aceita — pague até…" (SPEC §110.8), depois da resposta ao gestor.
+  after(() => whatsappReservaAceitaPagamento(r.id, valores.valorTotal, expiraEm.toISOString()));
 
   revalidatePath('/painel/agendamentos');
   revalidatePath(`/painel/agendamentos/${r.id}`);
@@ -356,10 +359,12 @@ async function responderReserva(
   if (status === 'recusada') {
     const observacaoCliente = observacao?.trim() ? observacao.trim() : null;
     after(() => avisarClienteRecusa(reservaId, observacaoCliente));
+    after(() => whatsappRespostaReserva(reservaId, 'recusada'));
   }
   // Confirmação sem cobrança online: avisa o cliente (o in-app vem do trigger, SPEC §64).
   if (status === 'confirmada') {
     after(() => emailReservaConfirmada(reservaId));
+    after(() => whatsappRespostaReserva(reservaId, 'confirmada'));
   }
 
   revalidatePath('/painel/agendamentos');
