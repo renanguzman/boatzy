@@ -182,7 +182,8 @@
       "logado": "You need to be signed in to apply a coupon.",
       "semValor": "This item has no set price to apply a coupon to.",
       "deixouDeValer": "This coupon stopped being available while your request was being processed. Try again without the coupon or with another code."
-    }
+    },
+    "celularNaoVerificado": "Confirm your mobile number on WhatsApp to request the booking."
   },
   "Pagamento": {
     "voltar": "← My bookings",

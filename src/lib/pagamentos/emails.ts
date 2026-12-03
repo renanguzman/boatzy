@@ -4,6 +4,7 @@ import { formatarData, formatarDataHora } from '@/lib/datas';
 import { baseUrl, enviarEmail, esc, montarEmailHtml } from '@/lib/emails/layout';
 import type { RegistroEmail } from '@/lib/comunicacao/registrar';
 import type { ComunicacaoPapel } from '@/types/supabase';
+import { contextoEmailCliente, html, idiomaDoClienteDaReserva, n } from '@/lib/emails/idioma';
 
 /**
  * E-mails do fluxo de pagamento — layout padrão (`src/lib/emails/layout.ts`).
@@ -20,8 +21,17 @@ function montarHtml(input: {
   linhas: [string, string][]; // rótulo, valor (texto puro)
   botao?: { texto: string; url: string };
   rodape: string;
+  /** Idioma do e-mail do cliente (gestor/admin: pt-BR). */
+  lang?: string;
+  saudacao?: (primeiroNome: string) => string;
 }): string {
   return montarEmailHtml({ ...input, blocos: [{ linhas: input.linhas }] });
+}
+
+/** Contexto de tradução do e-mail ao cliente da reserva (idioma de `users.idioma`). */
+async function cliente(reservaId: string | null | undefined) {
+  const c = await contextoEmailCliente('EmailPagamento', await idiomaDoClienteDaReserva(reservaId));
+  return { ...c, base: { lang: c.lang, saudacao: c.saudacao } };
 }
 
 const enviar = (to: string | null | undefined, subject: string, html: string, contexto: string, reg?: RegistroEmail) =>
@@ -44,49 +54,40 @@ export type DadosPedidoEmail = {
 const urlCobranca = (pedidoId: string) => `${baseUrl()}/cobrancas/${pedidoId}`;
 /** Rótulo do nº: "Pedido #1001" ou "Cobrança #1002". */
 const rotuloNumero = (input: DadosPedidoEmail): [string, string] => [input.avulso ? 'Cobrança' : 'Pedido', `#${input.pedidoNumero}`];
-const RODAPE_CLIENTE_AVULSO = 'Você recebe este e-mail porque fez uma reserva no Boatzy.';
 
 /** Cliente: o gestor aceitou — pague até o prazo. */
 export async function emailPagamentoPendente(input: DadosPedidoEmail & { para: string; nome: string; expiraEm: string }) {
+  const c = await cliente(input.reservaId);
+  const { t } = c;
+  const prazo = c.dataHora(input.expiraEm);
+  const num = [input.avulso ? t('rotulos.cobranca') : t('rotulos.pedido'), `#${input.pedidoNumero}`] as [string, string];
   if (input.avulso) {
     await enviar(
       input.para,
-      `Cobrança do seu passeio — pague até ${dataHoraBR(input.expiraEm)}`,
+      t('pendenteAvulsa.assunto', { prazo }),
       montarHtml({
+        ...c.base,
         nome: input.nome,
-        paragrafos: [
-          `Há uma cobrança em aberto referente a <strong>${esc(input.itemNome)}</strong>: <strong>${esc(input.avulso.titulo)}</strong>. Pague pelo Boatzy até <strong>${esc(dataHoraBR(input.expiraEm))}</strong>.`,
-        ],
-        linhas: [
-          rotuloNumero(input),
-          ['Data do passeio', dataBR(input.dataReserva)],
-          ['Total', brl(input.valorTotal)],
-        ],
-        botao: { texto: 'Pagar agora', url: urlCobranca(input.avulso.pedidoId) },
-        rodape: RODAPE_CLIENTE_AVULSO,
+        paragrafos: [html(t('pendenteAvulsa.intro', { item: n(input.itemNome), titulo: n(input.avulso.titulo), prazo: n(prazo) }))],
+        linhas: [num, [t('rotulos.dataPasseio'), c.data(input.dataReserva)], [t('rotulos.total'), c.moeda(input.valorTotal)]],
+        botao: { texto: t('botoes.pagarAgora'), url: urlCobranca(input.avulso.pedidoId) },
+        rodape: t('rodape.fez'),
       }),
       'cobranca avulsa pendente',
       registro(input, 'cliente', 'cobranca_avulsa'),
     );
     return;
   }
-  const url = `${baseUrl()}/reservas/${input.reservaId}/pagar`;
   await enviar(
     input.para,
-    `Sua reserva foi aceita — pague até ${dataHoraBR(input.expiraEm)}`,
+    t('pendente.assunto', { prazo }),
     montarHtml({
+      ...c.base,
       nome: input.nome,
-      paragrafos: [
-        `O gestor aceitou sua solicitação de <strong>${esc(input.itemNome)}</strong>. Para garantir a data, conclua o pagamento pelo Boatzy até <strong>${esc(dataHoraBR(input.expiraEm))}</strong>.`,
-        'Depois desse prazo a solicitação expira e a data volta a ficar disponível para outras pessoas.',
-      ],
-      linhas: [
-        ['Pedido', `#${input.pedidoNumero}`],
-        ['Data do passeio', dataBR(input.dataReserva)],
-        ['Total', brl(input.valorTotal)],
-      ],
-      botao: { texto: 'Pagar agora', url },
-      rodape: 'Você recebe este e-mail porque solicitou uma reserva no Boatzy.',
+      paragrafos: [html(t('pendente.intro', { item: n(input.itemNome), prazo: n(prazo) })), html(t('pendente.depois'))],
+      linhas: [num, [t('rotulos.dataPasseio'), c.data(input.dataReserva)], [t('rotulos.total'), c.moeda(input.valorTotal)]],
+      botao: { texto: t('botoes.pagarAgora'), url: `${baseUrl()}/reservas/${input.reservaId}/pagar` },
+      rodape: t('rodape.solicitou'),
     }),
     'pagamento pendente',
     registro(input, 'cliente', 'aguardando_pagamento'),
@@ -95,22 +96,21 @@ export async function emailPagamentoPendente(input: DadosPedidoEmail & { para: s
 
 /** Cliente: pagamento confirmado → reserva confirmada. */
 export async function emailPagamentoConfirmado(input: DadosPedidoEmail & { para: string; nome: string }) {
+  const c = await cliente(input.reservaId);
+  const { t } = c;
+  const num = [input.avulso ? t('rotulos.cobranca') : t('rotulos.pedido'), `#${input.pedidoNumero}`] as [string, string];
+  const linhas: [string, string][] = [num, [t('rotulos.dataPasseio'), c.data(input.dataReserva)], [t('rotulos.totalPago'), c.moeda(input.valorTotal)]];
   if (input.avulso) {
     await enviar(
       input.para,
-      `Pagamento confirmado — ${input.avulso.titulo}`,
+      t('confirmadoAvulsa.assunto', { titulo: input.avulso.titulo }),
       montarHtml({
+        ...c.base,
         nome: input.nome,
-        paragrafos: [
-          `Recebemos o pagamento de <strong>${esc(input.avulso.titulo)}</strong>, referente a <strong>${esc(input.itemNome)}</strong>. Obrigado!`,
-        ],
-        linhas: [
-          rotuloNumero(input),
-          ['Data do passeio', dataBR(input.dataReserva)],
-          ['Total pago', brl(input.valorTotal)],
-        ],
-        botao: { texto: 'Ver comprovante', url: urlCobranca(input.avulso.pedidoId) },
-        rodape: RODAPE_CLIENTE_AVULSO,
+        paragrafos: [html(t('confirmadoAvulsa.intro', { titulo: n(input.avulso.titulo), item: n(input.itemNome) }))],
+        linhas,
+        botao: { texto: t('botoes.verComprovante'), url: urlCobranca(input.avulso.pedidoId) },
+        rodape: t('rodape.fez'),
       }),
       'cobranca avulsa paga',
       registro(input, 'cliente', 'pagamento_aprovado'),
@@ -119,19 +119,14 @@ export async function emailPagamentoConfirmado(input: DadosPedidoEmail & { para:
   }
   await enviar(
     input.para,
-    'Pagamento confirmado — sua reserva está garantida',
+    t('confirmado.assunto'),
     montarHtml({
+      ...c.base,
       nome: input.nome,
-      paragrafos: [
-        `Recebemos o pagamento de <strong>${esc(input.itemNome)}</strong>. Sua reserva está <strong>confirmada</strong>.`,
-      ],
-      linhas: [
-        ['Pedido', `#${input.pedidoNumero}`],
-        ['Data do passeio', dataBR(input.dataReserva)],
-        ['Total pago', brl(input.valorTotal)],
-      ],
-      botao: { texto: 'Ver comprovante', url: `${baseUrl()}/minhas-reservas/${input.reservaId}#comprovante` },
-      rodape: 'Você recebe este e-mail porque fez uma reserva no Boatzy.',
+      paragrafos: [html(t('confirmado.intro', { item: n(input.itemNome) }))],
+      linhas,
+      botao: { texto: t('botoes.verComprovante'), url: `${baseUrl()}/minhas-reservas/${input.reservaId}#comprovante` },
+      rodape: t('rodape.fez'),
     }),
     'pagamento confirmado',
     registro(input, 'cliente', 'pagamento_aprovado'),
@@ -187,19 +182,21 @@ export async function emailReservaPaga(input: DadosPedidoEmail & { para: string;
 
 /** Cliente: o prazo de pagamento acabou. */
 export async function emailPedidoExpirado(input: DadosPedidoEmail & { para: string; nome: string }) {
+  const c = await cliente(input.reservaId);
+  const { t } = c;
+  const num = [input.avulso ? t('rotulos.cobranca') : t('rotulos.pedido'), `#${input.pedidoNumero}`] as [string, string];
+  const linhas: [string, string][] = [num, [t('rotulos.dataPasseio'), c.data(input.dataReserva)]];
   if (input.avulso) {
     await enviar(
       input.para,
-      `Cobrança encerrada — ${input.avulso.titulo}`,
+      t('expiradoAvulsa.assunto', { titulo: input.avulso.titulo }),
       montarHtml({
+        ...c.base,
         nome: input.nome,
-        paragrafos: [
-          `O prazo para pagar <strong>${esc(input.avulso.titulo)}</strong> (referente a <strong>${esc(input.itemNome)}</strong>) terminou, e a cobrança foi encerrada. Nenhum valor foi cobrado.`,
-          'Se tiver dúvidas, fale com o gestor pela conversa da reserva.',
-        ],
-        linhas: [rotuloNumero(input), ['Data do passeio', dataBR(input.dataReserva)]],
-        botao: { texto: 'Ver minha reserva', url: `${baseUrl()}/minhas-reservas/${input.reservaId}` },
-        rodape: RODAPE_CLIENTE_AVULSO,
+        paragrafos: [html(t('expiradoAvulsa.intro', { titulo: n(input.avulso.titulo), item: n(input.itemNome) })), html(t('expiradoAvulsa.duvidas'))],
+        linhas,
+        botao: { texto: t('botoes.verReserva'), url: `${baseUrl()}/minhas-reservas/${input.reservaId}` },
+        rodape: t('rodape.fez'),
       }),
       'cobranca avulsa expirada',
       registro(input, 'cliente', 'cobranca_avulsa'),
@@ -208,19 +205,14 @@ export async function emailPedidoExpirado(input: DadosPedidoEmail & { para: stri
   }
   await enviar(
     input.para,
-    'O prazo de pagamento da sua reserva expirou',
+    t('expirado.assunto'),
     montarHtml({
+      ...c.base,
       nome: input.nome,
-      paragrafos: [
-        `O prazo para pagar <strong>${esc(input.itemNome)}</strong> terminou sem pagamento, e a solicitação expirou. Nenhum valor foi cobrado.`,
-        'Se ainda quiser o passeio, faça uma nova solicitação — a data pode continuar disponível.',
-      ],
-      linhas: [
-        ['Pedido', `#${input.pedidoNumero}`],
-        ['Data do passeio', dataBR(input.dataReserva)],
-      ],
-      botao: { texto: 'Buscar passeios', url: `${baseUrl()}/buscar` },
-      rodape: 'Você recebe este e-mail porque solicitou uma reserva no Boatzy.',
+      paragrafos: [html(t('expirado.intro', { item: n(input.itemNome) })), html(t('expirado.nova'))],
+      linhas,
+      botao: { texto: t('botoes.buscarPasseios'), url: `${baseUrl()}/buscar` },
+      rodape: t('rodape.solicitou'),
     }),
     'pedido expirado',
     registro(input, 'cliente', 'reserva_expirada'),
@@ -229,21 +221,24 @@ export async function emailPedidoExpirado(input: DadosPedidoEmail & { para: stri
 
 /** Cliente: cartão negado / reprovado na análise — ainda dá para pagar até o prazo. */
 export async function emailPagamentoRecusado(input: DadosPedidoEmail & { para: string; nome: string; expiraEm: string | null }) {
+  const c = await cliente(input.reservaId);
+  const { t } = c;
+  const prazo = input.expiraEm ? c.dataHora(input.expiraEm) : null;
+  const num = [input.avulso ? t('rotulos.cobranca') : t('rotulos.pedido'), `#${input.pedidoNumero}`] as [string, string];
   if (input.avulso) {
     await enviar(
       input.para,
-      'Seu pagamento não foi aprovado — tente novamente',
+      t('recusado.assunto'),
       montarHtml({
+        ...c.base,
         nome: input.nome,
         paragrafos: [
-          `O pagamento de <strong>${esc(input.avulso.titulo)}</strong> não foi aprovado pela operadora. Nenhum valor foi cobrado.`,
-          input.expiraEm
-            ? `Você ainda pode pagar até <strong>${esc(dataHoraBR(input.expiraEm))}</strong>, com outro cartão ou por Pix (se liberado).`
-            : 'Tente novamente com outro cartão ou por Pix (se liberado).',
+          html(t('recusadoAvulsa.intro', { titulo: n(input.avulso.titulo) })),
+          html(prazo ? t('recusadoAvulsa.ainda', { prazo: n(prazo) }) : t('recusadoAvulsa.tente')),
         ],
-        linhas: [rotuloNumero(input), ['Total', brl(input.valorTotal)]],
-        botao: { texto: 'Tentar novamente', url: urlCobranca(input.avulso.pedidoId) },
-        rodape: RODAPE_CLIENTE_AVULSO,
+        linhas: [num, [t('rotulos.total'), c.moeda(input.valorTotal)]],
+        botao: { texto: t('botoes.tentarNovamente'), url: urlCobranca(input.avulso.pedidoId) },
+        rodape: t('rodape.fez'),
       }),
       'cobranca avulsa recusada',
       registro(input, 'cliente', 'pagamento_recusado'),
@@ -252,22 +247,17 @@ export async function emailPagamentoRecusado(input: DadosPedidoEmail & { para: s
   }
   await enviar(
     input.para,
-    'Seu pagamento não foi aprovado — tente novamente',
+    t('recusado.assunto'),
     montarHtml({
+      ...c.base,
       nome: input.nome,
       paragrafos: [
-        `O pagamento de <strong>${esc(input.itemNome)}</strong> não foi aprovado pela operadora. Nenhum valor foi cobrado.`,
-        input.expiraEm
-          ? `Sua data continua reservada até <strong>${esc(dataHoraBR(input.expiraEm))}</strong>: tente com outro cartão ou pague por Pix.`
-          : 'Tente com outro cartão ou pague por Pix.',
+        html(t('recusado.intro', { item: n(input.itemNome) })),
+        html(prazo ? t('recusado.continua', { prazo: n(prazo) }) : t('recusado.tente')),
       ],
-      linhas: [
-        ['Pedido', `#${input.pedidoNumero}`],
-        ['Data do passeio', dataBR(input.dataReserva)],
-        ['Total', brl(input.valorTotal)],
-      ],
-      botao: { texto: 'Tentar novamente', url: `${baseUrl()}/reservas/${input.reservaId}/pagar` },
-      rodape: 'Você recebe este e-mail porque solicitou uma reserva no Boatzy.',
+      linhas: [num, [t('rotulos.dataPasseio'), c.data(input.dataReserva)], [t('rotulos.total'), c.moeda(input.valorTotal)]],
+      botao: { texto: t('botoes.tentarNovamente'), url: `${baseUrl()}/reservas/${input.reservaId}/pagar` },
+      rodape: t('rodape.solicitou'),
     }),
     'pagamento recusado',
     registro(input, 'cliente', 'pagamento_recusado'),
@@ -276,26 +266,27 @@ export async function emailPagamentoRecusado(input: DadosPedidoEmail & { para: s
 
 /** Cliente: estorno total ou parcial do pedido. */
 export async function emailReembolso(input: DadosPedidoEmail & { para: string; nome: string; parcial: boolean }) {
+  const c = await cliente(input.reservaId);
+  const { t } = c;
+  const intro = input.avulso
+    ? t(input.parcial ? 'reembolso.avulsaParcial' : 'reembolso.avulsaTotal', { titulo: n(input.avulso.titulo) })
+    : t(input.parcial ? 'reembolso.pedidoParcial' : 'reembolso.pedidoTotal', { item: n(input.itemNome) });
   await enviar(
     input.para,
-    input.parcial ? 'Reembolso parcial realizado' : 'Reembolso realizado',
+    t(input.parcial ? 'reembolso.assuntoParcial' : 'reembolso.assuntoTotal'),
     montarHtml({
+      ...c.base,
       nome: input.nome,
-      paragrafos: [
-        input.avulso
-          ? `${input.parcial ? 'Parte do valor' : 'O valor'} da cobrança <strong>${esc(input.avulso.titulo)}</strong> foi estornado.`
-          : `${input.parcial ? 'Parte do valor' : 'O valor'} do pedido de <strong>${esc(input.itemNome)}</strong> foi estornado.`,
-        'O prazo para o valor aparecer no extrato depende do seu banco ou da operadora do cartão.',
-      ],
+      paragrafos: [html(intro), html(t('reembolso.prazo'))],
       linhas: [
-        rotuloNumero(input),
-        ['Data do passeio', dataBR(input.dataReserva)],
-        ['Total do pedido', brl(input.valorTotal)],
+        [input.avulso ? t('rotulos.cobranca') : t('rotulos.pedido'), `#${input.pedidoNumero}`],
+        [t('rotulos.dataPasseio'), c.data(input.dataReserva)],
+        [t('rotulos.totalPedido'), c.moeda(input.valorTotal)],
       ],
       botao: input.avulso
-        ? { texto: 'Ver cobrança', url: urlCobranca(input.avulso.pedidoId) }
-        : { texto: 'Ver minha reserva', url: `${baseUrl()}/minhas-reservas/${input.reservaId}#comprovante` },
-      rodape: 'Você recebe este e-mail porque fez uma reserva no Boatzy.',
+        ? { texto: t('botoes.verCobranca'), url: urlCobranca(input.avulso.pedidoId) }
+        : { texto: t('botoes.verReserva'), url: `${baseUrl()}/minhas-reservas/${input.reservaId}#comprovante` },
+      rodape: t('rodape.fez'),
     }),
     'reembolso',
     registro(input, 'cliente', 'reembolso'),
@@ -424,23 +415,28 @@ export async function emailCobrancaAvulsaCriada(input: {
   expiraEm: string;
   mensagem: string | null;
 }) {
-  const qtd = (n: number) => (n === 1 ? '' : `${n.toLocaleString('pt-BR')} × `);
+  const c = await cliente(input.reservaId);
+  const { t } = c;
+  const prazo = c.dataHora(input.expiraEm);
+  const qtd = (q: number) => (q === 1 ? '' : `${q.toLocaleString(c.idioma)} × `);
   await enviar(
     input.para,
-    `Nova cobrança: ${input.titulo} — pague até ${dataHoraBR(input.expiraEm)}`,
+    t('avulsaCriada.assunto', { titulo: input.titulo, prazo }),
     montarEmailHtml({
+      lang: c.lang,
+      saudacao: c.saudacao,
       nome: input.nome,
       paragrafos: [
-        `<strong>${esc(input.gestorNome)}</strong> enviou uma cobrança referente ao seu passeio <strong>${esc(input.itemNome)}</strong> (${esc(dataBR(input.dataReserva))}): <strong>${esc(input.titulo)}</strong>.`,
-        ...(input.mensagem ? [`Recado do gestor: “${esc(input.mensagem)}”`] : []),
-        `Pague pelo Boatzy até <strong>${esc(dataHoraBR(input.expiraEm))}</strong>.`,
+        html(t('avulsaCriada.intro', { gestor: n(input.gestorNome), item: n(input.itemNome), data: c.data(input.dataReserva), titulo: n(input.titulo) })),
+        ...(input.mensagem ? [html(t('avulsaCriada.recado', { texto: input.mensagem }))] : []),
+        html(t('avulsaCriada.pague', { prazo: n(prazo) })),
       ],
       blocos: [
-        { titulo: 'Itens', linhas: input.itens.map((i): [string, string] => [`${qtd(i.quantidade)}${i.descricao}`, brl(i.valor)]) },
-        { linhas: [['Cobrança', `#${input.pedidoNumero}`], ['Total', brl(input.valorTotal)]], destacarUltima: true },
+        { titulo: t('rotulos.itens'), linhas: input.itens.map((i): [string, string] => [`${qtd(i.quantidade)}${i.descricao}`, c.moeda(i.valor)]) },
+        { linhas: [[t('rotulos.cobranca'), `#${input.pedidoNumero}`], [t('rotulos.total'), c.moeda(input.valorTotal)]], destacarUltima: true },
       ],
-      botao: { texto: 'Pagar agora', url: urlCobranca(input.pedidoId) },
-      rodape: RODAPE_CLIENTE_AVULSO,
+      botao: { texto: t('botoes.pagarAgora'), url: urlCobranca(input.pedidoId) },
+      rodape: t('rodape.fez'),
     }),
     'cobranca avulsa criada',
     registro(input, 'cliente', 'cobranca_avulsa'),
@@ -449,17 +445,18 @@ export async function emailCobrancaAvulsaCriada(input: {
 
 /** Cliente: o gestor cancelou a cobrança avulsa. */
 export async function emailCobrancaAvulsaCancelada(input: DadosPedidoEmail & { para: string; nome: string; avulso: { pedidoId: string; titulo: string } }) {
+  const c = await cliente(input.reservaId);
+  const { t } = c;
   await enviar(
     input.para,
-    `Cobrança cancelada — ${input.avulso.titulo}`,
+    t('avulsaCancelada.assunto', { titulo: input.avulso.titulo }),
     montarHtml({
+      ...c.base,
       nome: input.nome,
-      paragrafos: [
-        `A cobrança <strong>${esc(input.avulso.titulo)}</strong>, referente a <strong>${esc(input.itemNome)}</strong>, foi cancelada pelo gestor. Nenhum valor foi cobrado.`,
-      ],
-      linhas: [rotuloNumero(input), ['Data do passeio', dataBR(input.dataReserva)]],
-      botao: { texto: 'Ver minha reserva', url: `${baseUrl()}/minhas-reservas/${input.reservaId}` },
-      rodape: RODAPE_CLIENTE_AVULSO,
+      paragrafos: [html(t('avulsaCancelada.intro', { titulo: n(input.avulso.titulo), item: n(input.itemNome) }))],
+      linhas: [[t('rotulos.cobranca'), `#${input.pedidoNumero}`], [t('rotulos.dataPasseio'), c.data(input.dataReserva)]],
+      botao: { texto: t('botoes.verReserva'), url: `${baseUrl()}/minhas-reservas/${input.reservaId}` },
+      rodape: t('rodape.fez'),
     }),
     'cobranca avulsa cancelada',
     registro(input, 'cliente', 'cobranca_avulsa'),

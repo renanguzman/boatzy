@@ -1952,12 +1952,10 @@ Detalhes técnicos: SPEC §110.
 - Na linha do tempo da reserva, cliente e gestor passam a ver os WhatsApps enviados (celular mascarado). O admin vê
   também o template e o erro técnico.
 
-#### 🔧 Implementado no servidor, sem tela — Verificação do celular por código
+#### ✅ Implementado — Verificação do celular por código (telas na rodada de 01/12/2026, abaixo)
 - Código de 6 dígitos enviado por WhatsApp (template de autenticação com botão "copiar código"). Vale 10 minutos e
   aceita 5 tentativas. Reenvio só depois de 1 minuto, no máximo 5 por hora. Confirmado, o celular fica marcado como
   verificado. Trocar o celular exige verificar de novo.
-- **Próximo passo**: definir os gatilhos, ou seja, em que tela pedir a verificação (cadastro do cliente, cadastro do
-  gestor, Minha conta) e se ela é obrigatória.
 
 #### 🔧 Implementado, aguardando templates — Solicitação e resposta da reserva por WhatsApp (29/11/2026)
 Ligado por `WHATSAPP_RESERVAS_ATIVO`, junto dos e-mails que já existem:
@@ -1969,12 +1967,33 @@ Ligado por `WHATSAPP_RESERVAS_ATIVO`, junto dos e-mails que já existem:
   - **recusada**: aviso gentil, com botão para ver a reserva (onde aparece o recado do gestor).
 - Cliente no idioma da conta (pt-BR, en-US, es); gestor em pt-BR. Cada envio aparece na linha do tempo da reserva.
 
-#### ⏸️ Pendências
-- Criar/aprovar na Meta os 9 templates (SPEC §110.3) e configurar as credenciais na Vercel.
-- Consentimento (opt-in) para WhatsApp no cadastro e opção de parar de receber.
-- Status de entrega/leitura: o RG Contact/ZPRO não oferece webhook de status documentado. Hoje "Enviado" significa
-  aceito pelo RG Contact.
-- Outros gatilhos a definir (confirmação de reserva, pagamento, novas mensagens no chat etc.).
+#### ✅ Implementado (01/12/2026) — Rodada de comunicações (SPEC §112)
+- **Cliente recebe e-mail ao solicitar a reserva** ("Recebemos sua solicitação"), no idioma da conta, avisando que nada foi cobrado.
+- **Gestor recebe WhatsApp quando o cliente paga** a reserva (template `boatzy_pagamento_confirmado_gestor`).
+- **Celular verificado por WhatsApp é obrigatório** para solicitar uma reserva. Quem entrou por Google, Facebook ou Apple e não
+  tem celular informa o número na própria tela da reserva e confirma o código antes de enviar. Quem cria conta por e-mail
+  (cliente ou gestor) confirma o celular logo depois do cadastro. Contas antigas só precisam verificar ao reservar. Só vale com o WhatsApp configurado.
+- **Consentimento** para mensagens de WhatsApp sobre reservas, em Minha conta → Notificações. Sem propaganda.
+- **Convite para avaliar o passeio por WhatsApp**: no dia seguinte ao passeio concluído (a partir das 10h), com mensagem
+  simpática e botão para avaliar. Só para passeio concluído e ainda sem avaliação. Depende de template novo aprovado na Meta.
+- **E-mails ao cliente em português, inglês e espanhol**: reserva aceita, confirmada, recusada, cancelada, pagamento
+  (confirmado, recusado, expirado, reembolso) e cobranças avulsas. E-mails do gestor e do admin continuam em português.
+
+#### ✅ Implementado (02/12/2026) — Celular do gestor verificado e obrigatório (SPEC §113)
+- **O painel fica bloqueado** para todo gestor (novo ou antigo, por e-mail ou login social) enquanto o celular não for confirmado por
+  código no WhatsApp. A tela pede o número (se faltar), envia o código e, ao confirmar, abre o painel. Admin sem o papel de gestor não é bloqueado.
+- **Trocar o número** em Minha conta invalida a verificação: no próximo acesso ao painel, o gestor confirma o novo número. O perfil do painel mostra o número verificado.
+- **Os avisos de WhatsApp ao gestor** (nova solicitação, pagamento aprovado, lembretes) só saem para celular verificado; sem verificação o envio é dispensado e registrado como "celular não verificado".
+- Só vale com o WhatsApp configurado (`RGCONTACT_*`); sem ele ninguém receberia o código e o painel não é bloqueado.
+- **Correção (02/12/2026):** o aviso de solicitação ao gestor não saía porque o template da Meta exige um cabeçalho com imagem que o sistema não enviava. Corrigido para esse e para os demais templates de reserva, pagamento e lembrete (SPEC §113.3).
+
+#### ⏸️ Fora do escopo desta rodada / pendências
+- WhatsApp apenas em português; traduções para inglês e espanhol ficam para depois.
+- Reenvio automático e status entregue/lido do WhatsApp da reserva (hoje "Enviado" = aceito pelo RG Contact).
+- Cancelamento, recusa de pagamento, prazo expirado, reembolso e repasse continuam só por e-mail.
+- Lembrete de 48h descartado; os dois templates de 48h podem ser removidos na Meta.
+- Criar e aprovar na Meta o template `boatzy_avaliacao_passeio_cliente` e conferir as credenciais e flags na Vercel
+  (`RGCONTACT_*`, `WHATSAPP_RESERVAS_ATIVO`, `WHATSAPP_LEMBRETES_ATIVO`) e o job de 15 min no cron-job.org.
 
 ## 7. Modelagem de Dados (Simplificada)
 

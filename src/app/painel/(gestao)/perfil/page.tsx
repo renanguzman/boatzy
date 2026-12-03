@@ -1,11 +1,14 @@
 import { redirect } from 'next/navigation';
-import { UserRound } from 'lucide-react';
+import Link from 'next/link';
+import { CheckCircle2, UserRound } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { checkRoleInDb } from '@/lib/roles';
 import { partesNoFuso } from '@/lib/datas';
 import { getOperadorPerfil, getResumoOperador, listarEventosPerfil } from '@/lib/operador';
 import { fatosDoOperador } from '@/lib/descricao/fatos-operador';
+import { formatarTelefoneE164 } from '@/lib/countries';
+import { statusVerificacaoWhatsapp } from '@/lib/whatsapp/verificacao';
 import PerfilForm from './_components/PerfilForm';
 
 export const metadata = { title: 'Meu perfil — Painel Boatzy' };
@@ -16,13 +19,14 @@ export default async function PerfilPage() {
   if (!user) redirect('/painel/login');
   if (!(await checkRoleInDb(user.id, ['gestor', 'admin']))) redirect('/painel');
 
-  const [perfil, resumo, eventos, { data: conta }, fatos] = await Promise.all([
+  const [perfil, resumo, eventos, { data: conta }, fatos, celular] = await Promise.all([
     getOperadorPerfil(user.id),
     getResumoOperador(user.id),
     listarEventosPerfil(user.id, { incluirInterna: false, limite: 10 }),
     supabaseAdmin.from('users').select('name, created_at').eq('id', user.id).maybeSingle(),
     // Dados do cadastro que a IA usa (o servidor monta de novo ao gerar; aqui só para mostrar ao gestor).
     fatosDoOperador(user.id, ''),
+    statusVerificacaoWhatsapp(user.id),
   ]);
 
   // Último recado da equipe: vale enquanto o perfil estiver devolvido ou retirado.
@@ -43,6 +47,19 @@ export default async function PerfilPage() {
           </p>
         </div>
       </div>
+
+      {celular.verificado && celular.telefone && (
+        <div className="mb-6 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-teal-200 bg-teal-50/60 px-4 py-3 text-sm text-[#0B2447]">
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-teal-500" />
+          <span>
+            Avisos por WhatsApp no <strong>{formatarTelefoneE164(celular.telefone)}</strong> (celular verificado).
+          </span>
+          <Link href="/minha-conta" className="font-semibold text-teal-600 underline-offset-2 hover:underline">
+            Trocar número
+          </Link>
+          <span className="text-xs text-slate-500">— ao trocar, você confirma o novo número por código antes de voltar ao painel.</span>
+        </div>
+      )}
 
       <PerfilForm
         ownerId={user.id}

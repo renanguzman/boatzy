@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
+import { whatsappConfigurado } from '@/lib/whatsapp/cliente';
 import { COOKIE_DESTINO_PAINEL, destinoPainelSeguro } from '@/lib/painel-destino';
 import type { Database } from '@/types/supabase';
 
@@ -58,7 +59,9 @@ export async function GET() {
   const cookieStore = await cookies();
   const bruto = cookieStore.get(COOKIE_DESTINO_PAINEL)?.value;
   const destino = destinoPainelSeguro(bruto ? decodeURIComponent(bruto) : null) ?? '/painel';
-  const resposta = NextResponse.redirect(new URL(destino, APP_URL));
+  // Conta nova criada por e-mail: confirma o celular por WhatsApp antes de abrir o painel (SPEC §112).
+  const verificarCelular = !existing && user.app_metadata?.provider === 'email' && whatsappConfigurado();
+  const resposta = NextResponse.redirect(new URL(verificarCelular ? `/verificar-celular?redirect_to=${encodeURIComponent(destino)}` : destino, APP_URL));
   if (bruto) resposta.cookies.set(COOKIE_DESTINO_PAINEL, '', { path: '/', maxAge: 0 });
   return resposta;
 }

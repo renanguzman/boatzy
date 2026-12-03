@@ -1,8 +1,9 @@
 import 'server-only';
 
 import { supabaseAdmin } from '@/lib/supabase';
-import { formatarData } from '@/lib/datas';
-import { baseUrl, enviarEmail, esc, montarEmailHtml } from './layout';
+import { baseUrl, enviarEmail, montarEmailHtml } from './layout';
+import { contextoEmailCliente, html, n } from './idioma';
+import { isIdioma, IDIOMA_PADRAO } from '@/i18n/config';
 
 /**
  * E-mails ao cliente sobre a reserva que não passam pelo pagamento online
@@ -16,44 +17,48 @@ type DadosReserva = {
   data_fim_reserva: string | null;
   observacao_gestor: string | null;
   roteiro: { nome: string } | null;
-  cliente: { name: string | null; email: string | null } | null;
+  cliente: { name: string | null; email: string | null; idioma: string | null } | null;
 };
 
 async function carregar(reservaId: string): Promise<DadosReserva | null> {
   const { data } = await supabaseAdmin
     .from('reserva')
-    .select('item_nome, data_reserva, data_fim_reserva, observacao_gestor, roteiro ( nome ), cliente:users!reserva_cliente_id_fkey ( name, email )')
+    .select('item_nome, data_reserva, data_fim_reserva, observacao_gestor, roteiro ( nome ), cliente:users!reserva_cliente_id_fkey ( name, email, idioma )')
     .eq('id', reservaId)
     .maybeSingle();
   return (data as unknown as DadosReserva | null) ?? null;
 }
 
-function periodo(r: DadosReserva): string {
+type Ctx = Awaited<ReturnType<typeof contextoEmailCliente>>;
+
+function periodo(r: DadosReserva, c: Ctx): string {
   return r.data_fim_reserva && r.data_fim_reserva !== r.data_reserva
-    ? `${formatarData(r.data_reserva)} a ${formatarData(r.data_fim_reserva)}`
-    : formatarData(r.data_reserva, { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
+    ? `${c.data(r.data_reserva)} ${c.t('ate')} ${c.data(r.data_fim_reserva)}`
+    : c.data(r.data_reserva, { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
 /** Gestor confirmou a reserva sem cobrança online (pagamento combinado direto). */
 export async function emailReservaConfirmada(reservaId: string) {
   const r = await carregar(reservaId);
   if (!r) return;
+  const c = await contextoEmailCliente('EmailReserva', isIdioma(r.cliente?.idioma) ? r.cliente.idioma : IDIOMA_PADRAO);
+  const { t } = c;
   const item = r.roteiro?.nome ?? r.item_nome;
   await enviarEmail(
     r.cliente?.email,
-    `Reserva confirmada — ${item}`,
+    t('confirmada.assunto', { item }),
     montarEmailHtml({
+      lang: c.lang,
+      saudacao: c.saudacao,
       nome: r.cliente?.name ?? '',
       paragrafos: [
-        `Boa notícia! O gestor confirmou sua reserva de <strong>${esc(item)}</strong>.`,
-        ...(r.observacao_gestor?.trim()
-          ? [`Recado do gestor: <em>“${esc(r.observacao_gestor.trim())}”</em>`]
-          : []),
-        'Qualquer dúvida sobre o embarque, fale com o gestor pelo chat do Boatzy.',
+        html(t('confirmada.intro', { item: n(item) })),
+        ...(r.observacao_gestor?.trim() ? [html(t('confirmada.recado', { texto: r.observacao_gestor.trim() }))] : []),
+        html(t('confirmada.duvida')),
       ],
-      blocos: [{ linhas: [['Passeio', item], ['Data', periodo(r)]] }],
-      botao: { texto: 'Ver minha reserva', url: `${baseUrl()}/minhas-reservas/${reservaId}` },
-      rodape: 'Você recebe este e-mail porque fez uma reserva no Boatzy.',
+      blocos: [{ linhas: [[t('rotulos.passeio'), item], [t('rotulos.data'), periodo(r, c)]] }],
+      botao: { texto: t('botoes.verReserva'), url: `${baseUrl()}/minhas-reservas/${reservaId}` },
+      rodape: t('rodape.fez'),
     }),
     'reserva confirmada',
     { reservaId, papel: 'cliente', tipo: 'reserva_confirmada' },
@@ -64,19 +69,20 @@ export async function emailReservaConfirmada(reservaId: string) {
 export async function emailReservaCancelada(reservaId: string) {
   const r = await carregar(reservaId);
   if (!r) return;
+  const c = await contextoEmailCliente('EmailReserva', isIdioma(r.cliente?.idioma) ? r.cliente.idioma : IDIOMA_PADRAO);
+  const { t } = c;
   const item = r.roteiro?.nome ?? r.item_nome;
   await enviarEmail(
     r.cliente?.email,
-    `Reserva cancelada — ${item}`,
+    t('cancelada.assunto', { item }),
     montarEmailHtml({
+      lang: c.lang,
+      saudacao: c.saudacao,
       nome: r.cliente?.name ?? '',
-      paragrafos: [
-        `Sua reserva de <strong>${esc(item)}</strong> para <strong>${esc(periodo(r))}</strong> foi cancelada.`,
-        'Nenhum valor foi cobrado por esta reserva. Se quiser, escolha outra data ou outro passeio.',
-      ],
-      blocos: [{ linhas: [['Passeio', item], ['Data', periodo(r)]] }],
-      botao: { texto: 'Buscar passeios', url: `${baseUrl()}/buscar` },
-      rodape: 'Você recebe este e-mail porque tinha uma reserva no Boatzy.',
+      paragrafos: [html(t('cancelada.intro', { item: n(item), periodo: n(periodo(r, c)) })), html(t('cancelada.nada'))],
+      blocos: [{ linhas: [[t('rotulos.passeio'), item], [t('rotulos.data'), periodo(r, c)]] }],
+      botao: { texto: t('botoes.buscarPasseios'), url: `${baseUrl()}/buscar` },
+      rodape: t('rodape.tinha'),
     }),
     'reserva cancelada',
     { reservaId, papel: 'cliente', tipo: 'reserva_cancelada' },

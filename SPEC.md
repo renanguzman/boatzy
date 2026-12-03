@@ -10146,15 +10146,15 @@ Sem URL/token, `enviarTemplateWhatsapp` não chama nada e devolve `{ ok:false, e
 
 | Chave | Nome na Meta | Categoria | Idiomas | Variáveis (ordem) | Botão (índice 0) |
 |---|---|---|---|---|---|
-| `codigoVerificacao` | `boatzy_codigo_verificacao` | AUTHENTICATION | pt_BR, en_US, es | {{1}} código | copiar código (recebe o código) |
-| `lembreteClienteD1` | `boatzy_lembrete_cliente_d1` | UTILITY | pt_BR, en_US, es | nome · passeio · data · horário · embarque | URL `https://boatzy.app/minhas-reservas/{{1}}` (id da reserva) |
-| `lembreteClienteDia` | `boatzy_lembrete_cliente_dia` | UTILITY | pt_BR, en_US, es | nome · passeio · horário · embarque | idem |
+| `codigoVerificacao` | `boatzy_codigo_verificacao` | AUTHENTICATION | pt_BR | {{1}} código | copiar código (recebe o código) |
+| `lembreteClienteD1` | `boatzy_lembrete_cliente_d1` | UTILITY | pt_BR | nome · passeio · data · horário · embarque | URL `https://boatzy.app/minhas-reservas/{{1}}` (id da reserva) |
+| `lembreteClienteDia` | `boatzy_lembrete_cliente_dia` | UTILITY | pt_BR | nome · passeio · horário · embarque | idem |
 | `lembreteGestorD1` | `boatzy_lembrete_gestor_d1` | UTILITY | pt_BR | nome · passeio · data · horário · cliente · pessoas | URL `https://boatzy.app/painel/agendamentos/{{1}}` |
 | `lembreteGestorDia` | `boatzy_lembrete_gestor_dia` | UTILITY | pt_BR | nome · passeio · horário · cliente · pessoas | idem |
 | `reservaSolicitadaGestor` | `boatzy_reserva_solicitada_gestor` | UTILITY | pt_BR | nome do gestor · cliente · passeio · data · pessoas | URL `https://boatzy.app/painel/agendamentos/{{1}}` |
-| `reservaAceitaCliente` | `boatzy_reserva_aceita_cliente` | UTILITY | pt_BR, en_US, es | nome · passeio · data · valor total · prazo para pagar | URL `https://boatzy.app/pagar/{{1}}` |
-| `reservaConfirmadaCliente` | `boatzy_reserva_confirmada_cliente` | UTILITY | pt_BR, en_US, es | nome · passeio · data | URL `https://boatzy.app/minhas-reservas/{{1}}` |
-| `reservaRecusadaCliente` | `boatzy_reserva_recusada_cliente` | UTILITY | pt_BR, en_US, es | nome · passeio · data | URL `https://boatzy.app/minhas-reservas/{{1}}` |
+| `reservaAceitaCliente` | `boatzy_reserva_aceita_cliente` | UTILITY | pt_BR | nome · passeio · data · valor total · prazo para pagar | URL `https://boatzy.app/pagar/{{1}}` |
+| `reservaConfirmadaCliente` | `boatzy_reserva_confirmada_cliente` | UTILITY | pt_BR | nome · passeio · data | URL `https://boatzy.app/minhas-reservas/{{1}}` |
+| `reservaRecusadaCliente` | `boatzy_reserva_recusada_cliente` | UTILITY | pt_BR | nome · passeio · data | URL `https://boatzy.app/minhas-reservas/{{1}}` |
 
   Data: "domingo, 06/12" (por idioma). Horário: "09:30" / "9:30 AM"; sem horário de saída vira "a confirmar com o
   proprietário". Embarque: endereço do roteiro ou origem; sem nenhum, "veja os detalhes da reserva". O H-3 e o "hoje"
@@ -10206,7 +10206,7 @@ Sem URL/token, `enviarTemplateWhatsapp` não chama nada e devolve `{ ok:false, e
 
 ### 110.7 Pendências
 
-- Criar e aprovar os 9 templates da tabela §110.3 (nomes, variáveis e botões idênticos). Configurar `RGCONTACT_API_URL`
+- Templates da tabela §110.3 e os de §112 aprovados na Meta em 30/11/2026 (`boatzy_pagamento_confirmado_gestor` em análise, tratado como aprovado). Os dois de 48h (`boatzy_lembrete_passeio_48h`, `lembrete_passeio_48h`) foram descartados — sem gatilho; podem ser removidos na Meta. Configurar `RGCONTACT_API_URL`
   e `RGCONTACT_API_BEARER_TOKEN` na Vercel. Ligar `WHATSAPP_LEMBRETES_ATIVO` / `WHATSAPP_RESERVAS_ATIVO` quando os
   respectivos templates estiverem aprovados.
 - Gatilhos da verificação (telas): cadastro do cliente (`/entrar` → depois do `setup-cliente`), cadastro do gestor
@@ -10297,3 +10297,113 @@ limparFiltro, recadoProprietario, avaliarTexto, avaliarBotao, pago, detalhes, fi
 renderizados numa rota temporária (já removida) com dados fictícios, em 390 px e 1100 px: sem erros no console e sem
 corte ou sobreposição. **Não exercitado:** a página logada contra o banco (consultas por seção, contadores, "Ver
 mais").
+
+---
+
+## 112. Rodada de comunicações — solicitação recebida, pagamento ao gestor, verificação do celular, pós-passeio e e-mails em 3 idiomas (01/12/2026)
+
+PRD §6.17. Decisões fechadas com o time em 01/12/2026 a partir do mapa de comunicações.
+
+### 112.1 E-mail "Recebemos sua solicitação de reserva" (cliente)
+- `src/lib/emails/reserva-solicitada-cliente.ts` → `emailSolicitacaoRecebida(reservaId)`, em `after()` de `criarReserva`
+  (`src/app/reservas/novo/actions.ts`). Idioma de `users.idioma`; namespace `EmailSolicitacaoCliente`
+  (`messages/*/comunicacoes.json`). Não envia quando `owner_id = cliente_id`. Linha do tempo: tipo `solicitacao_recebida`.
+
+### 112.2 WhatsApp ao gestor quando o pagamento é aprovado
+- Template `boatzy_pagamento_confirmado_gestor` (UTILITY, pt_BR): `{{1}}` cliente · `{{2}}` passeio · `{{3}}` data ·
+  `{{4}}` valor do gestor (`pedido.valor_itens`). Botão URL `https://boatzy.app/painel/agendamentos/{{1}}` (id da reserva).
+  Texto: "Pagamento confirmado! {{1}} pagou a reserva de {{2}} para {{3}}. Valor: {{4}}. A reserva está garantida."
+- `whatsappPagamentoConfirmadoGestor(reservaId, valorGestor)` (`src/lib/whatsapp/reserva.ts`), chamado em
+  `confirmarPedidoPago` (`src/lib/pagamentos/pedidos.ts`) só para pedido `tipo='reserva'` (cobrança avulsa não envia).
+  Flag `WHATSAPP_RESERVAS_ATIVO`; chave `whatsapp:pagamento_aprovado:<reserva>:gestor`; tentativa única.
+
+### 112.3 Verificação do celular por WhatsApp
+- `VerificarCelular` (`src/components/auth/VerificarCelular.tsx`, namespace `VerificarCelular` em `auth.json`): pede o número
+  (`PhoneInput`) quando a conta não tem, envia o código e confere. Usa `definirCelularWhatsapp(e164)` (nova action em
+  `verificacao-actions.ts`: grava `users.phone`, só E.164 com "+") e as actions de §110.4.
+- **Reserva:** `criarReserva` recusa com `celularNaoVerificado: true` enquanto `statusVerificacaoWhatsapp(user).verificado`
+  for falso. `/reservas/novo` passa `celular={{ exigido, atual, verificado }}` e `ConfirmarReserva` mostra o bloco e
+  desabilita "Confirmar solicitação" até verificar. Vale para todos (inclusive contas Google/Facebook/Apple sem celular).
+- **Cadastro por e-mail (cliente e gestor):** conta nova com `provider = 'email'` é enviada a `/verificar-celular?redirect_to=`
+  por `api/auth/setup-cliente` e `api/painel/setup-role`. A página redireciona se já verificado. Contas existentes não passam por aqui.
+- **Só vale com o provedor configurado** (`whatsappConfigurado()`): sem `RGCONTACT_*` ninguém recebe código e travaria o
+  cadastro e a reserva. Gestor: a página é pedida no cadastro e o painel é bloqueado até verificar (§113); a reserva do cliente também é trava rígida.
+- **Consentimento:** parágrafo em Minha conta → Notificações (`Conta.notificacoes.whatsapp`): ao informar e verificar o
+  celular, autoriza mensagens de WhatsApp sobre reservas; sem propaganda; para parar, falar com adm@boatzy.app.
+
+### 112.4 Convite para avaliar o passeio (WhatsApp)
+- Template `boatzy_avaliacao_passeio_cliente` (pt_BR): `{{1}}` primeiro nome · `{{2}}` passeio; botão URL
+  `https://boatzy.app/minhas-reservas/{{1}}` (id da reserva). **Precisa ser criado e aprovado na Meta.** Texto sugerido:
+  "Olá, {{1}}! 🌊 Que bom ter você a bordo! Esperamos que o passeio {{2}} tenha sido incrível. Conta pra gente como foi? Sua
+  avaliação leva menos de 1 minuto, ajuda outros viajantes a escolherem o passeio ideal e valoriza quem recebeu você. E se
+  tiver boas histórias ou fotos, compartilhe com os amigos — o mar fica ainda melhor quando é dividido! ⚓" Botão: "Avaliar meu passeio".
+- `processarConvitesAvaliacao()` (`src/lib/comunicacao/pos-passeio.ts`), chamado por `/api/cron/lembretes-passeio` (cron-job.org,
+  15 min): conclui reservas vencidas (`concluirReservasVencidas`) e, a partir das 10h de Brasília do dia seguinte ao fim do
+  passeio e até 3 dias depois, convida o cliente de cada reserva `concluida` sem `avaliacao`. Cancelada, recusada, expirada
+  ou só confirmada não recebe. `whatsappAvaliacaoPasseio` (flag `WHATSAPP_RESERVAS_ATIVO`), chave
+  `whatsapp:reserva_concluida:<reserva>:cliente`, tentativa única. Resposta do job: `avaliacoes` = nº de convites tentados.
+
+### 112.5 E-mails do cliente em pt-BR, en-US e es
+- `src/lib/emails/idioma.ts`: `idiomaDoClienteDaReserva`, `contextoEmailCliente` (textos, `moeda`, `data`, `dataHora` no idioma),
+  e `n()`/`html()` (negrito em texto traduzido sem HTML nas mensagens).
+- Traduzidos (namespaces `EmailPagamento` e `EmailReserva` em `comunicacoes.json`): pagamento pendente (aceita), confirmado,
+  prazo expirado, recusado, reembolso, cobrança avulsa (criada, paga, expirada, recusada, cancelada) e, de reserva,
+  confirmada, cancelada e recusada. Idioma de `users.idioma`. **Gestor e admin seguem em pt-BR** (painel).
+- `Conta.idioma.emailsPt` atualizado (e-mails de conta e reservas no idioma escolhido; WhatsApp ainda em português).
+
+### 112.6 Fora desta rodada
+- Reenvio automático e status entregue/lido do WhatsApp da reserva (decisão C). WhatsApp em en-US/es. WhatsApp para
+  cancelamento, recusa de pagamento, expiração, reembolso e repasse (decisão 4: só e-mail). Lembrete de 48h (descartado).
+
+### 112.7 Validação
+`tsc`, `eslint` e `i18n:verificar` limpos; as 237 mensagens novas conferidas com `intl-messageformat`. **Não exercitado:**
+envios reais, a verificação com o RG Contact e o fluxo logado de reserva contra o banco.
+
+---
+
+## 113. Celular do gestor verificado e obrigatório no painel (02/12/2026)
+
+### 113.1 Bloqueio do painel
+- `src/app/painel/(gestao)/layout.tsx`: para quem tem o papel `gestor` (admin sem `gestor` passa direto) e com `whatsappConfigurado()`,
+  consulta `statusVerificacaoWhatsapp(user.id)`. Se `verificado = false` (`phone_verificado ≠ phone`), renderiza
+  `VerificarCelularGestor` no lugar de toda a navegação e das páginas. Cobre gestores antigos e de login social.
+- `src/components/painel/VerificarCelularGestor.tsx` (client): tela cheia com `VerificarCelular contexto="gestor"`; `onVerificado` →
+  `router.refresh()` (refaz o layout no servidor e o painel abre). Tem "Sair da conta" (`SignOutLink`).
+- `VerificarCelular` ganhou a prop `contexto: 'cliente' | 'gestor'` (texto `descricaoGestor`); novas chaves em
+  `VerificarCelular` (`auth.json`, 3 idiomas): `descricaoGestor`, `gestorTitulo`, `gestorSubtitulo`.
+- Só o layout bloqueia a interface: server actions e rotas de API do painel não checam a verificação.
+- Trocar o celular em Minha conta invalida a verificação (§110.4) e o bloqueio volta no próximo carregamento do painel.
+- `/painel/perfil` mostra o número verificado com atalho para Minha conta.
+- O fluxo de §112.3 (`/verificar-celular` logo após cadastro por e-mail) continua como está.
+
+### 113.2 Envios ao gestor só para celular verificado
+- `whatsapp/reserva.ts` (`carregar`): `telGestor = null` e `gestorSemVerificacao = true` quando `whatsappConfigurado()` e
+  `users.phone ≠ phone_verificado`. `enviar(..., semVerificacao)` grava `dispensado` com `erro = 'celular_nao_verificado'`
+  (em vez de `sem_contato`) para `reserva_solicitada` e `pagamento_aprovado`.
+- `comunicacao/dados-passeio.ts`: `gestor.celularVerificado`. `lembretes.ts` (`enviarWhatsappLembrete`): lembrete D-1/H-3 do gestor
+  vira `dispensado` / `celular_nao_verificado`. O e-mail não é afetado.
+
+### 113.3 Estrutura real dos templates na Meta (testada em 02/12/2026)
+O envio do aviso de solicitação ao gestor falhou com `#132012 Parameter format does not match` porque o template tem
+**cabeçalho IMAGE**, que o código não mandava. Testes reais (RG Contact → número do admin) mostraram a estrutura de cada um;
+`templates.ts` agora monta exatamente isto (`cabecalho()` = `https://boatzy.app/images/whatsapp/boatzy-whatsapp-header.jpg`, sempre o
+domínio de produção porque a Meta precisa baixar a imagem):
+
+| Template | Cabeçalho imagem | Variáveis | Botão URL |
+|---|---|---|---|
+| `boatzy_reserva_solicitada_gestor` | sim | 5 | sim |
+| `boatzy_reserva_aceita_cliente` | sim | 5 | sim |
+| `boatzy_reserva_confirmada_cliente` / `_recusada_cliente` | sim | 3 | sim |
+| `boatzy_avaliacao_passeio_cliente` | sim | 2 | sim |
+| `boatzy_lembrete_cliente_dia` | sim | 4 | sim |
+| `boatzy_lembrete_cliente_d1` | não | 5 | sim |
+| `boatzy_lembrete_gestor_d1` | não | 6 | sim |
+| `boatzy_lembrete_gestor_dia` | não | 5 | **não** |
+| `boatzy_pagamento_confirmado_gestor` | sim | 4 | **não** |
+
+Se a Meta recusar de novo com `#132012`/`#132018`, a estrutura do template na Meta mudou: ajustar o catálogo. Não conferido:
+`boatzy_codigo_verificacao` (já funcionava).
+
+### 113.4 Validação
+`tsc`, `eslint` e `i18n:verificar` limpos. Estrutura dos templates testada com envios reais (§113.3). **Não exercitado:** o bloqueio
+logado no navegador e a troca de número pelo Minha conta.

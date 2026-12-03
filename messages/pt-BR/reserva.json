@@ -182,7 +182,8 @@
       "logado": "Você precisa estar logado para aplicar um cupom.",
       "semValor": "Este item não tem um valor definido para aplicar cupom.",
       "deixouDeValer": "Esse cupom deixou de estar disponível enquanto sua solicitação era processada. Tente novamente sem o cupom ou com outro código."
-    }
+    },
+    "celularNaoVerificado": "Confirme seu celular por WhatsApp para solicitar a reserva."
   },
   "Pagamento": {
     "voltar": "← Minhas reservas",

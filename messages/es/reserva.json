@@ -182,7 +182,8 @@
       "logado": "Necesitas iniciar sesión para aplicar un cupón.",
       "semValor": "Este artículo no tiene un valor definido para aplicar un cupón.",
       "deixouDeValer": "Este cupón dejó de estar disponible mientras se procesaba tu solicitud. Inténtalo de nuevo sin el cupón o con otro código."
-    }
+    },
+    "celularNaoVerificado": "Confirma tu celular por WhatsApp para solicitar la reserva."
   },
   "Pagamento": {
     "voltar": "← Mis reservas",

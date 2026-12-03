@@ -34,6 +34,8 @@ export const TEMPLATES_WHATSAPP = {
   reservaAceitaCliente: { nome: 'boatzy_reserva_aceita_cliente', categoria: 'UTILITY', idiomas: ['pt-BR'] },
   reservaConfirmadaCliente: { nome: 'boatzy_reserva_confirmada_cliente', categoria: 'UTILITY', idiomas: ['pt-BR'] },
   reservaRecusadaCliente: { nome: 'boatzy_reserva_recusada_cliente', categoria: 'UTILITY', idiomas: ['pt-BR'] },
+  avaliacaoPasseioCliente: { nome: 'boatzy_avaliacao_passeio_cliente', categoria: 'UTILITY', idiomas: ['pt-BR'] },
+  pagamentoConfirmadoGestor: { nome: 'boatzy_pagamento_confirmado_gestor', categoria: 'UTILITY', idiomas: ['pt-BR'] },
 } as const satisfies Record<string, DefinicaoTemplate>;
 
 export type ChaveTemplate = keyof typeof TEMPLATES_WHATSAPP;
@@ -54,6 +56,17 @@ function texto(valor: string | number | null | undefined, max = 200): string {
 const corpo = (...valores: (string | number | null | undefined)[]): ComponenteTemplate => ({
   type: 'body',
   parameters: valores.map((v) => ({ type: 'text' as const, text: texto(v) })),
+});
+
+/**
+ * Cabeçalho IMAGE dos templates que o têm na Meta (confirmado em 02/12/2026 com testes reais): a Meta recusa o envio
+ * (#132012/#132018) se o cabeçalho faltar ou sobrar. A imagem precisa ser pública — por isso sempre o domínio de produção,
+ * mesmo em localhost.
+ */
+const URL_IMAGEM_CABECALHO = 'https://boatzy.app/images/whatsapp/boatzy-whatsapp-header.jpg';
+const cabecalho = (): ComponenteTemplate => ({
+  type: 'header',
+  parameters: [{ type: 'image', image: { link: URL_IMAGEM_CABECALHO } }],
 });
 
 /** Botão de URL dinâmica (índice 0): a parte variável da URL do modelo. */
@@ -127,7 +140,9 @@ export function lembreteCliente(marco: MarcoLembrete, d: DadosLembreteWhatsapp) 
   const body = marco === 'd1'
     ? corpo(nome, d.passeio, dataCurta(d.dataReserva, idioma), hora, embarque)
     : corpo(nome, d.passeio, hora, embarque);
-  return { template: TEMPLATES_WHATSAPP[chave].nome, idioma: meta, componentes: [body, botaoUrl(d.reservaId)] };
+  // D-1 não tem cabeçalho; o do dia tem.
+  const componentes = marco === 'd1' ? [body, botaoUrl(d.reservaId)] : [cabecalho(), body, botaoUrl(d.reservaId)];
+  return { template: TEMPLATES_WHATSAPP[chave].nome, idioma: meta, componentes };
 }
 
 /**
@@ -136,7 +151,7 @@ export function lembreteCliente(marco: MarcoLembrete, d: DadosLembreteWhatsapp) 
  *   botão URL: https://boatzy.app/painel/agendamentos/{{1}}  ← id da reserva
  * Gestor — boatzy_lembrete_gestor_dia (pt_BR):
  *   {{1}} primeiro nome · {{2}} passeio · {{3}} horário de saída · {{4}} cliente · {{5}} nº de pessoas
- *   botão URL: https://boatzy.app/painel/agendamentos/{{1}}
+ *   sem botão
  */
 export function lembreteGestor(marco: MarcoLembrete, d: DadosLembreteWhatsapp) {
   const chave: ChaveTemplate = marco === 'd1' ? 'lembreteGestorD1' : 'lembreteGestorDia';
@@ -145,7 +160,8 @@ export function lembreteGestor(marco: MarcoLembrete, d: DadosLembreteWhatsapp) {
   const body = marco === 'd1'
     ? corpo(primeiroNome(d.gestor.nome), d.passeio, dataCurta(d.dataReserva, idioma), hora, d.cliente.nome, d.pessoas)
     : corpo(primeiroNome(d.gestor.nome), d.passeio, hora, d.cliente.nome, d.pessoas);
-  return { template: TEMPLATES_WHATSAPP[chave].nome, idioma: meta, componentes: [body, botaoUrl(d.reservaId)] };
+  // Sem cabeçalho nos dois; o "do dia" também não tem botão (confirmado com testes reais na Meta).
+  return { template: TEMPLATES_WHATSAPP[chave].nome, idioma: meta, componentes: marco === 'd1' ? [body, botaoUrl(d.reservaId)] : [body] };
 }
 
 // ─── Solicitação e resposta da reserva (UTILITY) ─────────────────────────────────────────────
@@ -179,6 +195,7 @@ export function reservaSolicitadaGestor(d: DadosReservaWhatsapp) {
     template: TEMPLATES_WHATSAPP.reservaSolicitadaGestor.nome,
     idioma: meta,
     componentes: [
+      cabecalho(),
       corpo(primeiroNome(d.gestor.nome), d.cliente.nome, d.passeio, periodo(d.dataReserva, d.dataFimReserva, idioma), d.pessoas),
       botaoUrl(d.reservaId),
     ],
@@ -196,6 +213,7 @@ export function reservaAceitaCliente(d: DadosReservaWhatsapp, valorTotal: number
     template: TEMPLATES_WHATSAPP.reservaAceitaCliente.nome,
     idioma: meta,
     componentes: [
+      cabecalho(),
       corpo(
         primeiroNome(d.cliente.nome),
         d.passeio,
@@ -224,6 +242,40 @@ export function respostaReservaCliente(resposta: 'confirmada' | 'recusada', d: D
   return {
     template: TEMPLATES_WHATSAPP[chave].nome,
     idioma: meta,
-    componentes: [corpo(primeiroNome(d.cliente.nome), d.passeio, periodo(d.dataReserva, d.dataFimReserva, idioma)), botaoUrl(d.reservaId)],
+    componentes: [cabecalho(), corpo(primeiroNome(d.cliente.nome), d.passeio, periodo(d.dataReserva, d.dataFimReserva, idioma)), botaoUrl(d.reservaId)],
+  };
+}
+
+/**
+ * Gestor — boatzy_pagamento_confirmado_gestor (pt_BR), cliente pagou a reserva:
+ *   "Pagamento confirmado! {{1}} pagou a reserva de {{2}} para {{3}}. Valor: {{4}}. A reserva está garantida."
+ *   {{1}} nome do cliente · {{2}} passeio · {{3}} data · {{4}} valor do gestor (itens, sem taxa do Boatzy)
+ *   cabeçalho imagem, sem botão
+ */
+export function pagamentoConfirmadoGestor(d: DadosReservaWhatsapp, valorGestor: number) {
+  const { idioma, meta } = idiomaDoTemplate('pagamentoConfirmadoGestor', 'pt-BR');
+  return {
+    template: TEMPLATES_WHATSAPP.pagamentoConfirmadoGestor.nome,
+    idioma: meta,
+    // Com cabeçalho e SEM botão (confirmado com testes reais na Meta).
+    componentes: [
+      cabecalho(),
+      corpo(d.cliente.nome, d.passeio, periodo(d.dataReserva, d.dataFimReserva, idioma), formatCurrencyPrecise(valorGestor, idioma)),
+    ],
+  };
+}
+
+/**
+ * Cliente — boatzy_avaliacao_passeio_cliente (pt_BR), dia seguinte ao passeio concluído:
+ *   {{1}} primeiro nome · {{2}} passeio
+ *   botão URL: https://boatzy.app/minhas-reservas/{{1}}  ← id da reserva (lá está o formulário de avaliação)
+ * Texto sugerido (cadastrar na Meta): ver SPEC §112.
+ */
+export function avaliacaoPasseioCliente(d: DadosReservaWhatsapp) {
+  const { meta } = idiomaDoTemplate('avaliacaoPasseioCliente', d.cliente.idioma);
+  return {
+    template: TEMPLATES_WHATSAPP.avaliacaoPasseioCliente.nome,
+    idioma: meta,
+    componentes: [cabecalho(), corpo(primeiroNome(d.cliente.nome), d.passeio), botaoUrl(d.reservaId)],
   };
 }

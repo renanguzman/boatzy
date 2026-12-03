@@ -30,6 +30,7 @@
       "lembrete_h3": "Lembrete do dia do passeio",
       "lembrete_passeio": "Lembrete do passeio",
       "reserva_solicitada": "Nova solicitação de reserva",
+      "solicitacao_recebida": "Solicitação recebida",
       "reserva_confirmada": "Reserva confirmada",
       "reserva_recusada": "Reserva não aceita",
       "reserva_cancelada": "Reserva cancelada",
@@ -111,5 +112,132 @@
     "celular": "Celular do proprietário para o dia do embarque: {telefone}",
     "botao": "Ver minha reserva",
     "rodape": "Você recebe este e-mail porque tem um passeio confirmado no Boatzy."
+  },
+  "EmailSolicitacaoCliente": {
+    "assunto": "Recebemos sua solicitação de reserva",
+    "intro": "Recebemos seu pedido para {item} em {data}. O proprietário vai analisar a disponibilidade e você receberá um e-mail assim que ele responder.",
+    "semCobranca": "Nenhum valor foi cobrado até agora.",
+    "rotulos": {
+      "passeio": "Passeio",
+      "data": "Data solicitada",
+      "pessoas": "Pessoas"
+    },
+    "botao": "Ver minha reserva",
+    "rodape": "Você recebe este e-mail porque solicitou uma reserva no Boatzy."
+  },
+  "EmailPagamento": {
+    "rotulos": {
+      "pedido": "Pedido",
+      "cobranca": "Cobrança",
+      "dataPasseio": "Data do passeio",
+      "total": "Total",
+      "totalPago": "Total pago",
+      "totalPedido": "Total do pedido",
+      "itens": "Itens"
+    },
+    "botoes": {
+      "pagarAgora": "Pagar agora",
+      "verComprovante": "Ver comprovante",
+      "verReserva": "Ver minha reserva",
+      "buscarPasseios": "Buscar passeios",
+      "tentarNovamente": "Tentar novamente",
+      "verCobranca": "Ver cobrança"
+    },
+    "rodape": {
+      "solicitou": "Você recebe este e-mail porque solicitou uma reserva no Boatzy.",
+      "fez": "Você recebe este e-mail porque fez uma reserva no Boatzy."
+    },
+    "pendente": {
+      "assunto": "Sua reserva foi aceita — pague até {prazo}",
+      "intro": "O gestor aceitou sua solicitação de {item}. Para garantir a data, conclua o pagamento pelo Boatzy até {prazo}.",
+      "depois": "Depois desse prazo a solicitação expira e a data volta a ficar disponível para outras pessoas."
+    },
+    "pendenteAvulsa": {
+      "assunto": "Cobrança do seu passeio — pague até {prazo}",
+      "intro": "Há uma cobrança em aberto referente a {item}: {titulo}. Pague pelo Boatzy até {prazo}."
+    },
+    "confirmado": {
+      "assunto": "Pagamento confirmado — sua reserva está garantida",
+      "intro": "Recebemos o pagamento de {item}. Sua reserva está confirmada."
+    },
+    "confirmadoAvulsa": {
+      "assunto": "Pagamento confirmado — {titulo}",
+      "intro": "Recebemos o pagamento de {titulo}, referente a {item}. Obrigado!"
+    },
+    "expirado": {
+      "assunto": "O prazo de pagamento da sua reserva expirou",
+      "intro": "O prazo para pagar {item} terminou sem pagamento, e a solicitação expirou. Nenhum valor foi cobrado.",
+      "nova": "Se ainda quiser o passeio, faça uma nova solicitação — a data pode continuar disponível."
+    },
+    "expiradoAvulsa": {
+      "assunto": "Cobrança encerrada — {titulo}",
+      "intro": "O prazo para pagar {titulo} (referente a {item}) terminou, e a cobrança foi encerrada. Nenhum valor foi cobrado.",
+      "duvidas": "Se tiver dúvidas, fale com o gestor pela conversa da reserva."
+    },
+    "recusado": {
+      "assunto": "Seu pagamento não foi aprovado — tente novamente",
+      "intro": "O pagamento de {item} não foi aprovado pela operadora. Nenhum valor foi cobrado.",
+      "continua": "Sua data continua reservada até {prazo}: tente com outro cartão ou pague por Pix.",
+      "tente": "Tente com outro cartão ou pague por Pix."
+    },
+    "recusadoAvulsa": {
+      "intro": "O pagamento de {titulo} não foi aprovado pela operadora. Nenhum valor foi cobrado.",
+      "ainda": "Você ainda pode pagar até {prazo}, com outro cartão ou por Pix (se liberado).",
+      "tente": "Tente novamente com outro cartão ou por Pix (se liberado)."
+    },
+    "reembolso": {
+      "assuntoParcial": "Reembolso parcial realizado",
+      "assuntoTotal": "Reembolso realizado",
+      "pedidoParcial": "Parte do valor do pedido de {item} foi estornado.",
+      "pedidoTotal": "O valor do pedido de {item} foi estornado.",
+      "avulsaParcial": "Parte do valor da cobrança {titulo} foi estornado.",
+      "avulsaTotal": "O valor da cobrança {titulo} foi estornado.",
+      "prazo": "O prazo para o valor aparecer no extrato depende do seu banco ou da operadora do cartão."
+    },
+    "avulsaCriada": {
+      "assunto": "Nova cobrança: {titulo} — pague até {prazo}",
+      "intro": "{gestor} enviou uma cobrança referente ao seu passeio {item} ({data}): {titulo}.",
+      "recado": "Recado do gestor: “{texto}”",
+      "pague": "Pague pelo Boatzy até {prazo}."
+    },
+    "avulsaCancelada": {
+      "assunto": "Cobrança cancelada — {titulo}",
+      "intro": "A cobrança {titulo}, referente a {item}, foi cancelada pelo gestor. Nenhum valor foi cobrado."
+    }
+  },
+  "EmailReserva": {
+    "rotulos": {
+      "passeio": "Passeio",
+      "data": "Data",
+      "dataSolicitada": "Data solicitada"
+    },
+    "botoes": {
+      "verReserva": "Ver minha reserva",
+      "buscarPasseios": "Buscar passeios",
+      "outrasDatas": "Ver outras datas"
+    },
+    "rodape": {
+      "fez": "Você recebe este e-mail porque fez uma reserva no Boatzy.",
+      "tinha": "Você recebe este e-mail porque tinha uma reserva no Boatzy.",
+      "solicitou": "Você recebe este e-mail porque solicitou uma reserva no Boatzy."
+    },
+    "ate": "a",
+    "confirmada": {
+      "assunto": "Reserva confirmada — {item}",
+      "intro": "Boa notícia! O gestor confirmou sua reserva de {item}.",
+      "recado": "Recado do gestor: “{texto}”",
+      "duvida": "Qualquer dúvida sobre o embarque, fale com o gestor pelo chat do Boatzy."
+    },
+    "cancelada": {
+      "assunto": "Reserva cancelada — {item}",
+      "intro": "Sua reserva de {item} para {periodo} foi cancelada.",
+      "nada": "Nenhum valor foi cobrado por esta reserva. Se quiser, escolha outra data ou outro passeio."
+    },
+    "recusada": {
+      "assunto": "Não foi possível confirmar sua reserva — escolha outra data",
+      "intro": "Agradecemos muito o seu interesse em {item}. Infelizmente, desta vez não foi possível confirmar a sua reserva para {periodo}.",
+      "recado": "O responsável pelo passeio deixou esta mensagem para você: “{texto}”",
+      "tranquilo": "Fique tranquilo: nenhum valor foi cobrado. Que tal escolher outra data? Muitas vezes há dias livres bem próximos."
+    }
   }
 }

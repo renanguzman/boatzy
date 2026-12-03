@@ -30,6 +30,7 @@
       "lembrete_h3": "Trip-day reminder",
       "lembrete_passeio": "Trip reminder",
       "reserva_solicitada": "New booking request",
+      "solicitacao_recebida": "Request received",
       "reserva_confirmada": "Booking confirmed",
       "reserva_recusada": "Booking not accepted",
       "reserva_cancelada": "Booking canceled",
@@ -111,5 +112,132 @@
     "celular": "Owner's mobile for boarding day: {telefone}",
     "botao": "View my booking",
     "rodape": "You're receiving this email because you have a confirmed trip on Boatzy."
+  },
+  "EmailSolicitacaoCliente": {
+    "assunto": "We received your booking request",
+    "intro": "We received your request for {item} on {data}. The owner will check availability and you will get an email as soon as they reply.",
+    "semCobranca": "You have not been charged anything yet.",
+    "rotulos": {
+      "passeio": "Trip",
+      "data": "Requested date",
+      "pessoas": "Guests"
+    },
+    "botao": "View my booking",
+    "rodape": "You are receiving this email because you requested a booking on Boatzy."
+  },
+  "EmailPagamento": {
+    "rotulos": {
+      "pedido": "Order",
+      "cobranca": "Charge",
+      "dataPasseio": "Trip date",
+      "total": "Total",
+      "totalPago": "Total paid",
+      "totalPedido": "Order total",
+      "itens": "Items"
+    },
+    "botoes": {
+      "pagarAgora": "Pay now",
+      "verComprovante": "View receipt",
+      "verReserva": "View my booking",
+      "buscarPasseios": "Browse trips",
+      "tentarNovamente": "Try again",
+      "verCobranca": "View charge"
+    },
+    "rodape": {
+      "solicitou": "You are receiving this email because you requested a booking on Boatzy.",
+      "fez": "You are receiving this email because you made a booking on Boatzy."
+    },
+    "pendente": {
+      "assunto": "Your booking was accepted — pay by {prazo}",
+      "intro": "The host accepted your request for {item}. To secure the date, complete the payment on Boatzy by {prazo}.",
+      "depois": "After that deadline the request expires and the date becomes available to other people again."
+    },
+    "pendenteAvulsa": {
+      "assunto": "Charge for your trip — pay by {prazo}",
+      "intro": "There is an open charge for {item}: {titulo}. Pay on Boatzy by {prazo}."
+    },
+    "confirmado": {
+      "assunto": "Payment confirmed — your booking is secured",
+      "intro": "We received the payment for {item}. Your booking is confirmed."
+    },
+    "confirmadoAvulsa": {
+      "assunto": "Payment confirmed — {titulo}",
+      "intro": "We received the payment for {titulo}, related to {item}. Thank you!"
+    },
+    "expirado": {
+      "assunto": "The payment deadline for your booking has passed",
+      "intro": "The deadline to pay for {item} passed without payment, and the request expired. You have not been charged.",
+      "nova": "If you still want the trip, make a new request — the date may still be available."
+    },
+    "expiradoAvulsa": {
+      "assunto": "Charge closed — {titulo}",
+      "intro": "The deadline to pay {titulo} (related to {item}) has passed, and the charge was closed. You have not been charged.",
+      "duvidas": "If you have questions, talk to the host in the booking chat."
+    },
+    "recusado": {
+      "assunto": "Your payment was not approved — try again",
+      "intro": "The payment for {item} was not approved by the card issuer. You have not been charged.",
+      "continua": "Your date is still held until {prazo}: try another card or pay with Pix.",
+      "tente": "Try another card or pay with Pix."
+    },
+    "recusadoAvulsa": {
+      "intro": "The payment for {titulo} was not approved by the card issuer. You have not been charged.",
+      "ainda": "You can still pay until {prazo}, with another card or by Pix (if available).",
+      "tente": "Try again with another card or by Pix (if available)."
+    },
+    "reembolso": {
+      "assuntoParcial": "Partial refund issued",
+      "assuntoTotal": "Refund issued",
+      "pedidoParcial": "Part of the amount of the order for {item} was refunded.",
+      "pedidoTotal": "The amount of the order for {item} was refunded.",
+      "avulsaParcial": "Part of the amount of the charge {titulo} was refunded.",
+      "avulsaTotal": "The amount of the charge {titulo} was refunded.",
+      "prazo": "How long it takes to show up on your statement depends on your bank or card issuer."
+    },
+    "avulsaCriada": {
+      "assunto": "New charge: {titulo} — pay by {prazo}",
+      "intro": "{gestor} sent a charge related to your trip {item} ({data}): {titulo}.",
+      "recado": "Note from the host: “{texto}”",
+      "pague": "Pay on Boatzy by {prazo}."
+    },
+    "avulsaCancelada": {
+      "assunto": "Charge canceled — {titulo}",
+      "intro": "The charge {titulo}, related to {item}, was canceled by the host. You have not been charged."
+    }
+  },
+  "EmailReserva": {
+    "rotulos": {
+      "passeio": "Trip",
+      "data": "Date",
+      "dataSolicitada": "Requested date"
+    },
+    "botoes": {
+      "verReserva": "View my booking",
+      "buscarPasseios": "Browse trips",
+      "outrasDatas": "See other dates"
+    },
+    "rodape": {
+      "fez": "You are receiving this email because you made a booking on Boatzy.",
+      "tinha": "You are receiving this email because you had a booking on Boatzy.",
+      "solicitou": "You are receiving this email because you requested a booking on Boatzy."
+    },
+    "ate": "to",
+    "confirmada": {
+      "assunto": "Booking confirmed — {item}",
+      "intro": "Good news! The host confirmed your booking for {item}.",
+      "recado": "Note from the host: “{texto}”",
+      "duvida": "For any questions about boarding, talk to the host in the Boatzy chat."
+    },
+    "cancelada": {
+      "assunto": "Booking canceled — {item}",
+      "intro": "Your booking for {item} on {periodo} was canceled.",
+      "nada": "You have not been charged for this booking. If you like, pick another date or another trip."
+    },
+    "recusada": {
+      "assunto": "We could not confirm your booking — pick another date",
+      "intro": "Thank you for your interest in {item}. Unfortunately, this time we could not confirm your booking for {periodo}.",
+      "recado": "The person in charge of the trip left you this message: “{texto}”",
+      "tranquilo": "No worries: you have not been charged. How about picking another date? Often there are free days very close by."
+    }
   }
 }

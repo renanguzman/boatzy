@@ -49,11 +49,12 @@
       "subtitulo": "Elige qué quieres recibir por correo.",
       "conversas": "Recibir avisos por correo de nuevos mensajes",
       "conversasAjuda": "Te avisamos por correo cuando tengas mensajes nuevos sin leer en el chat.",
-      "sempre": "Los avisos sobre tus reservas y pagos (confirmación, cancelación, pago aprobado o rechazado, plazo para pagar y reembolso) siempre se envían por correo y aparecen en <link>Notificaciones</link>."
+      "sempre": "Los avisos sobre tus reservas y pagos (confirmación, cancelación, pago aprobado o rechazado, plazo para pagar y reembolso) siempre se envían por correo y aparecen en <link>Notificaciones</link>.",
+      "whatsapp": "Al informar y verificar tu celular, autorizas a Boatzy a enviar mensajes por WhatsApp sobre tus reservas: solicitud, respuesta del propietario, pago, recordatorios del paseo y la invitación para calificar. No enviamos publicidad. Para dejar de recibirlos, escríbenos a adm@boatzy.app."
     },
     "idioma": {
       "subtitulo": "Idioma del sitio. La elección queda guardada en tu cuenta y vale en cualquier dispositivo.",
-      "emailsPt": "Por ahora, los correos de Boatzy se envían en portugués."
+      "emailsPt": "Los correos de tu cuenta y de tus reservas se envían en este idioma. Los mensajes de WhatsApp, por ahora, se envían en portugués."
     },
     "seguranca": {
       "subtitulo": "Cambia la contraseña de tu cuenta.",

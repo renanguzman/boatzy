@@ -9,7 +9,10 @@ import { motivoIndisponivel } from '@/lib/disponibilidade';
 import { getTaxaEfetiva } from '@/lib/taxas';
 import { expirarPedidosVencidosSemFalhar } from '@/lib/pagamentos/pedidos';
 import { notificarGestorNovaSolicitacao } from '@/lib/emails/reserva-solicitada';
+import { emailSolicitacaoRecebida } from '@/lib/emails/reserva-solicitada-cliente';
 import { whatsappSolicitacaoGestor } from '@/lib/whatsapp/reserva';
+import { whatsappConfigurado } from '@/lib/whatsapp/cliente';
+import { statusVerificacaoWhatsapp } from '@/lib/whatsapp/verificacao';
 import { capacidadeMaxima } from '@/lib/capacidade';
 import { getFormatos } from '@/i18n/formatos-servidor';
 import type { CupomTipoDesconto, ReservaModalidadePreco } from '@/types/supabase';
@@ -42,7 +45,7 @@ export type CriarReservaInput = {
 
 export type CriarReservaResult =
   | { ok: true; reservaId: string; aceite: { evidenciaHash: string; aceitoEm: string } | null }
-  | { ok: false; error: string; aceiteCodigo?: AceiteErroCodigo | 'aceite_ausente' };
+  | { ok: false; error: string; aceiteCodigo?: AceiteErroCodigo | 'aceite_ausente'; celularNaoVerificado?: true };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -392,6 +395,12 @@ export async function criarReserva(input: CriarReservaInput): Promise<CriarReser
   const [t, f] = await Promise.all([getTranslations(), getFormatos()]);
   if (!user) return { ok: false, error: t('ErrosReserva.logadoReserva') };
 
+  // Celular verificado por WhatsApp é obrigatório (SPEC §112). Só vale com o provedor configurado —
+  // sem ele ninguém consegue receber o código e a reserva ficaria travada.
+  if (whatsappConfigurado() && !(await statusVerificacaoWhatsapp(user.id)).verificado) {
+    return { ok: false, error: t('ErrosReserva.celularNaoVerificado'), celularNaoVerificado: true };
+  }
+
   // Validação dos campos obrigatórios.
   if (!input.data || !ISO_DATE.test(input.data)) return { ok: false, error: t('ErrosReserva.dataInvalida') };
   if (!input.pessoas || input.pessoas < 1) return { ok: false, error: t('Reservar.erros.informePessoas') };
@@ -577,6 +586,8 @@ export async function criarReserva(input: CriarReservaInput): Promise<CriarReser
 
   // Avisa o gestor por e-mail depois da resposta ao cliente (falha não afeta a solicitação).
   after(() => notificarGestorNovaSolicitacao(reserva.id));
+  // Confirma o recebimento ao cliente, no idioma dele (SPEC §112).
+  after(() => emailSolicitacaoRecebida(reserva.id));
   // E por WhatsApp, quando ligado (SPEC §110.8).
   after(() => whatsappSolicitacaoGestor(reserva.id));
 

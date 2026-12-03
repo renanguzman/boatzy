@@ -10,6 +10,7 @@ import { useFormatos, type Formatos } from '@/i18n/formatos';
 import { valoresParaCliente } from '@/lib/pagamentos/valores';
 import { rastrear } from '@/lib/analytics';
 import TermoAceite from '@/components/termos/TermoAceite';
+import VerificarCelular from '@/components/auth/VerificarCelular';
 import { useSelecaoOpcionais } from './OpcionaisCheckout';
 import type { AceiteTermoCliente, TermoParaAceite } from '@/lib/termos/tipos';
 import type { CupomTipoDesconto } from '@/types/supabase';
@@ -34,6 +35,8 @@ type Props = {
   taxaPercent: number;
   /** Termo `reserva_cliente` vigente — quando presente, o aceite é obrigatório para enviar. */
   termo: TermoParaAceite | null;
+  /** Celular da conta e se já foi verificado por WhatsApp; `exigido` falso quando o WhatsApp não está configurado. */
+  celular: { exigido: boolean; atual: string | null; verificado: boolean };
 };
 
 type CupomAplicado = {
@@ -59,7 +62,7 @@ function formatContagem(ms: number): string {
 
 export default function ConfirmarReserva({
   roteiroId, data, flex, pessoas, modalidade, diarias,
-  precoUnitario, multiplicador, taxaPercent, termo,
+  precoUnitario, multiplicador, taxaPercent, termo, celular,
 }: Props) {
   const router = useRouter();
   const t = useTranslations('ConfirmarReserva');
@@ -71,6 +74,7 @@ export default function ConfirmarReserva({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [enviada, setEnviada] = useState(false);
+  const [celularOk, setCelularOk] = useState(celular.verificado);
 
   // Opcionais travados do clique em "Confirmar solicitação" em diante; destrava se o envio falhar.
   useEffect(() => {
@@ -208,6 +212,7 @@ export default function ConfirmarReserva({
   }
 
   const aguardandoAceite = !!termo && !aceiteTermo;
+  const aguardandoCelular = celular.exigido && !celularOk;
 
   if (enviada) {
     return (
@@ -370,6 +375,12 @@ export default function ConfirmarReserva({
         </div>
       )}
 
+      {celular.exigido && !celular.verificado && (
+        <div className="mt-6">
+          <VerificarCelular celularAtual={celular.atual} onVerificado={() => { setCelularOk(true); setError(null); }} />
+        </div>
+      )}
+
       <div className="mt-6">
         {error && (
           <p className="mb-3 text-sm font-medium text-red-600 text-center" role="alert">
@@ -378,7 +389,7 @@ export default function ConfirmarReserva({
         )}
         <button
           onClick={handleConfirm}
-          disabled={loading || aguardandoAceite}
+          disabled={loading || aguardandoAceite || aguardandoCelular}
           className="w-full bg-marinho hover:bg-marinho-escuro disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold py-3.5 rounded-xl transition-all flex items-center justify-center gap-2"
         >
           {loading ? (

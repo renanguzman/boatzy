@@ -83,7 +83,7 @@ export type DadosPasseio = {
   atendentes: { nome: string; telefone: string | null; isGestor: boolean }[];
   observacaoGestor: string | null;
   cliente: { nome: string; email: string | null; telefone: string | null; idioma: string | null };
-  gestor: { nome: string; email: string | null; telefone: string | null };
+  gestor: { nome: string; email: string | null; telefone: string | null; celularVerificado: boolean };
   /** Pago pelo Boatzy (pedido pago) ou combinado direto com o gestor. */
   pagamento: { pagoBoatzy: boolean; valorTotal: number | null; valorGestor: number | null };
   /** Quando a reserva ficou confirmada (pagamento aprovado ou confirmação do gestor). */
@@ -111,7 +111,7 @@ export async function carregarDadosPasseio(reservaIds: string[]): Promise<DadosP
   const linhas = (data ?? []) as unknown as Linha[];
 
   const ownerIds = [...new Set(linhas.map((l) => l.owner_id))];
-  const { data: gestores } = await supabaseAdmin.from('users').select('id, name, email, phone').in('id', ownerIds);
+  const { data: gestores } = await supabaseAdmin.from('users').select('id, name, email, phone, phone_verificado').in('id', ownerIds);
   const gestorPorId = new Map((gestores ?? []).map((g) => [g.id, g]));
 
   return linhas.map((l) => {
@@ -168,7 +168,12 @@ export async function carregarDadosPasseio(reservaIds: string[]): Promise<DadosP
         telefone: l.cliente?.phone ?? null,
         idioma: l.cliente?.idioma ?? null,
       },
-      gestor: { nome: g?.name?.trim() || 'Proprietário', email: g?.email ?? null, telefone: g?.phone ?? null },
+      gestor: {
+        nome: g?.name?.trim() || 'Proprietário',
+        email: g?.email ?? null,
+        telefone: g?.phone ?? null,
+        celularVerificado: !!g?.phone && g.phone === g.phone_verificado,
+      },
       pagamento: {
         pagoBoatzy,
         valorTotal: pedido ? Number(pedido.valor_total) : l.total_estimado != null ? Number(l.total_estimado) : null,

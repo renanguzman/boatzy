@@ -10,6 +10,7 @@ import {
   emailGestorPedidoExpirado, emailPagamentoConfirmado, emailPedidoExpirado, emailReservaPaga, type DadosPedidoEmail,
 } from './emails';
 import { registrarEventoPedido } from './historico';
+import { whatsappPagamentoConfirmadoGestor } from '@/lib/whatsapp/reserva';
 
 /**
  * Ciclo de vida do pedido (SPEC §34.11):
@@ -197,6 +198,8 @@ export async function confirmarPedidoPago(pedidoId: string): Promise<boolean> {
         valorItens: Number(d.valor_itens),
       }),
     ]);
+    // WhatsApp ao gestor só no pedido da reserva (a cobrança avulsa não tem template).
+    if (pedido.tipo === 'reserva') await whatsappPagamentoConfirmadoGestor(base.reservaId, Number(d.valor_itens));
   }
   return true;
 }

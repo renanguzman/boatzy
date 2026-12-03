@@ -9,6 +9,9 @@ import { MenuMobileProvider } from '@/components/painel/MenuMobile';
 import { createClient } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { ultimaSolicitacaoGestor } from '@/lib/solicitacao-gestor';
+import { whatsappConfigurado } from '@/lib/whatsapp/cliente';
+import { statusVerificacaoWhatsapp } from '@/lib/whatsapp/verificacao';
+import VerificarCelularGestor from '@/components/painel/VerificarCelularGestor';
 import { getMunicipiosByEstado } from '@/lib/conta-actions';
 import { redirect } from 'next/navigation';
 import type { UserRole } from '@/types/supabase';
@@ -79,6 +82,14 @@ export default async function GestaoLayout({ children }: { children: React.React
         habilitacao={gestorCondutor.documento}
       />
     );
+  }
+
+  // Gestor precisa ter o celular confirmado por código no WhatsApp (SPEC §113): é nele que chegam as
+  // solicitações e os avisos de pagamento. Só admin (sem o papel de gestor) passa direto. Sem o
+  // provedor de WhatsApp configurado ninguém receberia o código, então não bloqueia.
+  if (user && roles.includes('gestor') && whatsappConfigurado()) {
+    const celular = await statusVerificacaoWhatsapp(user.id);
+    if (!celular.verificado) return <VerificarCelularGestor celularAtual={celular.telefone} />;
   }
 
   return (

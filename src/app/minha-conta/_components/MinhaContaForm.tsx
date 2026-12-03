@@ -696,6 +696,9 @@ export default function MinhaContaForm({
             link: (texto) => <a href="/notificacoes" className="font-semibold text-marinho hover:underline">{texto}</a>,
           })}
         </p>
+        <p className="mt-3 rounded-xl bg-slate-50 px-4 py-3 text-xs leading-relaxed text-slate-500">
+          {t('notificacoes.whatsapp')}
+        </p>
       </div>
 
       <SecaoIdioma />

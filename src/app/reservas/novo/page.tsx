@@ -13,6 +13,8 @@ import { capacidadeMaxima } from '@/lib/capacidade';
 import { obterTermoParaAceite } from '@/lib/termos/aceite';
 import { getPrecoRoteiroNaData } from '@/lib/precos-roteiro-actions';
 import ConfirmarReserva from './_components/ConfirmarReserva';
+import { whatsappConfigurado } from '@/lib/whatsapp/cliente';
+import { statusVerificacaoWhatsapp } from '@/lib/whatsapp/verificacao';
 import OpcionaisCheckout, { SelecaoOpcionaisProvider, type OpcionalCheckout } from './_components/OpcionaisCheckout';
 import PrevisaoTempoCard from './_components/PrevisaoTempoCard';
 import GaleriaReserva from './_components/GaleriaReserva';
@@ -88,6 +90,10 @@ export default async function NovaReservaPage({
   if (!user) {
     redirect(`/entrar?redirect_to=${encodeURIComponent(selfUrl)}`);
   }
+
+  // Celular verificado por WhatsApp (SPEC §112): a tela pede o número e o código antes de enviar.
+  const status = await statusVerificacaoWhatsapp(user.id);
+  const celular = { atual: status.telefone, verificado: status.verificado };
 
   // Carrega o roteiro — deve estar ativo.
   let precoUnitario: number | null;
@@ -309,6 +315,7 @@ export default async function NovaReservaPage({
           multiplicador={multiplicador}
           taxaPercent={taxaPercent}
           termo={termo}
+          celular={{ exigido: whatsappConfigurado(), ...celular }}
         />
         </SelecaoOpcionaisProvider>
       </main>

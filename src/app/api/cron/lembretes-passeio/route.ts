@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { processarLembretesPasseio } from '@/lib/comunicacao/lembretes';
+import { processarConvitesAvaliacao } from '@/lib/comunicacao/pos-passeio';
 
 // Lembretes do passeio confirmado — véspera (D-1, 10h) e dia (H-3) — por e-mail e aviso no
 // sino, para cliente e gestor (SPEC §96). Acionado pelo cron-job.org a cada 15 min (o plano
@@ -23,7 +24,12 @@ async function handler(request: Request) {
 
   try {
     const resultado = await processarLembretesPasseio();
-    return NextResponse.json({ ok: true, ...resultado });
+    // Convite para avaliar (WhatsApp, SPEC §112): falha aqui não derruba os lembretes.
+    const avaliacoes = await processarConvitesAvaliacao().catch((err) => {
+      console.error('[cron/lembretes-passeio] convites de avaliação', err instanceof Error ? err.message : err);
+      return { convidadas: 0 };
+    });
+    return NextResponse.json({ ok: true, ...resultado, avaliacoes: avaliacoes.convidadas });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'erro';
     console.error('[cron/lembretes-passeio]', message);

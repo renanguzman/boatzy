@@ -49,11 +49,12 @@
       "subtitulo": "Choose what you want to receive by email.",
       "conversas": "Get email notifications for new messages",
       "conversasAjuda": "We'll email you when you have new unread chat messages.",
-      "sempre": "Updates about your bookings and payments (confirmation, cancellation, payment approved or declined, payment deadline and refund) are always sent by email and appear in <link>Notifications</link>."
+      "sempre": "Updates about your bookings and payments (confirmation, cancellation, payment approved or declined, payment deadline and refund) are always sent by email and appear in <link>Notifications</link>.",
+      "whatsapp": "By providing and verifying your mobile number, you allow Boatzy to send WhatsApp messages about your bookings: requests, owner replies, payments, trip reminders and the invitation to leave a review. We do not send advertising. To stop receiving them, contact us at adm@boatzy.app."
     },
     "idioma": {
       "subtitulo": "Site language. Your choice is saved to your account and applies on any device.",
-      "emailsPt": "For now, Boatzy emails are sent in Portuguese."
+      "emailsPt": "Emails about your account and bookings are sent in this language. WhatsApp messages are, for now, sent in Portuguese."
     },
     "seguranca": {
       "subtitulo": "Change your account password.",

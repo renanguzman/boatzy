@@ -7,7 +7,7 @@ import { montarLembreteCliente, montarLembreteGestor } from '@/lib/emails/lembre
 import { ERRO_SEM_PROVEDOR } from './registrar';
 import { agendaLembretes, MARCOS_LEMBRETE, somarDiasISO, type MarcoLembrete } from './agenda';
 import { carregarDadosPasseio, carregarExtras, type DadosPasseio, type ExtrasPasseio } from './dados-passeio';
-import { enviarTemplateWhatsapp, ERRO_WHATSAPP_SEM_PROVEDOR } from '@/lib/whatsapp/cliente';
+import { enviarTemplateWhatsapp, ERRO_WHATSAPP_SEM_PROVEDOR, whatsappConfigurado } from '@/lib/whatsapp/cliente';
 import { paraNumeroWhatsapp } from '@/lib/whatsapp/telefone';
 import { lembreteCliente, lembreteGestor } from '@/lib/whatsapp/templates';
 import type { ComunicacaoPapel } from '@/types/supabase';
@@ -254,9 +254,11 @@ async function enviarWhatsappLembrete(
   });
   if (!item) return null;
 
-  if (!paraNumeroWhatsapp(telefone)) {
+  // Gestor: só recebe WhatsApp no celular confirmado por código (SPEC §113).
+  const gestorSemVerificacao = papel === 'gestor' && whatsappConfigurado() && !d.gestor.celularVerificado;
+  if (!paraNumeroWhatsapp(telefone) || gestorSemVerificacao) {
     await supabaseAdmin.from('reserva_comunicacao')
-      .update({ status: 'dispensado', erro: 'sem_contato', tentativas: MAX_TENTATIVAS })
+      .update({ status: 'dispensado', erro: gestorSemVerificacao ? 'celular_nao_verificado' : 'sem_contato', tentativas: MAX_TENTATIVAS })
       .eq('id', item.id);
     return 'dispensado';
   }

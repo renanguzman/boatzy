@@ -4,6 +4,7 @@ import { supabaseAdmin } from '@/lib/supabase';
 import { NextResponse } from 'next/server';
 import { COOKIE_IDIOMA, OPCOES_COOKIE_IDIOMA, isIdioma } from '@/i18n/config';
 import { addRole } from '@/lib/roles';
+import { whatsappConfigurado } from '@/lib/whatsapp/cliente';
 import { detalharErro, logAuth, mascararEmail } from '@/lib/log-auth';
 import type { Database } from '@/types/supabase';
 
@@ -83,6 +84,11 @@ export async function GET(request: Request) {
   await sincronizarIdioma(user.id);
   logAuth('setup-cliente:fim', 'info', { userId: user.id, redirectTo });
 
+  // Conta nova criada por e-mail: confirma o celular por WhatsApp antes de seguir (SPEC §112). Contas
+  // existentes e SSO não passam por aqui — o SSO confirma o celular na hora de reservar.
+  if (!existing && provedor === 'email' && whatsappConfigurado()) {
+    return NextResponse.redirect(new URL(`/verificar-celular?redirect_to=${encodeURIComponent(redirectTo)}`, APP_URL));
+  }
   return NextResponse.redirect(new URL(redirectTo, APP_URL));
 }
 

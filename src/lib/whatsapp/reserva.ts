@@ -2,9 +2,11 @@ import 'server-only';
 
 import { supabaseAdmin } from '@/lib/supabase';
 import type { ComunicacaoPapel } from '@/types/supabase';
-import { enviarTemplateWhatsapp, ERRO_WHATSAPP_SEM_PROVEDOR } from './cliente';
+import { enviarTemplateWhatsapp, ERRO_WHATSAPP_SEM_PROVEDOR, whatsappConfigurado } from './cliente';
 import { paraNumeroWhatsapp } from './telefone';
 import {
+  avaliacaoPasseioCliente,
+  pagamentoConfirmadoGestor,
   reservaAceitaCliente,
   reservaSolicitadaGestor,
   respostaReservaCliente,
@@ -25,7 +27,7 @@ const ativo = () => process.env.WHATSAPP_RESERVAS_ATIVO === 'true';
 
 type Mensagem = { template: string; idioma: string; componentes: ComponenteTemplate[] };
 
-type Carregada = { dados: DadosReservaWhatsapp; ownerId: string; clienteId: string; telCliente: string | null; telGestor: string | null };
+type Carregada = { dados: DadosReservaWhatsapp; ownerId: string; clienteId: string; telCliente: string | null; telGestor: string | null; gestorSemVerificacao: boolean };
 
 async function carregar(reservaId: string): Promise<Carregada | null> {
   const { data } = await supabaseAdmin
@@ -42,12 +44,15 @@ async function carregar(reservaId: string): Promise<Carregada | null> {
     roteiro: { nome: string } | null; cliente: { name: string | null; phone: string | null; idioma: string | null } | null;
   } | null;
   if (!r) return null;
-  const { data: gestor } = await supabaseAdmin.from('users').select('name, phone').eq('id', r.owner_id).maybeSingle();
+  const { data: gestor } = await supabaseAdmin.from('users').select('name, phone, phone_verificado').eq('id', r.owner_id).maybeSingle();
+  // O gestor só recebe WhatsApp no celular confirmado por código (SPEC §113).
+  const gestorSemVerificacao = whatsappConfigurado() && !!gestor?.phone && gestor.phone !== gestor.phone_verificado;
   return {
     ownerId: r.owner_id,
     clienteId: r.cliente_id,
     telCliente: r.cliente?.phone ?? null,
-    telGestor: gestor?.phone ?? null,
+    telGestor: gestorSemVerificacao ? null : (gestor?.phone ?? null),
+    gestorSemVerificacao,
     dados: {
       reservaId: r.id,
       passeio: r.roteiro?.nome ?? r.item_nome,
@@ -60,7 +65,7 @@ async function carregar(reservaId: string): Promise<Carregada | null> {
   };
 }
 
-async function enviar(reservaId: string, papel: ComunicacaoPapel, tipo: string, telefone: string | null, msg: Mensagem) {
+async function enviar(reservaId: string, papel: ComunicacaoPapel, tipo: string, telefone: string | null, msg: Mensagem, semVerificacao = false) {
   const chave = `whatsapp:${tipo}:${reservaId}:${papel}`;
   const semNumero = !paraNumeroWhatsapp(telefone);
   const { data: item, error } = await supabaseAdmin
@@ -71,7 +76,7 @@ async function enviar(reservaId: string, papel: ComunicacaoPapel, tipo: string, 
       papel,
       canal: 'whatsapp',
       status: semNumero ? 'dispensado' : 'agendado',
-      erro: semNumero ? 'sem_contato' : null,
+      erro: semNumero ? (semVerificacao ? 'celular_nao_verificado' : 'sem_contato') : null,
       destino: telefone,
       assunto: msg.template,
       chave,
@@ -109,7 +114,7 @@ export function whatsappSolicitacaoGestor(reservaId: string) {
   return protegido('solicitacao', reservaId, async () => {
     const c = await carregar(reservaId);
     if (!c || c.ownerId === c.clienteId) return; // gestor solicitando o próprio item
-    await enviar(reservaId, 'gestor', 'reserva_solicitada', c.telGestor, reservaSolicitadaGestor(c.dados));
+    await enviar(reservaId, 'gestor', 'reserva_solicitada', c.telGestor, reservaSolicitadaGestor(c.dados), c.gestorSemVerificacao);
   });
 }
 
@@ -129,5 +134,23 @@ export function whatsappRespostaReserva(reservaId: string, resposta: 'confirmada
     if (!c) return;
     const tipo = resposta === 'confirmada' ? 'reserva_confirmada' : 'reserva_recusada';
     await enviar(reservaId, 'cliente', tipo, c.telCliente, respostaReservaCliente(resposta, c.dados));
+  });
+}
+
+/** Gestor: "<cliente> pagou a reserva de <passeio>" — pagamento confirmado pelo webhook (SPEC §112). */
+export function whatsappPagamentoConfirmadoGestor(reservaId: string, valorGestor: number) {
+  return protegido('pagamento_confirmado', reservaId, async () => {
+    const c = await carregar(reservaId);
+    if (!c || c.ownerId === c.clienteId) return;
+    await enviar(reservaId, 'gestor', 'pagamento_aprovado', c.telGestor, pagamentoConfirmadoGestor(c.dados, valorGestor), c.gestorSemVerificacao);
+  });
+}
+
+/** Cliente: convite para avaliar o passeio concluído (SPEC §112). Tentativa única por reserva. */
+export function whatsappAvaliacaoPasseio(reservaId: string) {
+  return protegido('avaliacao', reservaId, async () => {
+    const c = await carregar(reservaId);
+    if (!c || c.ownerId === c.clienteId) return;
+    await enviar(reservaId, 'cliente', 'reserva_concluida', c.telCliente, avaliacaoPasseioCliente(c.dados));
   });
 }
