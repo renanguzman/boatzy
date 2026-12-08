@@ -3,7 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import Link from 'next/link';
 import {
   ArrowLeft, MapPin, Ship, Users, CalendarDays, ShoppingCart, User, Mail,
-  IdCard, Clock, MessageSquare, AlertTriangle, Wallet,
+  IdCard, Clock, MessageSquare, MessageCircle, AlertTriangle, Wallet,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase';
@@ -45,6 +45,7 @@ type ReservaDetalhe = {
   cupom_codigo: string | null;
   desconto_valor: number;
   status: ReservaStatus;
+  cliente_id: string;
   observacao_gestor: string | null;
   solicitado_em: string;
   respondido_em: string | null;
@@ -127,7 +128,7 @@ export default async function ReservaDetalhePage({ params }: { params: Promise<{
   const { data } = await supabaseAdmin
     .from('reserva')
     .select(
-      `id, tipo, roteiro_id, embarcacao_id, data_reserva, data_fim_reserva, modalidade_preco,
+      `id, cliente_id, tipo, roteiro_id, embarcacao_id, data_reserva, data_fim_reserva, modalidade_preco,
        quantidade_diarias, flexibilidade, quantidade_pessoas, item_nome,
        preco_base, total_adicionais, taxa_servico, taxa_percent, total_estimado, cupom_codigo, desconto_valor,
        status, observacao_gestor, solicitado_em, respondido_em,
@@ -301,6 +302,14 @@ export default async function ReservaDetalhePage({ params }: { params: Promise<{
                 </div>
               )}
             </div>
+            {/* Conversa interna: disponível já na solicitação, antes de aceitar ou cancelar. */}
+            <Link
+              href={`/painel/clientes/${r.cliente_id}/chat`}
+              className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-[#0B2447] transition-colors hover:bg-slate-50"
+            >
+              <MessageCircle className="h-4 w-4" />
+              Conversar com o cliente
+            </Link>
           </section>
 
           {/* Pedido */}

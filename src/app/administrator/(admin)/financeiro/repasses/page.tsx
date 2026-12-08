@@ -8,6 +8,7 @@ import { getFinanceiroConfig } from '@/lib/financeiro/config';
 import { GATEWAY_LABEL, SITUACAO_ADMIN, METODO_REPASSE, METODOS_REPASSE } from '@/lib/repasses/rotulos';
 import { resumoDestino } from '@/lib/recebimento-tipos';
 import FinanceiroAbas from '../_components/FinanceiroAbas';
+import AvisoComissoesParceiros from '../comissoes/_components/AvisoComissoesParceiros';
 import ExportarPlanilha from '../_components/ExportarPlanilha';
 import FilaLiberados from './_components/FilaLiberados';
 import { exportarRepasses } from './actions';
@@ -81,6 +82,8 @@ export default async function AdminRepassesPage({ searchParams }: { searchParams
       </div>
 
       <FinanceiroAbas ativa="repasses" />
+
+      <AvisoComissoesParceiros />
 
       <div className="mb-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Indicador label="A repassar agora" valor={brl(k.aRepassar.valor)} sub={`${k.aRepassar.pedidos} pedido(s) · ${k.aRepassar.gestores} gestor(es)`} icon={HandCoins} cor="text-emerald-500" />

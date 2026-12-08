@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import { formatCurrencyPrecise } from '@/lib/utils';
 import { formatarData } from '@/lib/datas';
 import FinanceiroAbas from '../_components/FinanceiroAbas';
+import AvisoComissoesParceiros from '../comissoes/_components/AvisoComissoesParceiros';
 import ExportarPlanilha from '../_components/ExportarPlanilha';
 import { listarGestoresDosRepasses } from '../repasses/_lib/consulta';
 import {
@@ -62,6 +63,8 @@ export default async function AdminRelatoriosPage({ searchParams }: { searchPara
       </div>
 
       <FinanceiroAbas ativa="relatorios" />
+
+      <AvisoComissoesParceiros />
 
       <nav className="mb-4 flex flex-wrap gap-2" aria-label="Relatório">
         {ABAS_RELATORIOS.map((a) => (

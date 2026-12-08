@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
-  ChevronLeft, ChevronRight, MapPin, Ship, Users, CalendarDays,
+  ChevronLeft, ChevronRight, MapPin, Ship, Users, Check,
 } from 'lucide-react';
 import clsx from 'clsx';
 import type { PedidoStatus, ReservaStatus } from '@/types/supabase';
@@ -40,6 +40,11 @@ export const STATUS = {
   concluida: { label: 'Concluída', dot: 'bg-sky-500', chip: 'bg-sky-50 text-sky-800 border-sky-200', bar: 'bg-sky-500' },
   expirada: { label: 'Pagamento expirado', dot: 'bg-slate-300', chip: 'bg-slate-50 text-slate-400 border-slate-200', bar: 'bg-slate-300' },
 } as const;
+
+type StatusChave = keyof typeof STATUS;
+const STATUS_ORDEM = Object.keys(STATUS) as StatusChave[];
+/** Status exibidos de início; os demais só aparecem quando o gestor os marca no filtro. */
+const STATUS_PADRAO: StatusChave[] = ['pendente', 'aguardando_pagamento', 'confirmada'];
 
 export const TIPO = {
   roteiro: { label: 'Roteiro', Icon: MapPin },
@@ -140,16 +145,36 @@ export default function AgendamentosCalendar({ eventos }: { eventos: ReservaEven
   // Mobile: dia tocado na grade do mês — a lista dele aparece abaixo.
   const [selecionado, setSelecionado] = useState<string>(() => toISO(new Date()));
 
-  // Agrupa eventos por data ISO.
+  const [ativos, setAtivos] = useState<Set<StatusChave>>(() => new Set(STATUS_PADRAO));
+
+  function alternarStatus(st: StatusChave) {
+    setAtivos((atual) => {
+      const novo = new Set(atual);
+      if (novo.has(st)) novo.delete(st); else novo.add(st);
+      return novo;
+    });
+  }
+  const ehPadrao = ativos.size === STATUS_PADRAO.length && STATUS_PADRAO.every((st) => ativos.has(st));
+
+  // Total por status no mês exibido (independe do filtro: mostra o que existe e não está à vista).
+  const contagem = useMemo(() => {
+    const prefixo = `${anchor.getFullYear()}-${String(anchor.getMonth() + 1).padStart(2, '0')}-`;
+    const c = Object.fromEntries(STATUS_ORDEM.map((st) => [st, 0])) as Record<StatusChave, number>;
+    for (const e of eventos) if (e.data_reserva.startsWith(prefixo)) c[e.status] += 1;
+    return c;
+  }, [eventos, anchor]);
+
+  // Agrupa eventos por data ISO (só os status marcados).
   const porData = useMemo(() => {
     const map = new Map<string, ReservaEvento[]>();
     for (const e of eventos) {
+      if (!ativos.has(e.status)) continue;
       const arr = map.get(e.data_reserva) ?? [];
       arr.push(e);
       map.set(e.data_reserva, arr);
     }
     return map;
-  }, [eventos]);
+  }, [eventos, ativos]);
 
   const todayISO = toISO(new Date());
 
@@ -232,6 +257,48 @@ export default function AgendamentosCalendar({ eventos }: { eventos: ReservaEven
             </button>
           ))}
         </div>
+      </div>
+
+      {/* Filtro por status (também faz o papel de legenda) */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50/50 px-4 sm:px-5 py-3">
+        <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Status</span>
+        {STATUS_ORDEM.map((st) => {
+          const marcado = ativos.has(st);
+          const info = STATUS[st];
+          return (
+            <button
+              key={st}
+              type="button"
+              role="checkbox"
+              aria-checked={marcado}
+              onClick={() => alternarStatus(st)}
+              title={marcado ? 'Clique para ocultar do calendário' : 'Clique para mostrar no calendário'}
+              className={clsx(
+                'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-all',
+                marcado ? info.chip : 'border-slate-200 bg-white text-slate-400 hover:border-slate-300 hover:text-slate-600',
+              )}
+            >
+              {marcado ? <Check className="h-3 w-3" /> : <span className={clsx('h-2 w-2 rounded-full', info.dot)} />}
+              {info.label}
+              <span className={clsx(
+                'min-w-[1.25rem] rounded-full px-1.5 py-px text-center text-[10px] font-bold',
+                marcado ? 'bg-white/70' : 'bg-slate-100 text-slate-500',
+              )}>
+                {contagem[st]}
+              </span>
+            </button>
+          );
+        })}
+        {!ehPadrao && (
+          <button type="button" onClick={() => setAtivos(new Set(STATUS_PADRAO))} className="text-xs font-semibold text-[#0B3D91] hover:underline">
+            Restaurar padrão
+          </button>
+        )}
+        <span className="ml-auto hidden items-center gap-3 text-[11px] text-slate-500 lg:flex">
+          {Object.values(TIPO).map(({ label, Icon }) => (
+            <span key={label} className="flex items-center gap-1"><Icon className="h-3.5 w-3.5 text-slate-400" />{label}</span>
+          ))}
+        </span>
       </div>
 
       {/* Weekday header */}
@@ -382,26 +449,6 @@ export default function AgendamentosCalendar({ eventos }: { eventos: ReservaEven
           />
         </div>
       )}
-
-      {/* Legendas */}
-      <div className="flex flex-wrap items-center gap-x-4 sm:gap-x-6 gap-y-2 border-t border-slate-100 px-4 sm:px-5 py-3.5">
-        <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-          <CalendarDays className="h-3.5 w-3.5" /> Legenda
-        </span>
-        {Object.values(STATUS).map((s) => (
-          <span key={s.label} className="flex items-center gap-1.5 text-xs text-slate-600">
-            <span className={clsx('h-2.5 w-2.5 rounded-full', s.dot)} />
-            {s.label}
-          </span>
-        ))}
-        <span className="hidden sm:block mx-1 h-4 w-px bg-slate-200" />
-        {Object.values(TIPO).map(({ label, Icon }) => (
-          <span key={label} className="flex items-center gap-1.5 text-xs text-slate-600">
-            <Icon className="h-3.5 w-3.5 text-slate-400" />
-            {label}
-          </span>
-        ))}
-      </div>
     </div>
   );
 }

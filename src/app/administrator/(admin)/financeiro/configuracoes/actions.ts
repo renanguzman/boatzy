@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { checkRoleInDb } from '@/lib/roles';
 import { registrarAuditoria } from '@/lib/financeiro/auditoria';
-import type { FormaPagamentoCodigo, GatewayPagamento } from '@/types/supabase';
+import type { FormaPagamentoCodigo, GatewayPagamento, ParceiroComissaoTipo } from '@/types/supabase';
 import { lerPagarmeConfig } from '@/lib/pagarme/config';
 
 type ActionResult = { ok: true } | { ok: false; error: string };
@@ -248,5 +248,55 @@ export async function salvarCobrancaAvulsa(payload: CobrancaAvulsaPayload): Prom
   });
 
   revalidatePath(CAMINHO);
+  return { ok: true };
+}
+
+export type ComissaoParceiroPayload = {
+  tipo: ParceiroComissaoTipo;
+  /** Em branco = sem padrão definido. */
+  valor: string;
+};
+
+/**
+ * Comissão padrão de parceiros (SPEC §114): vale para o parceiro sem comissão própria. Fixa em R$ por
+ * reserva ou porcentagem da comissão do Boatzy na reserva. Vale para as comissões calculadas daqui em diante.
+ */
+export async function salvarComissaoParceiro(payload: ComissaoParceiroPayload): Promise<ActionResult> {
+  const auth = await requireAdmin();
+  if (!auth.ok) return auth;
+
+  if (payload.tipo !== 'fixa' && payload.tipo !== 'percentual') return { ok: false, error: 'Tipo de comissão inválido.' };
+  const valor = paraNumero(payload.valor);
+  if (payload.valor.trim() && valor === null) return { ok: false, error: 'Valor da comissão inválido.' };
+  if (valor !== null) {
+    if (valor <= 0) return { ok: false, error: 'O valor da comissão deve ser maior que zero (ou vazio).' };
+    if (payload.tipo === 'percentual' && valor > 100) return { ok: false, error: 'A porcentagem não pode passar de 100%.' };
+  }
+
+  const { data: antes } = await supabaseAdmin.from('financeiro_config').select('*').eq('singleton', true).single();
+
+  const { data: depois, error } = await supabaseAdmin
+    .from('financeiro_config')
+    .update({
+      parceiro_comissao_padrao_tipo: payload.tipo,
+      parceiro_comissao_padrao_valor: valor,
+      atualizado_por: auth.userId,
+    })
+    .eq('singleton', true)
+    .select('*')
+    .single();
+  if (error) return { ok: false, error: error.message };
+
+  await registrarAuditoria({
+    adminId: auth.userId,
+    acao: 'financeiro_config.comissao_parceiro',
+    entidade: 'financeiro_config',
+    entidadeId: depois.id,
+    antes,
+    depois,
+  });
+
+  revalidatePath(CAMINHO);
+  revalidatePath('/administrator/parceiros');
   return { ok: true };
 }

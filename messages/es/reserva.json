@@ -27,6 +27,25 @@
       "texto": "Tu reserva está <b>pendiente</b>. El dueño la analizará y responderá pronto.",
       "aceite": "Aceptación de los términos registrada el {data} · Protocolo <mono>{protocolo}</mono>",
       "explorar": "Explorar otros paseos"
+    },
+    "indicacao": {
+      "titulo": "Referencia",
+      "opcional": "opcional",
+      "descricao": "Cuéntanos cómo conociste Boatzy. Si fue a través de algún socio, selecciona la opción de abajo e ingresa el código del socio.",
+      "selecione": "Selecciona",
+      "origem": {
+        "parceiro": "Socio Boatzy",
+        "instagram": "Instagram",
+        "facebook": "Facebook",
+        "google": "Google",
+        "outro": "Otro"
+      },
+      "codigoParceiro": "Código del socio",
+      "outroPlaceholder": "Cuéntanos cómo conociste Boatzy",
+      "verificando": "Verificando…",
+      "encontrado": "Socio encontrado",
+      "naoEncontrado": "Socio no encontrado",
+      "muitasTentativas": "Demasiados intentos — inténtalo de nuevo en {tempo}."
     }
   },
   "OpcionaisCheckout": {
@@ -183,7 +202,15 @@
       "semValor": "Este artículo no tiene un valor definido para aplicar un cupón.",
       "deixouDeValer": "Este cupón dejó de estar disponible mientras se procesaba tu solicitud. Inténtalo de nuevo sin el cupón o con otro código."
     },
-    "celularNaoVerificado": "Confirma tu celular por WhatsApp para solicitar la reserva."
+    "celularNaoVerificado": "Confirma tu celular por WhatsApp para solicitar la reserva.",
+    "indicacao": {
+      "logado": "Debes iniciar sesión para indicar un socio.",
+      "codigoObrigatorio": "Indica el código del socio o elige otra opción en Referencia.",
+      "naoEncontrado": "Socio no encontrado.",
+      "proprio": "No puedes usar tu propio código de socio.",
+      "bloqueado": "Demasiados intentos con un código inválido. Inténtalo de nuevo más tarde.",
+      "invalida": "Opción de referencia no válida."
+    }
   },
   "Pagamento": {
     "voltar": "← Mis reservas",

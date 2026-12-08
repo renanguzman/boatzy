@@ -141,6 +141,10 @@ function ListaAtendentes({
 export default function ReservaAcoes({ reservaId, status, atendenteOptions, atendentesAtuais, aceite, sugestaoRecusa }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  // Trava os botões logo no clique e os mantém travados até a página atualizada substituir este bloco
+  // (o router.refresh() leva alguns instantes; sem isso o gestor clica de novo achando que nada aconteceu).
+  const [enviando, setEnviando] = useState(false);
+  const ocupado = pending || enviando;
   const [acao, setAcao] = useState<'confirmar' | 'recusar' | null>(null);
   const [editandoAtendentes, setEditandoAtendentes] = useState(false);
   const [observacao, setObservacao] = useState('');
@@ -249,8 +253,9 @@ export default function ReservaAcoes({ reservaId, status, atendenteOptions, aten
 
   // ── Reserva pendente ────────────────────────────────────────────────────
   function submeter() {
-    if (!acao) return;
+    if (!acao || ocupado) return;
     setErro(null);
+    setEnviando(true);
     startTransition(async () => {
       const res =
         acao === 'confirmar'
@@ -258,11 +263,12 @@ export default function ReservaAcoes({ reservaId, status, atendenteOptions, aten
           : await recusarReserva(reservaId, observacao);
       if (!res.ok) {
         setErro(res.error ?? 'Erro ao processar.');
+        setEnviando(false);
       } else {
         // GA4: resposta do gestor à solicitação — SPEC §65.
         rastrear('gestor_respondeu_reserva', { resposta: acao === 'confirmar' ? 'aceitou' : 'recusou' });
-        setAcao(null);
-        setObservacao('');
+        // Mantém o formulário (travado) até o refresh trocar o bloco: voltar à tela inicial
+        // aqui reexibiria, por instantes, os botões "Aceitar/Cancelar" clicáveis.
         router.refresh();
       }
     });
@@ -319,18 +325,18 @@ export default function ReservaAcoes({ reservaId, status, atendenteOptions, aten
           <div className="flex items-center gap-2">
             <button
               onClick={submeter}
-              disabled={pending}
+              disabled={ocupado}
               className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
             >
-              {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-              {aceite.exigirPagamento ? 'Aceitar e enviar cobrança' : 'Confirmar'}
+              {ocupado ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+              {ocupado ? 'Enviando…' : aceite.exigirPagamento ? 'Aceitar e enviar cobrança' : 'Confirmar'}
             </button>
             <button
               onClick={() => {
                 setAcao(null);
                 setErro(null);
               }}
-              disabled={pending}
+              disabled={ocupado}
               className="rounded-lg px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100"
             >
               Voltar
@@ -353,18 +359,18 @@ export default function ReservaAcoes({ reservaId, status, atendenteOptions, aten
           <div className="flex items-center gap-2">
             <button
               onClick={submeter}
-              disabled={pending}
+              disabled={ocupado}
               className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-red-600 hover:bg-red-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
             >
-              {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />}
-              Cancelar reserva
+              {ocupado ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />}
+              {ocupado ? 'Cancelando…' : 'Cancelar reserva'}
             </button>
             <button
               onClick={() => {
                 setAcao(null);
                 setErro(null);
               }}
-              disabled={pending}
+              disabled={ocupado}
               className="rounded-lg px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100"
             >
               Voltar

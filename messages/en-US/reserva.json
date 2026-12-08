@@ -27,6 +27,25 @@
       "texto": "Your booking is <b>pending</b>. The owner will review it and reply soon.",
       "aceite": "Terms acceptance recorded on {data} · Protocol <mono>{protocolo}</mono>",
       "explorar": "Explore other trips"
+    },
+    "indicacao": {
+      "titulo": "Referral",
+      "opcional": "optional",
+      "descricao": "Tell us how you heard about Boatzy. If it was through a partner, select the option below and enter the partner code.",
+      "selecione": "Select",
+      "origem": {
+        "parceiro": "Boatzy partner",
+        "instagram": "Instagram",
+        "facebook": "Facebook",
+        "google": "Google",
+        "outro": "Other"
+      },
+      "codigoParceiro": "Partner code",
+      "outroPlaceholder": "Tell us how you heard about Boatzy",
+      "verificando": "Checking…",
+      "encontrado": "Partner found",
+      "naoEncontrado": "Partner not found",
+      "muitasTentativas": "Too many attempts — try again in {tempo}."
     }
   },
   "OpcionaisCheckout": {
@@ -183,7 +202,15 @@
       "semValor": "This item has no set price to apply a coupon to.",
       "deixouDeValer": "This coupon stopped being available while your request was being processed. Try again without the coupon or with another code."
     },
-    "celularNaoVerificado": "Confirm your mobile number on WhatsApp to request the booking."
+    "celularNaoVerificado": "Confirm your mobile number on WhatsApp to request the booking.",
+    "indicacao": {
+      "logado": "You need to be logged in to enter a partner.",
+      "codigoObrigatorio": "Enter the partner code or choose another option under Referral.",
+      "naoEncontrado": "Partner not found.",
+      "proprio": "You cannot use your own partner code.",
+      "bloqueado": "Too many attempts with an invalid code. Please try again later.",
+      "invalida": "Invalid referral option."
+    }
   },
   "Pagamento": {
     "voltar": "← My bookings",

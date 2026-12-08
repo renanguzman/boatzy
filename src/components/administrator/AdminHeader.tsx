@@ -2,15 +2,18 @@
 
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
-import { ShieldCheck } from 'lucide-react';
+import { Menu, ShieldCheck } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import type { User } from '@supabase/supabase-js';
 
 interface AdminHeaderProps {
   title?: string;
+  /** Abre o menu (gaveta) em telas menores que lg. */
+  onAbrirMenu?: () => void;
+  menuAberto?: boolean;
 }
 
-export default function AdminHeader({ title = 'Administração' }: AdminHeaderProps) {
+export default function AdminHeader({ title = 'Administração', onAbrirMenu, menuAberto = false }: AdminHeaderProps) {
   const [user, setUser] = useState<User | null>(null);
   const supabase = createClient();
 
@@ -24,9 +27,20 @@ export default function AdminHeader({ title = 'Administração' }: AdminHeaderPr
   const initial = displayName.charAt(0).toUpperCase();
 
   return (
-    <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-8">
-      <div className="flex items-center gap-2">
-        <h2 className="text-sm font-semibold text-[#0B2447]">{title}</h2>
+    <header className="h-16 shrink-0 bg-white border-b border-slate-200 flex items-center justify-between gap-3 px-4 sm:px-8">
+      <div className="flex min-w-0 items-center gap-2">
+        {onAbrirMenu && (
+          <button
+            type="button"
+            onClick={onAbrirMenu}
+            aria-label="Abrir menu"
+            aria-expanded={menuAberto}
+            className="-ml-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#0B2447] hover:bg-slate-100 lg:hidden"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+        )}
+        <h2 className="truncate text-sm font-semibold text-[#0B2447]">{title}</h2>
       </div>
 
       <div className="flex items-center gap-4">

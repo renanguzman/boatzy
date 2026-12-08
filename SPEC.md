@@ -3642,10 +3642,8 @@ o schema que já vinha pronto para isso (`cupom_uso`, ver abaixo); detalhes em �
 
 #### Modelagem de dados
 
-**Tabela `parceiro`** — mínima e intencional: como o cadastro completo de parceiros ainda não
-existe no sistema, esta tabela só tem o essencial para o cupom referenciar um parceiro com
-integridade referencial. Quando o cadastro completo for feito, ela é **estendida**, não
-recriada.
+**Tabela `parceiro`** — criada mínima nesta migration e **estendida** em 08/12/2026 (§114:
+código, vínculo com gestor/marinheiro, comissão e Pix). O trecho abaixo é só o desenho original.
 
 ```sql
 id         uuid primary key default gen_random_uuid()
@@ -3739,8 +3737,8 @@ submit do form pai).
 - `excluirCupom(id)` — antes de deletar, conta usos em `cupom_uso`; se houver algum, retorna
   erro amigável sem tentar o delete. O `ON DELETE RESTRICT` do FK é a rede de segurança para
   corrida com um uso concorrente (também tratado via `error.code === '23503'`).
-- `criarParceiro(nome)` — cadastro rápido usado pelo modal do `CupomForm`; não existe tela
-  própria de parceiros nesta entrega.
+- `criarParceiro(nome)` — cadastro rápido usado pelo modal do `CupomForm` (o código vem do
+  trigger do banco). O cadastro completo está em `/administrator/parceiros` (§114).
 
 ### Tipos
 
@@ -10407,3 +10405,120 @@ Se a Meta recusar de novo com `#132012`/`#132018`, a estrutura do template na Me
 ### 113.4 Validação
 `tsc`, `eslint` e `i18n:verificar` limpos. Estrutura dos templates testada com envios reais (§113.3). **Não exercitado:** o bloqueio
 logado no navegador e a troca de número pelo Minha conta.
+
+
+## 114. Parceiros e indicação na reserva — Fase 1 (08/12/2026)
+
+O cliente informa, ao solicitar a reserva, como conheceu o Boatzy; se for um parceiro, a reserva fica atribuída a ele. O admin
+cadastra os parceiros. **A comissão ainda não é calculada** (Fase 2) — a Fase 1 guarda a regra e a atribuição.
+
+### 114.1 Banco — migration `20261208_parceiros_indicacao.sql` (**aplicar no Supabase**)
+- **`parceiro`** (extensão da tabela de §25/cupons): `codigo text NOT NULL` (único, `^[BCDFGHJKMNPQRSTVWXZ2-9]{6}$`),
+  `gestor_id → users`, `equipe_membro_id → equipe_membro` (ambos `ON DELETE SET NULL`; CHECK: marinheiro exige gestor),
+  `comissao_tipo` (`fixa` padrão | `percentual`), `comissao_valor numeric(10,2)` NULL (> 0; ≤ 100 se percentual),
+  `pix_tipo_chave`/`pix_chave`/`titular_nome`/`titular_documento` (CHECK: tudo ou nada, mesmas regras de `gestor_recebimento`),
+  `observacao`. Índices em `gestor_id` e `equipe_membro_id`.
+- **Código**: `gerar_codigo_parceiro()` — 6 caracteres de `BCDFGHJKMNPQRSTVWXZ23456789` (sem vogais, 0 e 1), loop de retry,
+  confere contra `parceiro.codigo` **e** `cupom.codigo`. Trigger `parceiro_codigo`: no INSERT **sempre** gera (ignora o valor enviado);
+  no UPDATE recusa qualquer mudança. Parceiros antigos (do modal do cupom) recebem código no backfill.
+- **`reserva`**: `indicacao_origem` (`parceiro|instagram|facebook|google|outro`), `indicacao_outro` (1–120), `parceiro_id → parceiro`
+  **`ON DELETE RESTRICT`**, `parceiro_codigo` (snapshot). CHECKs NULL-safe: `parceiro_id`/`parceiro_codigo` existem se e só se a origem
+  é `parceiro`; `indicacao_outro` só com `outro`. Índices parciais em `parceiro_id` e `indicacao_origem`.
+- **Comissão padrão global**: `financeiro_config.parceiro_comissao_padrao_tipo` (`fixa` padrão | `percentual`) e
+  `parceiro_comissao_padrao_valor numeric(10,2)` NULL (> 0; ≤ 100 se percentual; NULL = não definida). Vale para o parceiro com
+  `comissao_valor` NULL. `percentual` **sempre incide sobre a comissão do Boatzy na reserva** (taxa de serviço), nunca sobre o valor do passeio/gestor.
+- **Rate limit**: `parceiro_tentativa` (RLS + GRANTs, só `service_role`) e `registrar_tentativa_parceiro(cliente, sucesso)` — mesmo
+  desenho de `registrar_tentativa_cupom`: 5 falhas seguidas = bloqueio de 15 min; sucesso zera.
+- Validada em PGlite com esquema mínimo: backfill, código imutável/único (303 distintos) e dentro do alfabeto, todos os CHECKs
+  (inclui o furo de NULL do Pix, corrigido), `RESTRICT` na exclusão, rate limit. **Não aplicada** no banco do projeto.
+
+### 114.2 Site — `/reservas/novo`
+- `_components/IndicacaoReserva.tsx` (client): combobox + campos condicionais; estados do código `ocioso | validando | ok | erro`;
+  valida ao completar 6 caracteres, ao sair do campo ou no Enter; descarta respostas atrasadas; sobe o valor ao pai via `onChange`.
+  É uma **seção própria** (`<section>` turquesa `bg-turquesa/5`, ícone `Handshake`, título "Indicação (opcional)" + texto "Conte-nos como conheceu o Boatzy. Se foi
+  através de algum parceiro, selecione o item abaixo e insira o código do parceiro." — chave `descricao`), montada em `ConfirmarReserva.tsx` **fora do card de valores**,
+  logo abaixo dele e acima do termo; aparece também com preço "a combinar" e fica desabilitada durante o envio. O tom turquesa a distingue do cupom (branco/cinza).
+- `actions.ts`: `validarCodigoParceiro(codigo)` → `{ ok } | { ok:false, error, bloqueadoAte? }` (exige login; **nunca devolve dados do
+  parceiro**). `CriarReservaInput.indicacao?: { origem, codigo?, outro? }`. `resolverIndicacao` roda em `criarReserva` e grava
+  `indicacao_origem/_outro/parceiro_id/parceiro_codigo` — a validação é refeita no servidor.
+  `buscarParceiroPorCodigo`: normaliza (`normalizarCodigoParceiro`), confere bloqueio (leitura direta de `parceiro_tentativa`), busca
+  parceiro **ativo**, chama a RPC de tentativa (formato inválido conta como erro), e recusa **autoindicação** (`parceiro.gestor_id` ou
+  `equipe_membro.user_id` = cliente).
+- i18n (3 idiomas, `reserva.json`): `ConfirmarReserva.indicacao.*` e `ErrosReserva.indicacao.*`.
+- `src/lib/parceiros.ts` (puro): `ORIGENS_INDICACAO`, `ROTULO_ORIGEM_INDICACAO`, `ROTULO_COMISSAO_TIPO`, `INDICACAO_OUTRO_MAX`,
+  `CODIGO_PARCEIRO_REGEX`, `normalizarCodigoParceiro`, `codigoParceiroValido`, `resumoComissao`.
+
+### 114.3 Admin — `/administrator/parceiros`
+- Item **PARCEIROS** no `AdminSidebar` (após Cupons). Arquivos em `src/app/administrator/(admin)/parceiros/`: `page.tsx` (lista,
+  server: busca `nome|codigo`, filtro `status=ativos|inativos`, ordenação, paginação 10/25/50, contagem de indicações via `reserva ( count )`),
+  `novo/`, `[id]/editar/`, `_components/AdminParceirosGrid.tsx`, `_components/ParceiroForm.tsx`, `_lib/opcoes-vinculo.ts`
+  (gestores = `user_roles.role = 'gestor'`; marinheiros = `equipe_membro` ativo com `funcao = 'marinheiro'`, sem a linha do gestor).
+- `actions.ts` (`requireAdmin` devolve o id para auditoria): `criarParceiro(payload)`, `atualizarParceiro(id, payload)`,
+  `alternarStatusParceiro(id, ativo)`, `excluirParceiro(id)`. `ParceiroPayload`: `nome`, `gestorId`, `equipeMembroId`, `comissaoTipo`,
+  `comissaoValor` (string; vazio = não definida), `pixTipoChave`, `pixChave`, `titularNome`, `titularDocumento`, `observacao`, `ativo`.
+  Marinheiro → `gestor_id` = `owner_id` dele (conflito com o gestor escolhido é erro); gestor avulso precisa ter a role; Pix passa por
+  `validarRecebimento`. Excluir é recusado com indicações (reserva) ou cupons vinculados.
+  Auditoria `parceiro.criar|atualizar|ativar|desativar|excluir` em `financeiro_auditoria` (Pix mascarado).
+- `/administrator/reservas/[id]`: card **Indicação** (origem, parceiro com link, código, texto de "Outro"); `Linha.valor` aceita `ReactNode`.
+- **Comissão efetiva** (`src/lib/parceiros.ts`, puro): `resolverComissao(parceiro, padrao)` → própria quando `valor ≠ null`, senão o padrão
+  (tipo e valor andam juntos), com `origem: 'parceiro'|'padrao'|'nenhuma'`; `exemploComissao`, `BASE_COMISSAO_PERCENTUAL` e
+  `REGRA_ABATIMENTO_COMISSAO` (textos fixos dos formulários). `src/lib/parceiros-config.ts` → `getComissaoPadraoParceiro()` (server-only).
+  O `ParceiroForm` mostra o padrão global como dica, o exemplo numérico ao vivo e o aviso da base; a lista mostra "· padrão" e "% da comissão do Boatzy".
+- **Financeiro → Configurações**: card `ComissaoParceiroCard` + action `salvarComissaoParceiro({ tipo, valor })` (auditoria
+  `financeiro_config.comissao_parceiro`; revalida `/administrator/parceiros`).
+- `src/types/supabase.ts`: `IndicacaoOrigem`, `ParceiroComissaoTipo`, colunas novas em `parceiro`/`reserva`, tabela `parceiro_tentativa`,
+  RPC `registrar_tentativa_parceiro`.
+
+### 114.4 Decisões (08/12/2026)
+- Comissão = taxa **fixa** (padrão) ou **porcentagem**, **descontada da comissão do Boatzy**; alerta ao admin quando a comissão do Boatzy
+  < comissão do parceiro. Elegibilidade/pagamento como os repasses (pagamento liquidado + passeio realizado + carência), pagamento manual
+  por Pix com destaque nos relatórios de repasse. Autoindicação bloqueada. Cupom com parceiro não atribui indicação por ora.
+  Marinheiro só aparece para o admin. O cliente vê só "Parceiro encontrado".
+
+### 114.5 Validação e pendências
+`tsc`, `eslint` e `i18n:verificar` limpos; migration exercitada em PGlite. **Não exercitado:** o fluxo no navegador (depende da migration
+aplicada no Supabase).
+- **Fase 2:** implementada — ver §116.
+- **Fase 3:** cupom ligado a parceiro; página do gestor com o próprio código (se desejado).
+- Base da porcentagem e padrão global: **decididos** (08/12/2026) — ver §114.1 e §114.3.
+
+
+## 115. Admin responsivo — menu rolável e gaveta em telas menores (08/12/2026)
+
+O menu lateral do `/administrator` tinha largura fixa (260px) e não rolava: com 18 itens, em telas baixas o logo e o "Sair" eram cortados e,
+em telas estreitas, ocupava metade da página.
+- `src/components/administrator/AdminShell.tsx` (client, novo) — monta o layout do admin (`h-dvh`): estado `menuAberto`, fundo escurecido,
+  Esc fecha, trava o scroll da página enquanto a gaveta está aberta. O `(admin)/layout.tsx` (server) só valida a role, calcula `pendentes` e renderiza `AdminShell`.
+- `AdminSidebar`: **≥ `lg` (1024px)** coluna fixa de 260px; **< `lg`** gaveta (`fixed`, `-translate-x-full` → `translate-x-0`, `max-w-[85vw]`) com botão fechar;
+  fecha ao tocar num item. Cabeçalho (logo) e rodapé ("Sair") são `shrink-0`; **só a lista de itens rola** (`overflow-y-auto`, `min-h-0`).
+  Exporta o tipo `FilaAnalise`.
+- `AdminHeader`: botão hambúrguer (`lg:hidden`, `aria-label`/`aria-expanded`), padding `px-4 sm:px-8`, título com `truncate`.
+- Não exercitado no navegador (exige login de admin); só `tsc` e `eslint`.
+
+
+## 116. Comissão de parceiros — Fase 2 (08/12/2026)
+
+### 116.1 Banco — migration `20261209_comissao_parceiro.sql` (**aplicar no Supabase**, depois da 20261208)
+- `reserva.parceiro_comissao_tipo/valor`: **snapshot** da regra (parceiro ou padrão global) gravado em `criarReserva` (`resolverIndicacao`). Reservas sem snapshot e sem parceiro não geram nada ("só para novas").
+- `comissao_parceiro` (reserva_id e pedido_id UNIQUE): `regra_tipo/valor/origem` (`reserva|parceiro|padrao|nenhuma`), `comissao_boatzy` (= `pedido.valor_comissao − valor_desconto`, sem tarifa de gateway), `valor`, `acima_da_comissao`, `bloqueada_motivo` (`autoindicacao`), `ajustado_por/em`, `ajuste_motivo`.
+- `parceiro_pagamento` (`numero` identity desde 1001; `status pago|cancelado`; `destino_snapshot` jsonb; `comprovante_key/nome`; campos de cancelamento) e `parceiro_pagamento_item` (índice único parcial em `comissao_id WHERE NOT cancelado`). RLS só service_role + GRANTs.
+- Contas: `3.1.04 Comissões de parceiros` (despesa); `1.1.02` renomeada "Banco (repasses a gestores e comissões)"; `lancamento_lote_tipo_valido` aceita `comissao_parceiro`.
+- Funções (SECURITY DEFINER, só service_role): `sincronizar_comissoes_parceiro()` (idempotente; cria para pedidos de reserva pagos com parceiro e calcula as "sem regra" quando houver regra), view `comissao_parceiro_situacao` (`paga|bloqueada|cancelada|retida|sem_regra|aguardando_recebimento|aguardando_liberacao|a_pagar`, elegibilidade derivada ao vivo de `pedido_repasse_situacao`), `registrar_pagamento_parceiro(...)` (erros `apenas_admin, metodo_invalido, data_futura, sem_comissoes, parceiro_inexistente, parceiro_sem_pix, comissao_nao_liberada`; lançamento D 3.1.04 / C 1.1.02, `origem_ref = parceiro_pagamento:<id>`), `cancelar_pagamento_parceiro(...)` (estorno), `ajustar_comissao_parceiro(...)` (valor > 0, motivo ≥ 5, recusa comissão já paga).
+
+### 116.2 Admin — `/administrator/financeiro/comissoes` (aba "Parceiros" do Financeiro)
+- `page.tsx` + `_lib/consulta.ts` (sincroniza antes de listar; `carregarIndicadores/APagar/Lista/Pagamentos`), `actions.ts` (`registrarPagamentoParceiro`, `anexarComprovanteParceiro`, `cancelarPagamentoParceiro`, `ajustarComissaoParceiro`; todas exigem admin e gravam `financeiro_auditoria` `parceiro_pagamento.*` / `comissao_parceiro.ajustar`).
+- Componentes: `FilaComissoes`, `RegistrarPagamentoParceiroModal` (exige confirmação quando há comissão "acima da comissão"), `AjustarComissaoBotao`, `AcoesPagamento`, `AvisoComissoesParceiros` (servidor; usado em Repasses e Relatórios).
+- Comprovante: upload reutiliza `/api/administrator/repasses/upload` (pasta `repasses/{parceiroId}/{pagamentoId}/`); leitura em `GET /api/administrator/comissoes/[id]/comprovante` (só admin, URL assinada de 5 min).
+- Lista de parceiros: coluna "A pagar" (soma de `a_pagar`) com link para a aba filtrada.
+- Rótulos: `SITUACAO_COMISSAO` e `SITUACOES_EM_ABERTO` em `src/lib/parceiros.ts`; `sincronizarComissoesParceiro()` em `src/lib/parceiros-config.ts`.
+
+### 116.3 Validação e pendências
+`tsc` e `eslint` limpos; migration exercitada em PGlite (precedência da regra, percentual, alerta, autoindicação bloqueada, idempotência, pagamento/cancelamento, razão balanceado, reembolso). **Não exercitado:** o fluxo no navegador (depende da migration aplicada e de login de admin). Fase 3 segue pendente (cupom ligado a parceiro).
+
+
+## 117. Reserva pendente no painel: feedback do aceite e conversa antecipada (08/12/2026)
+- `agendamentos/[id]/_components/ReservaAcoes.tsx`: ao confirmar/recusar, o estado `enviando` trava os botões (e Voltar) no clique e só é liberado se a action falhar; em sucesso o formulário continua aberto e travado (não volta aos botões iniciais) até o `router.refresh()` trocar o bloco. Rótulos "Enviando…"/"Cancelando…". Evita cliques repetidos durante o refresh.
+- `agendamentos/[id]/page.tsx`: o card **Cliente** tem o botão "Conversar com o cliente" (`/painel/clientes/{cliente_id}/chat`) em qualquer status, inclusive antes de aceitar/cancelar. `abrirConversa` já aceita qualquer cliente com reserva no gestor (`clienteVinculadoAoGestor`); sem mudança de banco.
+
+## 118. Calendário de agendamentos: filtro por status com totais (08/12/2026)
+`agendamentos/_components/AgendamentosCalendar.tsx`: a legenda (antes no rodapé) virou uma **barra de filtro no topo** do calendário, logo abaixo de Mês/Semana. Cada status é um botão (`role=checkbox`) com o **total do mês exibido** (conta todos os status, marcados ou não). Padrão: Pendente, Aguardando pagamento e Confirmada; os demais só aparecem quando marcados; "Restaurar padrão" aparece quando o filtro difere. O filtro vale para mês, semana e a lista do dia no mobile. A legenda Roteiro/Embarcação ficou na mesma barra (≥ lg). Estado só no cliente (não persiste).

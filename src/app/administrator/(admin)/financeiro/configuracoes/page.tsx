@@ -11,12 +11,14 @@ import FinanceiroAbas from '../_components/FinanceiroAbas';
 import FormasPagamentoCard from './_components/FormasPagamentoCard';
 import PrazosCard from './_components/PrazosCard';
 import CobrancaAvulsaCard from './_components/CobrancaAvulsaCard';
+import ComissaoParceiroCard from './_components/ComissaoParceiroCard';
 
 const ACAO_LABEL: Record<string, string> = {
   'forma_pagamento.atualizar': 'Forma de pagamento alterada',
   'forma_pagamento.juros': 'Juros do parcelamento alterados',
   'financeiro_config.atualizar': 'Cobrança e prazos alterados',
   'financeiro_config.cobranca_avulsa': 'Regras da cobrança avulsa alteradas',
+  'financeiro_config.comissao_parceiro': 'Comissão padrão de parceiros alterada',
 };
 
 export default async function AdminFinanceiroConfiguracoesPage() {
@@ -89,6 +91,11 @@ export default async function AdminFinanceiroConfiguracoesPage() {
               prazoPadraoHoras={config.avulso_prazo_padrao_horas}
               prazoMaxDias={config.avulso_prazo_max_dias}
               diasAposPasseio={config.avulso_dias_apos_passeio}
+            />
+
+            <ComissaoParceiroCard
+              tipo={config.parceiro_comissao_padrao_tipo}
+              valor={config.parceiro_comissao_padrao_valor != null ? Number(config.parceiro_comissao_padrao_valor) : null}
             />
 
             {/* Comissão: configurada no módulo Taxas — aqui só a regra e o atalho. */}

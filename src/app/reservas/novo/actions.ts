@@ -15,7 +15,10 @@ import { whatsappConfigurado } from '@/lib/whatsapp/cliente';
 import { statusVerificacaoWhatsapp } from '@/lib/whatsapp/verificacao';
 import { capacidadeMaxima } from '@/lib/capacidade';
 import { getFormatos } from '@/i18n/formatos-servidor';
-import type { CupomTipoDesconto, ReservaModalidadePreco } from '@/types/supabase';
+import type { CupomTipoDesconto, IndicacaoOrigem, ReservaModalidadePreco } from '@/types/supabase';
+import { ORIGENS_INDICACAO, INDICACAO_OUTRO_MAX, codigoParceiroValido, normalizarCodigoParceiro, resolverComissao } from '@/lib/parceiros';
+import { getComissaoPadraoParceiro } from '@/lib/parceiros-config';
+import type { ParceiroComissaoTipo } from '@/types/supabase';
 
 /** Modelos aceitos em novas solicitações ('pessoa' existe no banco só para reservas antigas). */
 export type ModalidadeReserva = Exclude<ReservaModalidadePreco, 'pessoa'>;
@@ -28,6 +31,14 @@ import { hojeISO, dataMaximaReservaISO } from '@/lib/datas';
  * disponibilidade próprios. Reservas antigas com `tipo = 'embarcacao'`
  * continuam existindo e sendo exibidas, mas não são mais criadas.
  */
+export type IndicacaoReserva = {
+  origem: IndicacaoOrigem;
+  /** Código do parceiro — só com `origem = 'parceiro'`. */
+  codigo?: string;
+  /** Texto livre — só com `origem = 'outro'`. */
+  outro?: string;
+};
+
 export type CriarReservaInput = {
   roteiroId: string;
   data: string; // 'yyyy-mm-dd'
@@ -35,6 +46,8 @@ export type CriarReservaInput = {
   pessoas: number;
   adicionaisIds: string[]; // ids de roteiro_catalogo
   cupomCodigo?: string;
+  /** Indicação (opcional) — como o cliente conheceu o Boatzy; com `origem = 'parceiro'` leva o código. SPEC §114. */
+  indicacao?: IndicacaoReserva;
   /** Modelo de cobrança escolhido. Padrão 'roteiro'. */
   modalidade?: ModalidadeReserva;
   /** Quantidade de diárias — obrigatório quando `modalidade === 'diaria'`. */
@@ -386,6 +399,136 @@ export async function validarCupom(input: ValidarCupomInput): Promise<ValidarCup
   };
 }
 
+// ── Indicação (parceiro / origem) — SPEC §114 ─────────────────────────────
+
+type ParceiroResolvido = { id: string; codigo: string; comissaoTipo: ParceiroComissaoTipo; comissaoValor: number | null };
+type BuscaParceiroResult =
+  | { ok: true; parceiro: ParceiroResolvido }
+  | { ok: false; error: string; bloqueadoAte?: string };
+
+/**
+ * Procura um parceiro ativo pelo código digitado, com rate limit por cliente (5 códigos inexistentes
+ * seguidos = 15 min) e a regra de autoindicação: o cliente não pode usar o código do próprio
+ * parceiro (a conta vinculada a ele, ou o marinheiro vinculado que tem conta).
+ */
+async function buscarParceiroPorCodigo(codigoDigitado: string, clienteId: string): Promise<BuscaParceiroResult> {
+  const t = await getTranslations('ErrosReserva.indicacao');
+  const codigo = normalizarCodigoParceiro(codigoDigitado);
+  if (!codigo) return { ok: false, error: t('codigoObrigatorio') };
+
+  // Já bloqueado? Lê direto (a RPC de tentativa também conta/zera o contador, então só roda depois).
+  const { data: estado } = await supabaseAdmin
+    .from('parceiro_tentativa')
+    .select('bloqueado_ate')
+    .eq('cliente_id', clienteId)
+    .maybeSingle();
+  if (estado?.bloqueado_ate && new Date(estado.bloqueado_ate).getTime() > Date.now()) {
+    return { ok: false, error: t('bloqueado'), bloqueadoAte: estado.bloqueado_ate };
+  }
+
+  // Formato inválido nunca existe — conta como tentativa errada (impede varredura por força bruta).
+  type ParceiroLinha = {
+    id: string; codigo: string; gestor_id: string | null; comissao_tipo: ParceiroComissaoTipo; comissao_valor: number | null;
+    equipe_membro: { user_id: string | null } | null;
+  };
+  let parceiro = null as ParceiroLinha | null;
+  if (codigoParceiroValido(codigo)) {
+    const { data } = await supabaseAdmin
+      .from('parceiro')
+      .select('id, codigo, gestor_id, comissao_tipo, comissao_valor, equipe_membro:equipe_membro_id ( user_id )')
+      .eq('codigo', codigo)
+      .eq('ativo', true)
+      .maybeSingle();
+    parceiro = (data ?? null) as unknown as ParceiroLinha | null;
+  }
+
+  const { data: tentativa } = await supabaseAdmin.rpc('registrar_tentativa_parceiro', {
+    p_cliente_id: clienteId,
+    p_sucesso: !!parceiro,
+  });
+  const status = tentativa?.[0];
+
+  if (!parceiro) {
+    if (status?.bloqueado) return { ok: false, error: t('bloqueado'), bloqueadoAte: status.bloqueado_ate ?? undefined };
+    return { ok: false, error: t('naoEncontrado') };
+  }
+
+  if (parceiro.gestor_id === clienteId || parceiro.equipe_membro?.user_id === clienteId) {
+    return { ok: false, error: t('proprio') };
+  }
+
+  return {
+    ok: true,
+    parceiro: {
+      id: parceiro.id, codigo: parceiro.codigo, comissaoTipo: parceiro.comissao_tipo,
+      comissaoValor: parceiro.comissao_valor != null ? Number(parceiro.comissao_valor) : null,
+    },
+  };
+}
+
+type IndicacaoPronta = {
+  origem: IndicacaoOrigem;
+  outro: string | null;
+  parceiroId: string | null;
+  parceiroCodigo: string | null;
+  /** Regra de comissão vigente na solicitação (snapshot, SPEC §116) — só com parceiro e com regra definida. */
+  comissaoTipo: ParceiroComissaoTipo | null;
+  comissaoValor: number | null;
+};
+
+/** Valida a indicação enviada e devolve o que gravar em `reserva` (`null` = cliente não informou). */
+async function resolverIndicacao(
+  entrada: IndicacaoReserva | undefined,
+  clienteId: string,
+): Promise<{ ok: true; indicacao: IndicacaoPronta | null } | { ok: false; error: string }> {
+  if (!entrada || !entrada.origem) return { ok: true, indicacao: null };
+  const t = await getTranslations('ErrosReserva.indicacao');
+
+  if (!ORIGENS_INDICACAO.includes(entrada.origem)) return { ok: false, error: t('invalida') };
+
+  if (entrada.origem === 'parceiro') {
+    const busca = await buscarParceiroPorCodigo(entrada.codigo ?? '', clienteId);
+    if (!busca.ok) return { ok: false, error: busca.error };
+    // Congela a regra de hoje (a do parceiro ou, na falta dela, o padrão global): mudanças futuras não
+    // alteram a comissão desta reserva. Sem nenhuma regra, fica sem snapshot e vale a regra vigente na liberação.
+    const regra = resolverComissao(
+      { tipo: busca.parceiro.comissaoTipo, valor: busca.parceiro.comissaoValor },
+      await getComissaoPadraoParceiro(),
+    );
+    return {
+      ok: true,
+      indicacao: {
+        origem: 'parceiro', outro: null, parceiroId: busca.parceiro.id, parceiroCodigo: busca.parceiro.codigo,
+        comissaoTipo: regra.valor != null ? regra.tipo : null, comissaoValor: regra.valor,
+      },
+    };
+  }
+
+  if (entrada.origem === 'outro') {
+    const outro = (entrada.outro ?? '').trim().replace(/\s+/g, ' ').slice(0, INDICACAO_OUTRO_MAX);
+    return { ok: true, indicacao: { origem: 'outro', outro: outro || null, parceiroId: null, parceiroCodigo: null, comissaoTipo: null, comissaoValor: null } };
+  }
+
+  return { ok: true, indicacao: { origem: entrada.origem, outro: null, parceiroId: null, parceiroCodigo: null, comissaoTipo: null, comissaoValor: null } };
+}
+
+export type ValidarCodigoParceiroResult = { ok: true } | { ok: false; error: string; bloqueadoAte?: string };
+
+/**
+ * Confere o código do parceiro digitado em "Indicação" (/reservas/novo). Devolve só se existe — nunca
+ * dados do parceiro. A atribuição final é refeita em `criarReserva`.
+ */
+export async function validarCodigoParceiro(codigo: string): Promise<ValidarCodigoParceiroResult> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  const t = await getTranslations('ErrosReserva.indicacao');
+  if (!user) return { ok: false, error: t('logado') };
+
+  const busca = await buscarParceiroPorCodigo(codigo, user.id);
+  if (!busca.ok) return { ok: false, error: busca.error, bloqueadoAte: busca.bloqueadoAte };
+  return { ok: true };
+}
+
 export async function criarReserva(input: CriarReservaInput): Promise<CriarReservaResult> {
   // Cliente deve estar logado.
   const supabase = await createClient();
@@ -493,6 +636,11 @@ export async function criarReserva(input: CriarReservaInput): Promise<CriarReser
     if (descontoValor <= 0) return { ok: false, error: t('ErrosReserva.cupom.naoSeAplica') };
   }
 
+  // Indicação (opcional) — revalidada aqui; nunca confia no "check" mostrado ao cliente.
+  const indicacaoResolvida = await resolverIndicacao(input.indicacao, user.id);
+  if (!indicacaoResolvida.ok) return { ok: false, error: indicacaoResolvida.error };
+  const indicacao = indicacaoResolvida.indicacao;
+
   const totalEstimado = totalBruto != null ? Math.max(0, totalBruto - descontoValor) : null;
 
   // Cria a reserva como 'pendente'.
@@ -521,6 +669,12 @@ export async function criarReserva(input: CriarReservaInput): Promise<CriarReser
       cupom_id: cupomAplicado?.id ?? null,
       cupom_codigo: cupomAplicado?.codigo ?? null,
       desconto_valor: descontoValor,
+      indicacao_origem: indicacao?.origem ?? null,
+      indicacao_outro: indicacao?.outro ?? null,
+      parceiro_id: indicacao?.parceiroId ?? null,
+      parceiro_codigo: indicacao?.parceiroCodigo ?? null,
+      parceiro_comissao_tipo: indicacao?.comissaoTipo ?? null,
+      parceiro_comissao_valor: indicacao?.comissaoValor ?? null,
       status: 'pendente',
     })
     .select('id')

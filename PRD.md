@@ -1353,7 +1353,7 @@ Problema: ao clicar numa data do calendário de preços, o painel para definir o
 
 - Único módulo administrativo com **CRUD completo** (os demais só editam/ativam registros criados fora do admin): o admin cria, lista, busca, edita e exclui cupons de desconto. Lista com busca, ordenação por coluna e **paginação no servidor** (10/25/50 por página, padrão 10), no mesmo padrão dos outros módulos.
 - Cada cupom tem: código único (sem espaços, normalizado em maiúsculas), descrição interna opcional, tipo de desconto (percentual ou valor fixo em R$), teto de desconto em R$ (só para percentual), valor mínimo do pedido para valer, vigência por data (início/fim opcionais — sem as duas datas, validade é indeterminada), limite de uso total e limite de uso por cliente (ambos opcionais — em branco, ilimitado), status ativo/pausado (independente da vigência por data) e vínculo opcional a um parceiro.
-- **Parceiro**: como o cadastro completo de parceiros ainda não existe, foi criada uma tabela mínima (`parceiro`: nome + ativo) só para o cupom poder referenciar um parceiro com integridade referencial; o cadastro é feito por um modal rápido dentro do próprio formulário do cupom (sem tela própria ainda). Quando o cadastro completo de parceiros for implementado, essa tabela é estendida.
+- **Parceiro**: o cupom pode referenciar um parceiro (tabela `parceiro`). O cadastro completo de parceiros existe desde 08/12/2026 em **Parceiros** (ver "Parceiros e indicação na reserva"); o modal rápido do formulário do cupom continua criando só pelo nome — o código é gerado automaticamente. O cupom ligado a parceiro **não** atribui indicação nem comissão (decisão para a Fase 3).
 - **Rastreabilidade de uso**: existe uma tabela de histórico (`cupom_uso`) que registra cada uso do cupom (reserva, cliente, valor do desconto aplicado) — sustenta a contagem "quantas vezes foi usado" e o repasse a um parceiro. Passou a ser alimentada de verdade desde que a aplicação do cupom no fluxo de reserva foi implementada (ver 6.5 → "Aplicação de cupom de desconto na reserva").
 - Ações por cupom:
   - **Ativar/Pausar** — toggle direto na lista, sem confirmação (sem cascata).
@@ -1482,7 +1482,7 @@ Ordem sugerida: 1 → 2 → 3 → 4. Os três primeiros completam a cobertura ju
 #### 🔜 A implementar
 
 - Conteúdo dos demais módulos (Publicidade, Tipos de embarcação, Configurações), cada um em separado.
-- Cadastro completo de parceiros (tela própria) — hoje só existe o cadastro mínimo embutido no formulário de cupom.
+- ~~Cadastro completo de parceiros~~ — implementado em 08/12/2026 (ver "Parceiros e indicação na reserva").
 
 ---
 
@@ -3739,3 +3739,45 @@ O MVP será considerado validado quando:
 ## Diagnóstico do cadastro de cliente (22/11/2026)
 - **Status:** logs de diagnóstico implementados (SPEC §108) para investigar falha no cadastro por e-mail/senha, e para validar Google, Facebook, Apple e cadastro direto.
 - Sem mudança de escopo ou de comportamento para o usuário. A causa raiz ainda será confirmada com os logs.
+
+## Parceiros e indicação na reserva (08/12/2026) — Fases 1 e 2 implementadas, aplicar as migrations 20261208 (aplicada) e 20261209
+
+**Objetivo:** permitir que parceiros indiquem clientes ao Boatzy e, no futuro (Fase 2), recebam comissão por reserva. O cliente informa a origem ao solicitar a reserva; o admin cadastra os parceiros.
+
+**Site — seção "Indicação" (opcional)** em `/reservas/novo`: bloco separado, logo abaixo do card de valores/cupom, em tom turquesa para não se confundir com o cupom, com o texto "Conte-nos como conheceu o Boatzy. Se foi através de algum parceiro, selecione o item abaixo e insira o código do parceiro." Combobox: *Selecione · Parceiro Boatzy · Instagram · Facebook · Google · Outro*.
+- *Parceiro Boatzy*: abre o campo do código; ao completar (ou sair do campo/Enter) o código é conferido e aparece "Parceiro encontrado" com check, ou "Parceiro não encontrado". Nenhum dado do parceiro é exibido ao cliente.
+- *Instagram / Facebook / Google*: só registra. *Outro*: texto livre (até 120 caracteres, pode ficar vazio).
+- O campo é opcional; se escolher "Parceiro Boatzy", o código é obrigatório para enviar.
+- Regras: código inexistente ou de parceiro desativado é recusado; **ninguém pode usar o próprio código** (conta vinculada ao parceiro, ou marinheiro vinculado com conta); 5 códigos inválidos seguidos bloqueiam por 15 minutos.
+- Traduzido em pt-BR, en-US e es.
+
+**Admin — menu PARCEIROS** (`/administrator/parceiros`): lista com busca (nome/código), filtro de status, ordenação e paginação; cadastro, edição, ativar/desativar e exclusão.
+- Campos: nome; vínculo opcional com um **gestor** e/ou **marinheiro** (escolher o marinheiro já seleciona o gestor dono dele); **comissão** — taxa fixa em R$ (padrão) ou porcentagem; **Pix** (tipo de chave, chave, titular, CPF/CNPJ — opcional agora, necessário para pagar); observação.
+- **Código** gerado pelo sistema: 6 caracteres curtos, sem vogais e sem 0/1 (não forma palavras e não confunde), único no sistema inteiro (inclusive contra códigos de cupom) e **imutável**.
+- Desativar: o código deixa de valer para novas reservas; indicações antigas permanecem. Excluir: só parceiro nunca usado e sem cupom vinculado.
+- A reserva no admin (`/administrator/reservas/[id]`) mostra a origem da indicação e o parceiro.
+- Toda alteração é auditada (`financeiro_auditoria`); a chave Pix vai mascarada.
+
+**Regra de comissão (decidida, ainda não calculada):** a comissão do parceiro é um **custo descontado da comissão do Boatzy** na reserva — não sai do valor do gestor. Tipo **fixa** (R$ por reserva, padrão) ou **porcentagem**, e a porcentagem **incide sobre a comissão do Boatzy na reserva** (não sobre o valor do passeio nem do gestor) — isso aparece explícito nos formulários, com exemplo numérico. Existe uma **comissão padrão global** (Financeiro → Configurações → "Comissão padrão de parceiros") que vale para o parceiro sem comissão própria; sem padrão e sem valor próprio, o parceiro aparece como "Definir". Só o admin vê parceiros e comissões (gestor/marinheiro não). Quando a comissão do Boatzy for menor que a do parceiro, o admin deve ser avisado.
+
+**Fase 2 — comissão, alerta e pagamento (implementada em 08/12/2026, aplicar migration `20261209_comissao_parceiro.sql`):**
+- **Só para reservas novas:** a regra de comissão (do parceiro, ou o padrão global quando ele não tem) é **congelada na reserva** no momento do pedido; reservas anteriores à migration não geram comissão.
+- **Base de cálculo:** comissão do Boatzy = comissão cobrada na reserva − desconto do cupom (a tarifa do gateway **não** é abatida). Fixa: valor em R$; percentual: % dessa base.
+- **Liberação:** igual ao repasse ao gestor (pagamento liquidado + passeio realizado + carência). Reserva cancelada/recusada/expirada ou em disputa fica **retida**; pagamento devolvido ao cliente vira **cancelada**.
+- **Alerta:** se a comissão do parceiro for maior que a do Boatzy, a comissão é marcada "acima da comissão" (faixa de alerta em Financeiro → Parceiros e confirmação obrigatória antes de pagar). Parceiro sem regra e sem padrão global fica "sem regra" (nada é pago até definir).
+- **Autoindicação:** a comissão é gerada **bloqueada** (cliente = parceiro, ou gestor dono do passeio = vínculo do parceiro) e não pode ser paga.
+- **Financeiro → aba "Parceiros":** indicadores (a pagar agora, aguardando, atenção, pago no mês); abas *A pagar* (por parceiro, com Pix à vista, seleção de comissões e **registro de pagamento com comprovante**), *Aguardando*, *Atenção* e *Pagamentos* (anexar/abrir comprovante, cancelar com motivo, que estorna o lançamento). O admin pode **ajustar o valor** de uma comissão ainda não paga (motivo obrigatório, auditado).
+- **Aviso nos relatórios de repasse:** as telas Repasses e Relatórios mostram um aviso fixo "Não esqueça dos parceiros", com o valor já liberado e atalho para a aba Parceiros.
+- Lista de parceiros ganhou a coluna **A pagar**. Contabilidade: ao pagar, D 3.1.04 Comissões de parceiros / C 1.1.02 Banco; o cancelamento lança o estorno. Comprovantes só o admin abre.
+- **Fase 3 (pendente):** decidir se cupom ligado a parceiro atribui a indicação; página do gestor com o próprio código (se desejado).
+
+## Admin responsivo (08/12/2026) — implementado
+O menu lateral do admin passou a rolar por dentro (logo e "Sair" sempre visíveis, mesmo em telas baixas) e, em telas menores que 1024px, vira uma gaveta aberta por um botão de menu no cabeçalho (fecha ao escolher um item, no Esc ou tocando fora). Detalhes em SPEC §115.
+
+
+## Painel do gestor — reserva pendente (08/12/2026) — implementado
+- O botão de aceitar/cancelar a reserva trava imediatamente ao clique e mostra "Enviando…", evitando cliques repetidos enquanto a tela atualiza.
+- O gestor pode **conversar com o cliente antes de aceitar ou cancelar**: botão "Conversar com o cliente" no card Cliente da reserva (chat interno do site). Detalhes em SPEC §117.
+
+## Painel do gestor — calendário com filtro de status (08/12/2026) — implementado
+No calendário de Agendamentos o gestor escolhe quais status ver, com o total de cada um no mês exibido. Padrão: Pendente, Aguardando pagamento e Confirmada; Recusada, Cancelada, Concluída e Pagamento expirado só aparecem se marcados. A legenda subiu para o topo e é o próprio filtro (SPEC §118).

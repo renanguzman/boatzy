@@ -35,6 +35,14 @@ export type SituacaoRepasse =
   | 'reembolsado'
   | 'repassado';
 export type RecebimentoTipo = 'pix' | 'conta';
+/** Como o cliente conheceu o Boatzy (informado ao solicitar a reserva) — SPEC §114. */
+export type IndicacaoOrigem = 'parceiro' | 'instagram' | 'facebook' | 'google' | 'outro';
+/** Regra de comissão do parceiro: taxa fixa em R$ (padrão) ou porcentagem — SPEC §114. */
+export type ParceiroComissaoTipo = 'fixa' | 'percentual';
+/** Situação da comissão de um parceiro (view `comissao_parceiro_situacao`) — SPEC §116. */
+export type SituacaoComissao =
+  | 'a_pagar' | 'aguardando_liberacao' | 'aguardando_recebimento' | 'sem_regra'
+  | 'bloqueada' | 'retida' | 'cancelada' | 'paga';
 export type PixTipoChave = 'cpf' | 'cnpj' | 'email' | 'telefone' | 'aleatoria';
 export type TipoConta = 'corrente' | 'poupanca';
 export type ContaGrupo = 'ativo' | 'passivo' | 'receita' | 'despesa';
@@ -168,6 +176,13 @@ export type Database = {
           cupom_id: string | null;
           cupom_codigo: string | null;
           desconto_valor: number;
+          indicacao_origem: IndicacaoOrigem | null;
+          indicacao_outro: string | null;
+          parceiro_id: string | null;
+          parceiro_codigo: string | null;
+          /** Regra de comissão do parceiro vigente na solicitação (snapshot) — SPEC §116. */
+          parceiro_comissao_tipo: ParceiroComissaoTipo | null;
+          parceiro_comissao_valor: number | null;
           created_at: string;
           updated_at: string;
         };
@@ -201,6 +216,12 @@ export type Database = {
           cupom_id?: string | null;
           cupom_codigo?: string | null;
           desconto_valor?: number;
+          indicacao_origem?: IndicacaoOrigem | null;
+          indicacao_outro?: string | null;
+          parceiro_id?: string | null;
+          parceiro_codigo?: string | null;
+          parceiro_comissao_tipo?: ParceiroComissaoTipo | null;
+          parceiro_comissao_valor?: number | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -234,6 +255,12 @@ export type Database = {
           cupom_id?: string | null;
           cupom_codigo?: string | null;
           desconto_valor?: number;
+          indicacao_origem?: IndicacaoOrigem | null;
+          indicacao_outro?: string | null;
+          parceiro_id?: string | null;
+          parceiro_codigo?: string | null;
+          parceiro_comissao_tipo?: ParceiroComissaoTipo | null;
+          parceiro_comissao_valor?: number | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -1792,6 +1819,16 @@ export type Database = {
           id: string;
           nome: string;
           ativo: boolean;
+          codigo: string;
+          gestor_id: string | null;
+          equipe_membro_id: string | null;
+          comissao_tipo: ParceiroComissaoTipo;
+          comissao_valor: number | null;
+          pix_tipo_chave: PixTipoChave | null;
+          pix_chave: string | null;
+          titular_nome: string | null;
+          titular_documento: string | null;
+          observacao: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -1799,6 +1836,17 @@ export type Database = {
           id?: string;
           nome: string;
           ativo?: boolean;
+          /** Gerado pelo banco (trigger) — qualquer valor enviado é ignorado. */
+          codigo?: string;
+          gestor_id?: string | null;
+          equipe_membro_id?: string | null;
+          comissao_tipo?: ParceiroComissaoTipo;
+          comissao_valor?: number | null;
+          pix_tipo_chave?: PixTipoChave | null;
+          pix_chave?: string | null;
+          titular_nome?: string | null;
+          titular_documento?: string | null;
+          observacao?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -1806,10 +1854,34 @@ export type Database = {
           id?: string;
           nome?: string;
           ativo?: boolean;
+          gestor_id?: string | null;
+          equipe_membro_id?: string | null;
+          comissao_tipo?: ParceiroComissaoTipo;
+          comissao_valor?: number | null;
+          pix_tipo_chave?: PixTipoChave | null;
+          pix_chave?: string | null;
+          titular_nome?: string | null;
+          titular_documento?: string | null;
+          observacao?: string | null;
           created_at?: string;
           updated_at?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: 'parceiro_gestor_id_fkey';
+            columns: ['gestor_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'parceiro_equipe_membro_id_fkey';
+            columns: ['equipe_membro_id'];
+            isOneToOne: false;
+            referencedRelation: 'equipe_membro';
+            referencedColumns: ['id'];
+          },
+        ];
       };
       cupom: {
         Row: {
@@ -1944,6 +2016,128 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: 'cupom_tentativa_cliente_id_fkey';
+            columns: ['cliente_id'];
+            isOneToOne: true;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      comissao_parceiro: {
+        Row: {
+          id: string;
+          reserva_id: string;
+          pedido_id: string;
+          parceiro_id: string;
+          regra_tipo: ParceiroComissaoTipo;
+          regra_valor: number | null;
+          regra_origem: 'reserva' | 'parceiro' | 'padrao' | 'nenhuma';
+          comissao_boatzy: number;
+          valor: number | null;
+          acima_da_comissao: boolean;
+          bloqueada_motivo: 'autoindicacao' | null;
+          ajustado_por: string | null;
+          ajustado_em: string | null;
+          ajuste_motivo: string | null;
+          criado_em: string;
+          atualizado_em: string;
+        };
+        Insert: {
+          id?: string;
+          reserva_id: string;
+          pedido_id: string;
+          parceiro_id: string;
+          regra_tipo: ParceiroComissaoTipo;
+          regra_valor?: number | null;
+          regra_origem: 'reserva' | 'parceiro' | 'padrao' | 'nenhuma';
+          comissao_boatzy: number;
+          valor?: number | null;
+          acima_da_comissao?: boolean;
+          bloqueada_motivo?: 'autoindicacao' | null;
+        };
+        Update: {
+          valor?: number | null;
+          acima_da_comissao?: boolean;
+        };
+        Relationships: [];
+      };
+      parceiro_pagamento: {
+        Row: {
+          id: string;
+          numero: number;
+          parceiro_id: string;
+          valor_total: number;
+          status: 'pago' | 'cancelado';
+          metodo: RepasseMetodo;
+          pago_em: string;
+          pago_por: string | null;
+          referencia: string | null;
+          observacao: string | null;
+          destino_snapshot: {
+            parceiro_nome: string;
+            parceiro_codigo: string;
+            pix_tipo_chave: PixTipoChave | null;
+            pix_chave: string | null;
+            titular_nome: string | null;
+            titular_documento: string | null;
+          };
+          comprovante_key: string | null;
+          comprovante_nome: string | null;
+          cancelado_em: string | null;
+          cancelado_por: string | null;
+          motivo_cancelamento: string | null;
+          criado_em: string;
+          atualizado_em: string;
+        };
+        Insert: {
+          id?: string;
+          parceiro_id: string;
+          valor_total: number;
+          metodo: RepasseMetodo;
+          pago_em: string;
+          destino_snapshot: Json;
+        };
+        Update: {
+          comprovante_key?: string | null;
+          comprovante_nome?: string | null;
+        };
+        Relationships: [];
+      };
+      parceiro_pagamento_item: {
+        Row: {
+          id: string;
+          pagamento_id: string;
+          comissao_id: string;
+          valor: number;
+          cancelado: boolean;
+          criado_em: string;
+        };
+        Insert: { id?: string; pagamento_id: string; comissao_id: string; valor: number; cancelado?: boolean };
+        Update: { cancelado?: boolean };
+        Relationships: [];
+      };
+      parceiro_tentativa: {
+        Row: {
+          cliente_id: string;
+          tentativas: number;
+          bloqueado_ate: string | null;
+          atualizado_em: string;
+        };
+        Insert: {
+          cliente_id: string;
+          tentativas?: number;
+          bloqueado_ate?: string | null;
+          atualizado_em?: string;
+        };
+        Update: {
+          cliente_id?: string;
+          tentativas?: number;
+          bloqueado_ate?: string | null;
+          atualizado_em?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'parceiro_tentativa_cliente_id_fkey';
             columns: ['cliente_id'];
             isOneToOne: true;
             referencedRelation: 'users';
@@ -3124,6 +3318,8 @@ export type Database = {
           avulso_prazo_max_dias: number;
           avulso_dias_apos_passeio: number;
           avulso_cobrar_comissao: boolean;
+          parceiro_comissao_padrao_tipo: ParceiroComissaoTipo;
+          parceiro_comissao_padrao_valor: number | null;
           atualizado_por: string | null;
           atualizado_em: string;
         };
@@ -3138,6 +3334,8 @@ export type Database = {
           avulso_prazo_max_dias?: number;
           avulso_dias_apos_passeio?: number;
           avulso_cobrar_comissao?: boolean;
+          parceiro_comissao_padrao_tipo?: ParceiroComissaoTipo;
+          parceiro_comissao_padrao_valor?: number | null;
           atualizado_por?: string | null;
           atualizado_em?: string;
         };
@@ -3152,6 +3350,8 @@ export type Database = {
           avulso_prazo_max_dias?: number;
           avulso_dias_apos_passeio?: number;
           avulso_cobrar_comissao?: boolean;
+          parceiro_comissao_padrao_tipo?: ParceiroComissaoTipo;
+          parceiro_comissao_padrao_valor?: number | null;
           atualizado_por?: string | null;
           atualizado_em?: string;
         };
@@ -3485,6 +3685,35 @@ export type Database = {
       };
     };
     Views: {
+      // Situação de cada comissão de parceiro (migration 20261209_comissao_parceiro). Só service_role.
+      comissao_parceiro_situacao: {
+        Row: {
+          comissao_id: string;
+          reserva_id: string;
+          pedido_id: string;
+          parceiro_id: string;
+          parceiro_nome: string;
+          parceiro_codigo: string;
+          pedido_numero: number;
+          item_nome: string;
+          cliente_id: string;
+          fim_passeio: string | null;
+          liberado_em: string | null;
+          liquidado: boolean | null;
+          regra_tipo: ParceiroComissaoTipo;
+          regra_valor: number | null;
+          regra_origem: 'reserva' | 'parceiro' | 'padrao' | 'nenhuma';
+          comissao_boatzy: number;
+          valor: number | null;
+          acima_da_comissao: boolean;
+          bloqueada_motivo: 'autoindicacao' | null;
+          ajuste_motivo: string | null;
+          criado_em: string;
+          pagamento_id: string | null;
+          situacao: SituacaoComissao;
+        };
+        Relationships: [];
+      };
       // Fonte única da regra de elegibilidade ao repasse (migration 20261104_repasses). Só service_role.
       pedido_repasse_situacao: {
         Row: {
@@ -3885,6 +4114,39 @@ export type Database = {
       registrar_visualizacao_anuncio: {
         Args: { p_anuncio: string };
         Returns: undefined;
+      };
+      /** Cria/atualiza as comissões dos pedidos de reserva pagos com parceiro; devolve quantas criou (SPEC §116). */
+      sincronizar_comissoes_parceiro: {
+        Args: Record<string, never>;
+        Returns: number;
+      };
+      /** Registra o pagamento ao parceiro de forma atômica: lote + itens + lançamento (SPEC §116). */
+      registrar_pagamento_parceiro: {
+        Args: {
+          p_pagamento_id: string;
+          p_parceiro: string;
+          p_comissoes: string[];
+          p_metodo: RepasseMetodo;
+          p_pago_em: string;
+          p_referencia: string | null;
+          p_observacao: string | null;
+          p_admin: string;
+          p_comprovante_key: string | null;
+          p_comprovante_nome: string | null;
+        };
+        Returns: { id: string; numero: number; valor_total: number; comissoes: number };
+      };
+      cancelar_pagamento_parceiro: {
+        Args: { p_pagamento: string; p_admin: string; p_motivo: string };
+        Returns: { id: string; numero: number };
+      };
+      ajustar_comissao_parceiro: {
+        Args: { p_comissao: string; p_valor: number; p_motivo: string; p_admin: string };
+        Returns: { id: string; antes: number | null; depois: number };
+      };
+      registrar_tentativa_parceiro: {
+        Args: { p_cliente_id: string; p_sucesso: boolean };
+        Returns: { bloqueado: boolean; bloqueado_ate: string | null }[];
       };
       registrar_tentativa_cupom: {
         Args: { p_cliente_id: string; p_sucesso: boolean };

@@ -23,6 +23,8 @@ import {
   BadgeDollarSign,
   Users,
   UserCheck,
+  Handshake,
+  X,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { apagarTodosRascunhos } from '@/lib/rascunhos/armazenamento';
@@ -36,6 +38,7 @@ const navItems = [
   { href: '/administrator/roteiros', label: 'ROTEIROS', icon: MapPin, exact: false },
   { href: '/administrator/vendas', label: 'ANÚNCIOS DE VENDA', icon: BadgeDollarSign, exact: false },
   { href: '/administrator/cupons', label: 'CUPONS', icon: TicketPercent, exact: false },
+  { href: '/administrator/parceiros', label: 'PARCEIROS', icon: Handshake, exact: false },
   { href: '/administrator/publicidade', label: 'PUBLICIDADE', icon: Megaphone, exact: false },
   { href: '/administrator/taxas', label: 'TAXAS', icon: Percent, exact: false },
   { href: '/administrator/reservas', label: 'RESERVAS', icon: CalendarCheck, exact: false },
@@ -47,7 +50,7 @@ const navItems = [
   { href: '/administrator/configuracoes', label: 'CONFIGURAÇÕES', icon: Settings, exact: false },
 ];
 
-type FilaAnalise = 'embarcacao' | 'roteiro' | 'anuncio_venda' | 'solicitacao_gestor' | 'operador_perfil';
+export type FilaAnalise = 'embarcacao' | 'roteiro' | 'anuncio_venda' | 'solicitacao_gestor' | 'operador_perfil';
 
 /** Itens com fila de análise (pipeline de aprovação e pedidos de gestor) — contador ao lado do rótulo. */
 const PENDENTES_POR_HREF: Record<string, FilaAnalise> = {
@@ -58,9 +61,12 @@ const PENDENTES_POR_HREF: Record<string, FilaAnalise> = {
   '/administrator/vendas': 'anuncio_venda',
 };
 
-export default function AdminSidebar({ pendentes }: {
+export default function AdminSidebar({ pendentes, aberto = false, onFechar }: {
   /** Registros Em análise por entidade (pipeline de aprovação) e pedidos de gestor pendentes. */
   pendentes?: Record<FilaAnalise, number>;
+  /** Abaixo de lg o menu é uma gaveta: `aberto` a mostra. No desktop é sempre visível. */
+  aberto?: boolean;
+  onFechar?: () => void;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -73,23 +79,41 @@ export default function AdminSidebar({ pendentes }: {
   }
 
   return (
-    <aside className="w-[260px] h-full bg-white border-r border-slate-200 flex flex-col">
-      <div className="px-6 py-6">
+    <aside
+      aria-label="Menu da administração"
+      className={clsx(
+        // Gaveta fixa abaixo de lg; coluna fixa do layout a partir de lg. `h-dvh` acompanha a barra do navegador.
+        'fixed inset-y-0 left-0 z-40 flex h-dvh w-[260px] max-w-[85vw] flex-col border-r border-slate-200 bg-white shadow-xl',
+        'transition-transform duration-200 ease-out lg:static lg:z-auto lg:max-w-none lg:translate-x-0 lg:shadow-none',
+        aberto ? 'translate-x-0' : '-translate-x-full',
+      )}
+    >
+      <div className="flex shrink-0 items-start justify-between px-6 py-4 lg:py-6">
         <Link href="/administrator" className="block">
-          <Image src="/images/logo.png" alt="Boatzy" width={180} height={54} className="h-12 w-auto mb-1" priority />
+          <Image src="/images/logo.png" alt="Boatzy" width={180} height={54} className="mb-1 h-10 w-auto lg:h-12" priority />
           <span className="text-[10px] text-slate-400 font-medium tracking-wider uppercase ml-1 block">
             Administração Geral
           </span>
         </Link>
+        <button
+          type="button"
+          onClick={onFechar}
+          aria-label="Fechar menu"
+          className="-mr-2 flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 lg:hidden"
+        >
+          <X className="h-5 w-5" />
+        </button>
       </div>
 
-      <nav className="flex-1 px-4 space-y-0.5">
+      {/* O menu rola por dentro: logo e "Sair" continuam visíveis em telas baixas. */}
+      <nav className="min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain px-4 pb-2">
         {navItems.map(({ href, label, icon: Icon, exact }) => {
           const active = exact ? pathname === href : pathname.startsWith(href);
           return (
             <Link
               key={href}
               href={href}
+              onClick={onFechar}
               className={clsx(
                 'flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-semibold tracking-wide transition-all duration-150',
                 active
@@ -118,7 +142,7 @@ export default function AdminSidebar({ pendentes }: {
         })}
       </nav>
 
-      <div className="px-4 pb-6 space-y-0.5">
+      <div className="shrink-0 space-y-0.5 border-t border-slate-100 px-4 py-3">
         <button
           onClick={handleSignOut}
           className="flex items-center gap-3 px-3 py-2.5 w-full rounded-lg text-xs font-semibold tracking-wide text-slate-500 hover:bg-red-50 hover:text-red-600 transition-all duration-150"

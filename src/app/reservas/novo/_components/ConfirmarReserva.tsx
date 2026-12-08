@@ -5,13 +5,14 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { CheckCircle2, Loader2, Tag, X, AlertCircle, Clock, ShieldCheck } from 'lucide-react';
-import { criarReserva, validarCupom, type ModalidadeReserva } from '../actions';
+import { criarReserva, validarCupom, type IndicacaoReserva as IndicacaoValor, type ModalidadeReserva } from '../actions';
 import { useFormatos, type Formatos } from '@/i18n/formatos';
 import { valoresParaCliente } from '@/lib/pagamentos/valores';
 import { rastrear } from '@/lib/analytics';
 import TermoAceite from '@/components/termos/TermoAceite';
 import VerificarCelular from '@/components/auth/VerificarCelular';
 import { useSelecaoOpcionais } from './OpcionaisCheckout';
+import IndicacaoReserva from './IndicacaoReserva';
 import type { AceiteTermoCliente, TermoParaAceite } from '@/lib/termos/tipos';
 import type { CupomTipoDesconto } from '@/types/supabase';
 
@@ -92,6 +93,9 @@ export default function ConfirmarReserva({
   const [erroCupom, setErroCupom] = useState<string | null>(null);
   const [bloqueadoAte, setBloqueadoAte] = useState<Date | null>(null);
   const [agora, setAgora] = useState(() => Date.now());
+
+  // Indicação (opcional): parceiro / Instagram / Facebook / Google / outro — SPEC §114.
+  const [indicacao, setIndicacao] = useState<IndicacaoValor | null>(null);
 
   // GA4: início do checkout (tela de confirmação da solicitação) — SPEC §65.
   useEffect(() => {
@@ -182,6 +186,7 @@ export default function ConfirmarReserva({
     const result = await criarReserva({
       roteiroId, data, flex, pessoas, adicionaisIds, modalidade, diarias,
       cupomCodigo: cupomAplicado?.codigo,
+      indicacao: indicacao ?? undefined,
       aceiteTermo: aceiteTermo ?? undefined,
     });
     setLoading(false);
@@ -361,6 +366,9 @@ export default function ConfirmarReserva({
           )}
         </div>
       </div>
+
+      {/* Indicação (opcional) — seção separada, logo abaixo dos valores e do cupom */}
+      <IndicacaoReserva onChange={setIndicacao} disabled={loading} />
 
       {termo && (
         <div className="mt-6">

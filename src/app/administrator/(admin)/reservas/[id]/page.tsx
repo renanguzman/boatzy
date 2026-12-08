@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import {
   Anchor, ArrowLeft, CalendarDays, HandCoins, MapPin, MessageSquare, Receipt, ShieldCheck, ShoppingCart, Ship, Star,
-  User, Users, Wallet,
+  User, Users, Wallet, Handshake,
 } from 'lucide-react';
 import { supabaseAdmin } from '@/lib/supabase';
 import { formatCurrencyPrecise } from '@/lib/utils';
@@ -11,7 +11,8 @@ import { formatarDataHoraBR } from '@/lib/termos/formato';
 import { formatarData } from '@/lib/datas';
 import { duracaoTexto } from '@/lib/duracao';
 import ComunicacoesReserva from '@/components/comunicacao/ComunicacoesReserva';
-import type { PedidoStatus, ReservaModalidadePreco, ReservaStatus } from '@/types/supabase';
+import { ROTULO_ORIGEM_INDICACAO } from '@/lib/parceiros';
+import type { IndicacaoOrigem, PedidoStatus, ReservaModalidadePreco, ReservaStatus } from '@/types/supabase';
 import {
   MODALIDADE_LABEL, PEDIDO_STATUS, RESERVA_STATUS, formatarDataCurta, formatarDocumento, formatarTelefone,
 } from '../../pedidos/_lib/rotulos';
@@ -48,6 +49,11 @@ type Reserva = {
   total_estimado: number | null;
   cupom_codigo: string | null;
   desconto_valor: number;
+  indicacao_origem: IndicacaoOrigem | null;
+  indicacao_outro: string | null;
+  parceiro_id: string | null;
+  parceiro_codigo: string | null;
+  parceiro: { nome: string } | null;
   observacao_gestor: string | null;
   pagamento_exigido: boolean;
   solicitado_em: string;
@@ -96,7 +102,7 @@ function Campo({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-function Linha({ label, valor, destaque }: { label: string; valor: string; destaque?: boolean }) {
+function Linha({ label, valor, destaque }: { label: string; valor: React.ReactNode; destaque?: boolean }) {
   return (
     <div className={`flex items-center justify-between gap-4 py-1.5 ${destaque ? 'border-t border-slate-100 mt-1 pt-2.5' : ''}`}>
       <span className={`text-sm ${destaque ? 'font-bold text-[#0B2447]' : 'text-slate-500'}`}>{label}</span>
@@ -131,11 +137,12 @@ export default async function AdminReservaDetalhePage({ params }: { params: Prom
     .select(
       `id, tipo, status, item_nome, roteiro_id, embarcacao_id, data_reserva, data_fim_reserva, flexibilidade,
        quantidade_pessoas, quantidade_diarias, modalidade_preco, preco_base, total_adicionais, taxa_servico, taxa_percent,
-       total_estimado, cupom_codigo, desconto_valor, observacao_gestor, pagamento_exigido, solicitado_em, respondido_em,
+       total_estimado, cupom_codigo, desconto_valor, indicacao_origem, indicacao_outro, parceiro_id, parceiro_codigo, observacao_gestor, pagamento_exigido, solicitado_em, respondido_em,
        aceita_em, cancelada_em, expirada_em,
        roteiro ( nome, origem, destino, horario_saida, duracao_horas, logradouro, logradouro_numero, complemento, bairro, cep,
                  municipios ( nome, estados ( uf ) ), roteiro_parada ( nome, ordem ) ),
        embarcacao ( nome ),
+       parceiro ( nome ),
        cliente:users!reserva_cliente_id_fkey ( id, name, email, phone, cpf_cnpj, documento_estrangeiro, pais_documento, created_at ),
        owner:users!reserva_owner_id_fkey ( id, name, email, phone, cpf_cnpj, documento_estrangeiro, pais_documento, created_at ),
        reserva_adicional ( id, descricao, valor, tipo ),
@@ -282,6 +289,26 @@ export default async function AdminReservaDetalhePage({ params }: { params: Prom
               </>
             )}
           </Card>
+
+          {r.indicacao_origem && (
+            <Card titulo="Indicação" icon={Handshake}>
+              <Linha label="Origem" valor={ROTULO_ORIGEM_INDICACAO[r.indicacao_origem]} />
+              {r.indicacao_origem === 'parceiro' && (
+                <>
+                  <Linha
+                    label="Parceiro"
+                    valor={r.parceiro_id ? (
+                      <Link href={`/administrator/parceiros/${r.parceiro_id}/editar`} className="hover:text-[#0B3D91] hover:underline">
+                        {r.parceiro?.nome ?? '—'}
+                      </Link>
+                    ) : '—'}
+                  />
+                  <Linha label="Código" valor={r.parceiro_codigo ?? '—'} />
+                </>
+              )}
+              {r.indicacao_origem === 'outro' && r.indicacao_outro && <Linha label="Informado" valor={r.indicacao_outro} />}
+            </Card>
+          )}
 
           <Card titulo="Pedidos e cobranças" icon={Receipt}>
             {r.pedido.length === 0 && cobrancas.length === 0 ? (

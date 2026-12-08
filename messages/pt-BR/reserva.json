@@ -27,6 +27,25 @@
       "texto": "Sua reserva está <b>pendente</b>. O gestor vai analisar e responder em breve.",
       "aceite": "Aceite dos termos registrado em {data} · Protocolo <mono>{protocolo}</mono>",
       "explorar": "Explorar outros roteiros"
+    },
+    "indicacao": {
+      "titulo": "Indicação",
+      "opcional": "opcional",
+      "descricao": "Conte-nos como conheceu o Boatzy. Se foi através de algum parceiro, selecione o item abaixo e insira o código do parceiro.",
+      "selecione": "Selecione",
+      "origem": {
+        "parceiro": "Parceiro Boatzy",
+        "instagram": "Instagram",
+        "facebook": "Facebook",
+        "google": "Google",
+        "outro": "Outro"
+      },
+      "codigoParceiro": "Código do parceiro",
+      "outroPlaceholder": "Conte como conheceu o Boatzy",
+      "verificando": "Verificando…",
+      "encontrado": "Parceiro encontrado",
+      "naoEncontrado": "Parceiro não encontrado",
+      "muitasTentativas": "Muitas tentativas — tente novamente em {tempo}."
     }
   },
   "OpcionaisCheckout": {
@@ -183,7 +202,15 @@
       "semValor": "Este item não tem um valor definido para aplicar cupom.",
       "deixouDeValer": "Esse cupom deixou de estar disponível enquanto sua solicitação era processada. Tente novamente sem o cupom ou com outro código."
     },
-    "celularNaoVerificado": "Confirme seu celular por WhatsApp para solicitar a reserva."
+    "celularNaoVerificado": "Confirme seu celular por WhatsApp para solicitar a reserva.",
+    "indicacao": {
+      "logado": "Você precisa estar logado para informar um parceiro.",
+      "codigoObrigatorio": "Informe o código do parceiro ou escolha outra opção em Indicação.",
+      "naoEncontrado": "Parceiro não encontrado.",
+      "proprio": "Você não pode usar o seu próprio código de parceiro.",
+      "bloqueado": "Muitas tentativas com código inválido. Tente novamente mais tarde.",
+      "invalida": "Opção de indicação inválida."
+    }
   },
   "Pagamento": {
     "voltar": "← Minhas reservas",

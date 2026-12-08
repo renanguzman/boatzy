@@ -1,8 +1,7 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { ShieldAlert } from 'lucide-react';
-import AdminSidebar from '@/components/administrator/AdminSidebar';
-import AdminHeader from '@/components/administrator/AdminHeader';
+import AdminShell from '@/components/administrator/AdminShell';
 import SignOutLink from '@/components/painel/SignOutLink';
 import { createClient } from '@/lib/supabase/server';
 import { checkRoleInDb } from '@/lib/roles';
@@ -47,18 +46,14 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#F8F9FB]">
-      <AdminSidebar
-        pendentes={{
-          ...(await contarPendentesAnalise()),
-          solicitacao_gestor: await contarSolicitacoesGestorPendentes(),
-          operador_perfil: await contarPerfisOperadorPendentes(),
-        }}
-      />
-      <div className="flex-1 flex flex-col overflow-auto">
-        <AdminHeader />
-        <main className="flex-1 overflow-auto">{children}</main>
-      </div>
-    </div>
+    <AdminShell
+      pendentes={{
+        ...(await contarPendentesAnalise()),
+        solicitacao_gestor: await contarSolicitacoesGestorPendentes(),
+        operador_perfil: await contarPerfisOperadorPendentes(),
+      }}
+    >
+      {children}
+    </AdminShell>
   );
 }
