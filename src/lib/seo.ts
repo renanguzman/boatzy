@@ -32,11 +32,11 @@ export function resumirTexto(texto: string | null | undefined, max = 155): strin
 
 /**
  * Perfis oficiais nas redes sociais. Vão no rodapé e no `sameAs` da organização
- * (liga o site aos perfis para o Google/Meta). Vazios = não aparecem.
+ * (liga o site aos perfis para o Google/Meta). A env sobrescreve; vazios = não aparecem.
  */
 export const REDES_SOCIAIS = {
-  instagram: process.env.NEXT_PUBLIC_INSTAGRAM_URL?.trim() || '',
-  facebook: process.env.NEXT_PUBLIC_FACEBOOK_URL?.trim() || '',
+  instagram: process.env.NEXT_PUBLIC_INSTAGRAM_URL?.trim() || 'https://www.instagram.com/boatzy.app',
+  facebook: process.env.NEXT_PUBLIC_FACEBOOK_URL?.trim() || 'https://www.facebook.com/profile.php?id=61596435144822',
   youtube: process.env.NEXT_PUBLIC_YOUTUBE_URL?.trim() || '',
   tiktok: process.env.NEXT_PUBLIC_TIKTOK_URL?.trim() || '',
 };

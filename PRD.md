@@ -3838,6 +3838,7 @@ com foco em **"passeio de lancha em Florianópolis"**, **"passeio de lancha em S
   canônico `boatzy.app` (sem www).
 - Robôs de busca e de redes sociais sempre recebem a versão em português.
 - Ícones de redes sociais do rodapé deixam de ser links vazios: aparecem quando a URL do perfil for configurada.
+  **Instagram (@boatzy.app) e Facebook ativos desde 09/12/2026**, abrindo em nova aba.
 - **Favicon novo** (aba do navegador, atalho no celular e resultado do Google): o "B" com lancha e ondas em degradê azul.
 - **Logos novos (09/12/2026):** topo da landing do `/painel` em creme; rodapé do site em branco com a esteira em degradê;
   administração (`/administrator`): amarelo na foto do login e no menu lateral (este dentro de uma placa marinho); acima

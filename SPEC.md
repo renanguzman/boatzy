@@ -10700,7 +10700,9 @@ então a versão indexada/compartilhada é a do público principal. Humanos segu
 - Env (todas opcionais, `.env.example`): `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION`,
   `NEXT_PUBLIC_FACEBOOK_DOMAIN_VERIFICATION`, `NEXT_PUBLIC_BING_SITE_VERIFICATION`, `NEXT_PUBLIC_FACEBOOK_APP_ID`,
   `NEXT_PUBLIC_INSTAGRAM_URL`, `NEXT_PUBLIC_FACEBOOK_URL`, `NEXT_PUBLIC_YOUTUBE_URL`, `NEXT_PUBLIC_TIKTOK_URL`.
-  Sem URL de rede social, o ícone do rodapé não aparece (antes eram links `#`).
+  Sem URL de rede social, o ícone do rodapé não aparece (antes eram links `#`). Padrões no código (`REDES_SOCIAIS` em
+  `src/lib/seo.ts`, sobrescrevíveis pela env): Instagram `https://www.instagram.com/boatzy.app` e Facebook
+  `https://www.facebook.com/profile.php?id=61596435144822` — ícones no rodapé (nova aba) e `sameAs` da Organization.
 
 ### 123.8 Ícones do site (favicon) — `src/app/` (09/12/2026)
 - Ícone oficial: "B" com lancha e ondas em degradê `#0E2F4F → #17B5B0` (arte enviada pelo dono do produto).
