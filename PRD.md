@@ -3781,3 +3781,6 @@ O menu lateral do admin passou a rolar por dentro (logo e "Sair" sempre visívei
 
 ## Painel do gestor — calendário com filtro de status (08/12/2026) — implementado
 No calendário de Agendamentos o gestor escolhe quais status ver, com o total de cada um no mês exibido. Padrão: Pendente, Aguardando pagamento e Confirmada; Recusada, Cancelada, Concluída e Pagamento expirado só aparecem se marcados. A legenda subiu para o topo e é o próprio filtro (SPEC §118).
+
+## Painel do gestor — Equipe com cadastro em página própria (08/12/2026) — implementado
+A tela Equipe mostra só os cards dos membros e o botão "Novo membro"; cadastrar e editar acontecem em páginas próprias (SPEC §119).

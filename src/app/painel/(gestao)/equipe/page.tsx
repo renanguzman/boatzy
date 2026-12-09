@@ -10,7 +10,6 @@ import { TIPOS_DOCUMENTO, rotuloCategoria } from '@/lib/documentos/tipos';
 import { situacaoValidade } from '@/lib/documentos/validade';
 import type { DocumentoAtual } from '@/lib/documentos/rascunho';
 import { PrazoValidade, SeloValidade } from '@/components/painel/documentos/SeloValidade';
-import NovoMembroForm from './_components/NovoMembroForm';
 import EquipeGrid, { type MembroListItem } from './_components/EquipeGrid';
 import type { EquipeFuncao } from '@/types/supabase';
 
@@ -97,36 +96,31 @@ export default async function EquipePage() {
 
   return (
     <div className="p-4 sm:p-6 lg:p-8">
-      <div className="mb-6 flex items-start sm:items-center gap-3">
-        <div className="h-10 w-10 sm:h-11 sm:w-11 shrink-0 rounded-xl bg-teal-50 flex items-center justify-center">
-          <UsersRound className="w-5 h-5 text-teal-500" />
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start sm:items-center gap-3">
+          <div className="h-10 w-10 sm:h-11 sm:w-11 shrink-0 rounded-xl bg-teal-50 flex items-center justify-center">
+            <UsersRound className="w-5 h-5 text-teal-500" />
+          </div>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold text-[#0B2447]">Equipe</h1>
+            <p className="text-slate-500 mt-0.5 text-sm">
+              Cadastre as pessoas que ajudam a cuidar das suas embarcações. Ao confirmar uma reserva,
+              você indica quem vai atender o cliente.
+            </p>
+          </div>
         </div>
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-[#0B2447]">Equipe</h1>
-          <p className="text-slate-500 mt-0.5 text-sm">
-            Cadastre as pessoas que ajudam a cuidar das suas embarcações. Ao confirmar uma reserva,
-            você indica quem vai atender o cliente.
-          </p>
-        </div>
+        <Link
+          href="/painel/equipe/novo"
+          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0B2447] px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#0B2447]/10 transition-colors hover:bg-[#0B3D91]"
+        >
+          <UserPlus className="h-4 w-4" />
+          Novo membro
+        </Link>
       </div>
 
       {embarcacoes.length > 0 && gestorCondutor.membroId && (
         <CartaoGestorCondutor membroId={gestorCondutor.membroId} documento={gestorCondutor.documento} />
       )}
-
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6 mb-6 sm:mb-8">
-        <div className="flex items-center gap-2 mb-4 sm:mb-6">
-          <UserPlus className="w-4 h-4 text-slate-500" />
-          <h2 className="text-sm font-semibold text-slate-700">Novo membro</h2>
-        </div>
-        {embarcacoes.length === 0 ? (
-          <p className="text-sm text-slate-500">
-            Cadastre uma embarcação antes de adicionar membros à equipe.
-          </p>
-        ) : (
-          <NovoMembroForm embarcacoes={embarcacoes} />
-        )}
-      </div>
 
       <EquipeGrid membros={lista} />
     </div>

@@ -98,8 +98,13 @@ export default function EquipeGrid({ membros }: { membros: MembroListItem[] }) {
             {busca ? 'Nenhum membro encontrado' : 'Nenhum membro na equipe ainda'}
           </p>
           <p className="text-xs text-slate-400 mt-1">
-            {busca ? 'Tente outros termos.' : 'Use o formulário acima para adicionar o primeiro.'}
+            {busca ? 'Tente outros termos.' : 'Clique em "Novo membro" para adicionar o primeiro.'}
           </p>
+          {!busca && (
+            <Link href="/painel/equipe/novo" className="mt-4 rounded-xl bg-[#0B2447] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0B3D91]">
+              Novo membro
+            </Link>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">

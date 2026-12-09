@@ -10522,3 +10522,7 @@ em telas estreitas, ocupava metade da página.
 
 ## 118. Calendário de agendamentos: filtro por status com totais (08/12/2026)
 `agendamentos/_components/AgendamentosCalendar.tsx`: a legenda (antes no rodapé) virou uma **barra de filtro no topo** do calendário, logo abaixo de Mês/Semana. Cada status é um botão (`role=checkbox`) com o **total do mês exibido** (conta todos os status, marcados ou não). Padrão: Pendente, Aguardando pagamento e Confirmada; os demais só aparecem quando marcados; "Restaurar padrão" aparece quando o filtro difere. O filtro vale para mês, semana e a lista do dia no mobile. A legenda Roteiro/Embarcação ficou na mesma barra (≥ lg). Estado só no cliente (não persiste).
+UI: título "Filtrar por status" + dica "Marque para mostrar… mostrando X de 7"; cada status é um botão com **caixa de seleção** (preenchida na cor do status e com ✓ quando ativo; vazia, borda tracejada e texto riscado/apagado quando oculto); links "Mostrar todos" e "Restaurar padrão".
+
+## 119. Equipe do painel: cadastro em página própria (08/12/2026)
+`/painel/equipe` passou a ser só a lista em cards (+ cartão "Você (gestor) também conduz?"), com o botão **Novo membro** no cabeçalho (e no estado vazio). O formulário que ficava na lista foi para `/painel/equipe/novo` (`equipe/novo/page.tsx`, usa `MembroForm`; sem embarcação cadastrada mostra o aviso com link para Embarcações). A edição continua em `/painel/equipe/[id]/editar`. Após salvar, ambos voltam para a lista. `NovoMembroForm.tsx` foi removido.

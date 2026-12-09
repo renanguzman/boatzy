@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
-  ChevronLeft, ChevronRight, MapPin, Ship, Users, Check,
+  ChevronLeft, ChevronRight, MapPin, Ship, Users, Check, ListFilter,
 } from 'lucide-react';
 import clsx from 'clsx';
 import type { PedidoStatus, ReservaStatus } from '@/types/supabase';
@@ -260,45 +260,72 @@ export default function AgendamentosCalendar({ eventos }: { eventos: ReservaEven
       </div>
 
       {/* Filtro por status (também faz o papel de legenda) */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50/50 px-4 sm:px-5 py-3">
-        <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Status</span>
-        {STATUS_ORDEM.map((st) => {
-          const marcado = ativos.has(st);
-          const info = STATUS[st];
-          return (
-            <button
-              key={st}
-              type="button"
-              role="checkbox"
-              aria-checked={marcado}
-              onClick={() => alternarStatus(st)}
-              title={marcado ? 'Clique para ocultar do calendário' : 'Clique para mostrar no calendário'}
-              className={clsx(
-                'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-all',
-                marcado ? info.chip : 'border-slate-200 bg-white text-slate-400 hover:border-slate-300 hover:text-slate-600',
-              )}
-            >
-              {marcado ? <Check className="h-3 w-3" /> : <span className={clsx('h-2 w-2 rounded-full', info.dot)} />}
-              {info.label}
-              <span className={clsx(
-                'min-w-[1.25rem] rounded-full px-1.5 py-px text-center text-[10px] font-bold',
-                marcado ? 'bg-white/70' : 'bg-slate-100 text-slate-500',
-              )}>
-                {contagem[st]}
-              </span>
-            </button>
-          );
-        })}
-        {!ehPadrao && (
-          <button type="button" onClick={() => setAtivos(new Set(STATUS_PADRAO))} className="text-xs font-semibold text-[#0B3D91] hover:underline">
-            Restaurar padrão
-          </button>
-        )}
-        <span className="ml-auto hidden items-center gap-3 text-[11px] text-slate-500 lg:flex">
-          {Object.values(TIPO).map(({ label, Icon }) => (
-            <span key={label} className="flex items-center gap-1"><Icon className="h-3.5 w-3.5 text-slate-400" />{label}</span>
-          ))}
-        </span>
+      <div className="border-b border-slate-100 bg-slate-50/60 px-4 sm:px-5 py-3">
+        <div className="mb-2.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0B2447]">
+            <ListFilter className="h-3.5 w-3.5" /> Filtrar por status
+          </span>
+          <span className="text-xs text-slate-500">
+            Marque para mostrar no calendário · mostrando <strong className="text-slate-700">{ativos.size} de {STATUS_ORDEM.length}</strong>
+          </span>
+          <span className="ml-auto flex items-center gap-3 text-xs font-semibold">
+            {ativos.size < STATUS_ORDEM.length && (
+              <button type="button" onClick={() => setAtivos(new Set(STATUS_ORDEM))} className="text-[#0B3D91] hover:underline">
+                Mostrar todos
+              </button>
+            )}
+            {!ehPadrao && (
+              <button type="button" onClick={() => setAtivos(new Set(STATUS_PADRAO))} className="text-[#0B3D91] hover:underline">
+                Restaurar padrão
+              </button>
+            )}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {STATUS_ORDEM.map((st) => {
+            const marcado = ativos.has(st);
+            const info = STATUS[st];
+            return (
+              <button
+                key={st}
+                type="button"
+                role="checkbox"
+                aria-checked={marcado}
+                onClick={() => alternarStatus(st)}
+                title={marcado ? `Ocultar "${info.label}" do calendário` : `Mostrar "${info.label}" no calendário`}
+                className={clsx(
+                  'group inline-flex cursor-pointer select-none items-center gap-2 rounded-lg border py-1.5 pl-2 pr-2.5 text-xs font-semibold shadow-sm transition-all active:scale-[0.97]',
+                  marcado
+                    ? clsx('border-solid', info.chip)
+                    : 'border-dashed border-slate-300 bg-white text-slate-400 hover:border-slate-400 hover:text-slate-600',
+                )}
+              >
+                {/* Caixa de seleção: preenchida com a cor do status quando ativa */}
+                <span
+                  aria-hidden
+                  className={clsx(
+                    'flex h-4 w-4 shrink-0 items-center justify-center rounded border-2 transition-colors',
+                    marcado ? clsx(info.bar, 'border-transparent text-white') : 'border-slate-300 bg-white group-hover:border-slate-400',
+                  )}
+                >
+                  {marcado && <Check className="h-3 w-3" strokeWidth={3} />}
+                </span>
+                <span className={marcado ? '' : 'line-through decoration-slate-300'}>{info.label}</span>
+                <span className={clsx(
+                  'min-w-[1.5rem] rounded-full px-1.5 py-0.5 text-center text-[10px] font-bold',
+                  marcado ? 'bg-white/80' : 'bg-slate-100 text-slate-500',
+                )}>
+                  {contagem[st]}
+                </span>
+              </button>
+            );
+          })}
+          <span className="ml-auto hidden items-center gap-3 text-[11px] text-slate-500 lg:flex">
+            {Object.values(TIPO).map(({ label, Icon }) => (
+              <span key={label} className="flex items-center gap-1"><Icon className="h-3.5 w-3.5 text-slate-400" />{label}</span>
+            ))}
+          </span>
+        </div>
       </div>
 
       {/* Weekday header */}
