@@ -7,6 +7,7 @@ import { checkRoleInDb } from '@/lib/roles';
 import { registrarAuditoria } from '@/lib/financeiro/auditoria';
 import { formatarChavePix, validarRecebimento } from '@/lib/recebimento-tipos';
 import type { ParceiroComissaoTipo, PixTipoChave } from '@/types/supabase';
+import { buscarGestores, buscarMarinheiros, type OpcaoVinculo } from './_lib/opcoes-vinculo';
 
 type AuthResult = { ok: true; adminId: string } | { ok: false; error: string };
 
@@ -245,4 +246,18 @@ export async function excluirParceiro(parceiroId: string): Promise<ActionResult>
   });
   revalidatePath('/administrator/parceiros');
   return { ok: true };
+}
+
+/** Busca (digitação) de gestores para o vínculo do parceiro — só admin. */
+export async function pesquisarGestoresVinculo(q: string): Promise<OpcaoVinculo[]> {
+  const auth = await requireAdmin();
+  if (!auth.ok) return [];
+  return buscarGestores(q);
+}
+
+/** Busca (digitação) de marinheiros para o vínculo do parceiro — só admin; `gestorId` restringe à equipe dele. */
+export async function pesquisarMarinheirosVinculo(q: string, gestorId: string | null): Promise<OpcaoVinculo[]> {
+  const auth = await requireAdmin();
+  if (!auth.ok) return [];
+  return buscarMarinheiros(q, gestorId);
 }

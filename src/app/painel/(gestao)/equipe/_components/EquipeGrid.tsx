@@ -27,6 +27,8 @@ export type MembroListItem = {
   foto_url: string | null;
   ativo: boolean;
   tem_conta_vinculada: boolean;
+  /** Painel da equipe (SPEC §122): sem acesso, aguardando aceite ou ativo. */
+  acesso_painel: 'sem' | 'pendente' | 'ativo';
   embarcacoes: { id: string; nome: string }[];
   total_atendimentos: number;
   created_at: string;
@@ -137,6 +139,15 @@ export default function EquipeGrid({ membros }: { membros: MembroListItem[] }) {
                     )}
                   </div>
                   <p className="text-xs text-slate-400 mt-0.5">{m.cpf ? maskCPF(m.cpf) : documentoEstrangeiroEquipeRotulo(m) ?? '—'}</p>
+                  {m.acesso_painel !== 'sem' && (
+                    <span
+                      className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        m.acesso_painel === 'ativo' ? 'bg-teal-50 text-teal-700' : 'bg-amber-50 text-amber-700'
+                      }`}
+                    >
+                      {m.acesso_painel === 'ativo' ? 'Acesso ao painel ativo' : 'Convite ao painel pendente'}
+                    </span>
+                  )}
                   <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1">
                     <Phone className="w-3 h-3" /> {formatarTelefoneMembro(m.telefone)}
                   </p>

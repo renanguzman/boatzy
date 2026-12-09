@@ -1,7 +1,10 @@
+'use client';
+
 import Link from 'next/link';
 import { MapPin, Ship, Users, Clock } from 'lucide-react';
 import type { ReservaEvento } from './AgendamentosCalendar';
 import { FUSO_HORARIO } from '@/lib/datas';
+import { useModoAgendamentos } from './modo';
 
 const MODALIDADE_LABEL = { roteiro: null, diaria: 'Diária', pessoa: 'Pessoa' } as const;
 
@@ -14,6 +17,7 @@ function formatData(iso: string): string {
 }
 
 export default function PendentesList({ pendentes }: { pendentes: ReservaEvento[] }) {
+  const { baseHref } = useModoAgendamentos();
   return (
     <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden flex flex-col max-xl:max-h-[22rem] xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)]">
       {/* Header */}
@@ -34,14 +38,14 @@ export default function PendentesList({ pendentes }: { pendentes: ReservaEvento[
           return (
             <Link
               key={p.id}
-              href={`/painel/agendamentos/${p.id}`}
+              href={`${baseHref}/${p.id}`}
               className="group block px-4 py-3 transition-colors hover:bg-amber-50/50"
             >
               <div className="flex items-start gap-3">
                 <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-amber-500" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-slate-800 group-hover:text-[#0B2447]">
-                    {p.cliente?.name ?? '—'}
+                    {p.cliente?.name ?? 'Cliente'}
                   </p>
                   <div className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">
                     <Icon className="h-3 w-3 shrink-0" />

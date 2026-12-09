@@ -2,6 +2,8 @@
 
 import { normalizarTelefoneMembro, telefoneMembroValido } from '@/lib/telefone-membro';
 import { revalidatePath } from 'next/cache';
+import { after } from 'next/server';
+import { notificarConviteEquipe } from '@/lib/emails/equipe-convite';
 import { createClient } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { checkRoleInDb } from '@/lib/roles';
@@ -29,6 +31,11 @@ export type MembroFormPayload = {
   embarcacaoIds: string[];
   /** Conta da plataforma a vincular (opcional). */
   vincularUserId?: string | null;
+  /**
+   * Painel da equipe (SPEC §122): a conta vinculada vê as reservas das embarcações marcadas e
+   * pode responder às solicitações. Só vale com conta vinculada; a pessoa precisa aceitar.
+   */
+  acessoPainel?: boolean;
 };
 
 export type CriarMembroResult =
@@ -40,8 +47,8 @@ type ActionResult = { ok: boolean; error?: string };
 export type UsuarioVinculavel = {
   id: string;
   name: string;
+  /** Mascarado (jo***@gmail.com) — o gestor já informou o e-mail ou o CPF completo. */
   email: string;
-  cpf_cnpj: string | null;
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -93,8 +100,36 @@ function colunasDocumento(p: MembroFormPayload) {
   return { cpf: onlyDigits(p.cpf), tipo_documento_estrangeiro: null, documento_estrangeiro: null, pais_documento: null };
 }
 
-function erroDuplicado(p: MembroFormPayload): string {
+function erroDuplicado(p: MembroFormPayload, mensagem?: string): string {
+  if (mensagem?.includes('equipe_membro_owner_user_uniq')) {
+    return 'Esta conta já está vinculada a outro membro da sua equipe.';
+  }
   return p.estrangeiro ? 'Você já cadastrou um membro com este documento.' : 'Você já cadastrou um membro com este CPF.';
+}
+
+const ERRO_PROPRIA_CONTA = 'Você não pode vincular a sua própria conta a um membro da equipe.';
+
+/**
+ * Colunas do acesso ao painel da equipe (SPEC §122) a partir do estado anterior. Trocar a conta ou
+ * desligar o acesso zera o aceite; ligar (ou trocar a conta com o acesso ligado) envia novo convite.
+ */
+function colunasAcesso(
+  anterior: { user_id: string | null; acesso_painel: boolean; acesso_aceito_em: string | null } | null,
+  userVinculo: string | null,
+  querAcesso: boolean,
+) {
+  const acesso = !!userVinculo && querAcesso;
+  const contaMudou = (anterior?.user_id ?? null) !== userVinculo;
+  const novoConvite = acesso && (contaMudou || !anterior?.acesso_painel);
+  const manterAceite = acesso && !contaMudou && !!anterior?.acesso_aceito_em;
+  return {
+    colunas: {
+      acesso_painel: acesso,
+      acesso_aceito_em: manterAceite ? anterior!.acesso_aceito_em : null,
+      ...(novoConvite ? { acesso_liberado_em: new Date().toISOString(), acesso_recusado_em: null } : {}),
+    },
+    novoConvite,
+  };
 }
 
 async function embarcacoesDoGestor(ownerId: string, ids: string[]): Promise<boolean> {
@@ -172,12 +207,15 @@ export async function criarMembro(payload: MembroFormPayload): Promise<CriarMemb
   }
 
   const userVinculo = await resolverUserVinculo(payload.vincularUserId);
+  if (userVinculo === user.id) return { ok: false, error: ERRO_PROPRIA_CONTA };
+  const acesso = colunasAcesso(null, userVinculo, !!payload.acessoPainel);
 
   const { data, error: insErr } = await supabaseAdmin
     .from('equipe_membro')
     .insert({
       owner_id: user.id,
       user_id: userVinculo,
+      ...acesso.colunas,
       is_gestor: false,
       nome_completo: payload.nome_completo.trim(),
       ...colunasDocumento(payload),
@@ -191,12 +229,13 @@ export async function criarMembro(payload: MembroFormPayload): Promise<CriarMemb
 
   if (insErr || !data) {
     if (insErr?.code === '23505') {
-      return { ok: false, error: erroDuplicado(payload) };
+      return { ok: false, error: erroDuplicado(payload, insErr.message) };
     }
     return { ok: false, error: insErr?.message ?? 'Erro ao salvar o membro.' };
   }
 
   await sincronizarEmbarcacoes(data.id, payload.embarcacaoIds);
+  if (acesso.novoConvite) after(() => notificarConviteEquipe(data.id));
 
   revalidatePath('/painel/equipe');
   return { ok: true, membroId: data.id };
@@ -221,11 +260,20 @@ export async function atualizarMembro(
   }
 
   const userVinculo = await resolverUserVinculo(payload.vincularUserId);
+  if (userVinculo === user.id) return { ok: false, error: ERRO_PROPRIA_CONTA };
+
+  const { data: anterior } = await supabaseAdmin
+    .from('equipe_membro')
+    .select('user_id, acesso_painel, acesso_aceito_em')
+    .eq('id', membroId)
+    .maybeSingle();
+  const acesso = colunasAcesso(anterior, userVinculo, !!payload.acessoPainel);
 
   const { error: updErr } = await supabaseAdmin
     .from('equipe_membro')
     .update({
       user_id: userVinculo,
+      ...acesso.colunas,
       nome_completo: payload.nome_completo.trim(),
       ...colunasDocumento(payload),
       email: payload.email.trim() || null,
@@ -236,12 +284,13 @@ export async function atualizarMembro(
 
   if (updErr) {
     if (updErr.code === '23505') {
-      return { ok: false, error: erroDuplicado(payload) };
+      return { ok: false, error: erroDuplicado(payload, updErr.message) };
     }
     return { ok: false, error: updErr.message };
   }
 
   await sincronizarEmbarcacoes(membroId, payload.embarcacaoIds);
+  if (acesso.novoConvite) after(() => notificarConviteEquipe(membroId));
 
   revalidatePath('/painel/equipe');
   revalidatePath(`/painel/equipe/${membroId}/editar`);
@@ -361,22 +410,35 @@ export async function excluirMembro(membroId: string): Promise<ActionResult> {
 // Actions — vínculo com conta da plataforma
 // ─────────────────────────────────────────────────────────────────────────────
 
+/**
+ * Busca de conta para vincular. Como o vínculo pode dar acesso às reservas (SPEC §122), só por
+ * **e-mail completo** ou **CPF completo** — sem busca parcial por nome, que expunha dados de
+ * qualquer usuário e facilitava vincular a pessoa errada. Devolve o e-mail mascarado.
+ */
 export async function buscarUsuarioParaVincular(termo: string): Promise<UsuarioVinculavel[]> {
   const { user } = await authGestor();
   if (!user) return [];
 
-  const q = termo.trim();
-  if (q.length < 3) return [];
-
+  const q = termo.trim().toLowerCase();
   const digits = onlyDigits(q);
-  const filtros = [`email.ilike.%${q}%`, `name.ilike.%${q}%`];
-  if (digits.length >= 3) filtros.push(`cpf_cnpj.ilike.%${digits}%`);
+  let consulta = supabaseAdmin.from('users').select('id, name, email').neq('id', user.id).limit(3);
 
-  const { data } = await supabaseAdmin
-    .from('users')
-    .select('id, name, email, cpf_cnpj')
-    .or(filtros.join(','))
-    .limit(8);
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(q)) {
+    // ilike sem curingas = igualdade sem diferenciar maiúsculas; escapa % e _ digitados.
+    consulta = consulta.ilike('email', q.replace(/[%_\\]/g, (c) => `\\${c}`));
+  } else if (!/[a-z@]/.test(q) && digits.length === 11 && isValidCPF(digits)) {
+    consulta = consulta.eq('cpf_cnpj', digits);
+  } else {
+    return [];
+  }
 
-  return (data ?? []) as UsuarioVinculavel[];
+  const { data } = await consulta;
+  return (data ?? []).map((u) => ({ id: u.id, name: u.name, email: mascararEmail(u.email) }));
+}
+
+function mascararEmail(email: string | null): string {
+  if (!email) return '';
+  const [local, dominio] = email.split('@');
+  if (!dominio) return email;
+  return `${local.slice(0, 2)}${'*'.repeat(Math.max(3, local.length - 2))}@${dominio}`;
 }

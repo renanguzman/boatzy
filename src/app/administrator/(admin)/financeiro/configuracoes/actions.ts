@@ -298,5 +298,6 @@ export async function salvarComissaoParceiro(payload: ComissaoParceiroPayload): 
 
   revalidatePath(CAMINHO);
   revalidatePath('/administrator/parceiros');
+  revalidatePath('/administrator/taxas');
   return { ok: true };
 }

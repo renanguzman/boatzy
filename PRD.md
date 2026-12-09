@@ -1590,8 +1590,8 @@ confirmada — mais segurança e previsibilidade para quem contratou.
 - Telefone (obrigatório);
 - Foto (opcional) — salva no Cloudflare R2 em `equipe/{id-do-gestor}/{id-do-membro}/`;
 - Embarcação(ões) em que o membro é sempre indicado como atendente (N:N, ≥ 1);
-- Vínculo opcional com uma conta da plataforma — para quando a pessoa já existe na Boatzy ou vier
-  a se tornar um gestor de embarcação (apenas identidade; não concede acesso).
+- Vínculo opcional com uma conta da plataforma. Com o vínculo, o gestor pode liberar o **painel da
+  equipe** para a pessoa (ver "Painel da equipe", 09/12/2026); sem liberar, é só identidade.
 - Função (opcional, 28/10/2026): Marinheiro, Capitão ou Auxiliar.
 
 **Habilitação no cadastro do membro (01/11/2026):** o formulário do membro (novo e edição) tem a seção
@@ -3784,3 +3784,36 @@ No calendário de Agendamentos o gestor escolhe quais status ver, com o total de
 
 ## Painel do gestor — Equipe com cadastro em página própria (08/12/2026) — implementado
 A tela Equipe mostra só os cards dos membros e o botão "Novo membro"; cadastrar e editar acontecem em páginas próprias (SPEC §119).
+
+## Admin — Taxas com abas e comissão de parceiros centralizada (08/12/2026) — implementado
+Em Taxas, a gestão fica em duas abas: "Taxa de Gestores" e "Taxas de Parceiros" (comissão padrão + comissão aplicada a cada parceiro). Financeiro → Configurações só mostra um resumo e o atalho (SPEC §120).
+
+## Admin — vínculo do parceiro com busca (08/12/2026) — implementado
+No cadastro/edição de parceiro, gestor e marinheiro são escolhidos por um campo de busca com sugestões (otimizado para muitos registros), em vez de uma lista completa (SPEC §121).
+
+## Painel da equipe — marinheiro vê e responde as reservas das suas embarcações (09/12/2026) — implementado
+Quem está na equipe de um gestor e tem a **conta vinculada** ao cadastro pode entrar no painel com o próprio login e
+acompanhar as reservas das embarcações em que trabalha. O gestor continua com acesso exclusivo a valores, pagamentos,
+cobranças, chat, relatórios e cadastros.
+
+**Como funciona**
+- Na ficha do membro (Equipe → editar), o gestor vincula a conta (busca por **e-mail completo ou CPF completo**) e
+  marca **"Permitir acesso ao painel da equipe"**. A pessoa recebe um convite (sino do site + e-mail) e precisa
+  **aceitar**; pode recusar ou, depois, sair da equipe — o gestor é avisado. Vínculos feitos antes desta versão ficam
+  sem acesso até o gestor liberar.
+- O membro vê, em **Painel → Reservas** (`/painel/atendimentos`), calendário e lista com **todos os status** das
+  reservas das embarcações vinculadas a ele e das em que foi escalado, de **90 dias atrás em diante**, com filtros por
+  gestor e embarcação e o selo "Você está escalado".
+- **Pode aceitar ou recusar solicitações** (escolhendo quem atende). A reserva registra **quem respondeu** (nome e se
+  foi a equipe) e o gestor recebe um aviso. Com preço "a combinar" e cobrança online, só o gestor aceita (o valor é
+  dele); a equipe pode recusar.
+- **Nome e telefone do cliente só aparecem depois do pagamento** (ou da confirmação, quando não há cobrança online),
+  para evitar acerto fora da plataforma. E-mail e documento do cliente nunca aparecem para a equipe.
+- O acesso acompanha o cadastro: desativar o membro, desvincular a conta, desligar o acesso ou tirar a embarcação
+  corta o acesso na hora.
+- Quem é gestor e também trabalha na equipe de outro gestor alterna entre "Meu painel" e "Painel da equipe".
+- No site, quem é só da equipe vê o botão "Painel da equipe" no topo.
+
+**Fase 2 (pendente):** registro de visualizações (quem abriu qual reserva) e aviso ao membro quando for escalado.
+Detalhes técnicos em SPEC §122.
+

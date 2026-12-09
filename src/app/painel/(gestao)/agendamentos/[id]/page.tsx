@@ -49,6 +49,8 @@ type ReservaDetalhe = {
   observacao_gestor: string | null;
   solicitado_em: string;
   respondido_em: string | null;
+  respondido_por_nome: string | null;
+  respondido_por_membro_id: string | null;
   cliente: { name: string; email: string; cpf_cnpj: string | null; documento_estrangeiro: string | null; pais_documento: string | null; avatar_url: string | null; phone: string | null } | null;
   roteiro: {
     nome: string;
@@ -131,7 +133,7 @@ export default async function ReservaDetalhePage({ params }: { params: Promise<{
       `id, cliente_id, tipo, roteiro_id, embarcacao_id, data_reserva, data_fim_reserva, modalidade_preco,
        quantidade_diarias, flexibilidade, quantidade_pessoas, item_nome,
        preco_base, total_adicionais, taxa_servico, taxa_percent, total_estimado, cupom_codigo, desconto_valor,
-       status, observacao_gestor, solicitado_em, respondido_em,
+       status, observacao_gestor, solicitado_em, respondido_em, respondido_por_nome, respondido_por_membro_id,
        cliente:users!reserva_cliente_id_fkey ( name, email, cpf_cnpj, documento_estrangeiro, pais_documento, avatar_url, phone ),
        roteiro ( nome, embarcacao_id, horario_saida, municipios ( nome, estados ( uf ) ) ),
        embarcacao ( nome ),
@@ -357,6 +359,25 @@ export default async function ReservaDetalhePage({ params }: { params: Promise<{
                   <p className="text-slate-700">{formatDateTime(r.solicitado_em)}</p>
                 </div>
               </div>
+              {r.respondido_em && (
+                <div className="flex items-start gap-2.5">
+                  <Clock className="h-4 w-4 text-slate-400 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Respondida</p>
+                    <p className="text-slate-700">
+                      {formatDateTime(r.respondido_em)}
+                      {r.respondido_por_nome && (
+                        <span className="text-slate-500">
+                          {' '}· por {r.respondido_por_nome}
+                          {r.respondido_por_membro_id && (
+                            <span className="ml-1 rounded-full bg-teal-50 px-1.5 py-0.5 text-[10px] font-semibold text-teal-700">equipe</span>
+                          )}
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Adicionais */}

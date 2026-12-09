@@ -24,6 +24,8 @@ export default function Header() {
   const [authLoading, setAuthLoading] = useState(true);
   const [naoLidas, setNaoLidas] = useState(0);
   const [isGestor, setIsGestor] = useState(false);
+  // Membro da equipe de um gestor com acesso ao painel (SPEC §122) — sem ser gestor.
+  const [isEquipe, setIsEquipe] = useState(false);
   const [perfil, setPerfil] = useState<{ name: string; avatar_url: string | null } | null>(null);
   const pathname = usePathname();
   const router = useRouter();
@@ -68,6 +70,26 @@ export default function Header() {
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
+
+  useEffect(() => {
+    if (!user) {
+      setIsEquipe(false);
+      return;
+    }
+    let active = true;
+    supabase.rpc('sou_membro_equipe').then(({ data }) => {
+      if (active) setIsEquipe(data === true);
+    });
+    return () => {
+      active = false;
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
+
+  // CTA do painel: gestor → painel; só equipe → painel da equipe; demais → landing do gestor.
+  const soEquipe = isEquipe && !isGestor;
+  const hrefPainel = isGestor ? '/painel' : soEquipe ? '/painel/atendimentos' : '/painel/login';
+  const anunciar = !isGestor && !soEquipe;
 
   // Nome e foto do cadastro (`users`, editáveis em Minha conta) — o metadata do
   // login pode estar desatualizado ou sem nome (conta criada por e-mail).
@@ -150,16 +172,16 @@ export default function Header() {
             {/* CTA do painel — pílula azul-marinho (contraponto ao menu claro), mesma
                 altura da cápsula do menu; ícone num círculo translúcido e seta ↗ no hover. */}
             <Link
-              href={isGestor ? '/painel' : '/painel/login'}
-              onClick={() => { if (!isGestor) rastrear('clique_anunciar', { posicao: 'header' }); }}
+              href={hrefPainel}
+              onClick={() => { if (anunciar) rastrear('clique_anunciar', { posicao: 'header' }); }}
               className="group hidden md:inline-flex items-center gap-2 rounded-full bg-marinho py-1.5 pl-1.5 pr-4 text-sm font-semibold text-white shadow-sm ring-1 ring-marinho/10 transition-all duration-200 hover:bg-marinho-escuro hover:shadow-md hover:shadow-marinho/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marinho"
             >
               <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/10 ring-1 ring-white/15 transition-colors group-hover:bg-white/15">
-                {isGestor
+                {!anunciar
                   ? <Anchor className="h-3.5 w-3.5 text-turquesa" strokeWidth={2} />
                   : <Megaphone className="h-3.5 w-3.5 text-turquesa" strokeWidth={2} />}
               </span>
-              {isGestor ? tNav('minhasEmbarcacoes') : tNav('anuncieSuaEmbarcacao')}
+              {isGestor ? tNav('minhasEmbarcacoes') : soEquipe ? tNav('painelDaEquipe') : tNav('anuncieSuaEmbarcacao')}
               <ArrowUpRight className="-ml-0.5 h-3.5 w-3.5 -translate-x-1 opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-80" />
             </Link>
 
@@ -215,12 +237,12 @@ export default function Header() {
                 </span>
               </Link>
               <Link
-                href={isGestor ? '/painel' : '/painel/login'}
-                onClick={() => { setMobileMenuOpen(false); if (!isGestor) rastrear('clique_anunciar', { posicao: 'menu_mobile' }); }}
+                href={hrefPainel}
+                onClick={() => { setMobileMenuOpen(false); if (anunciar) rastrear('clique_anunciar', { posicao: 'menu_mobile' }); }}
                 className="mx-3 mt-2 flex items-center justify-center gap-2 rounded-full bg-marinho px-4 py-2.5 text-sm font-semibold text-white"
               >
-                {isGestor ? <Anchor className="h-4 w-4 text-turquesa" /> : <Megaphone className="h-4 w-4 text-turquesa" />}
-                {isGestor ? tNav('minhasEmbarcacoes') : tNav('anuncieSuaEmbarcacao')}
+                {!anunciar ? <Anchor className="h-4 w-4 text-turquesa" /> : <Megaphone className="h-4 w-4 text-turquesa" />}
+                {isGestor ? tNav('minhasEmbarcacoes') : soEquipe ? tNav('painelDaEquipe') : tNav('anuncieSuaEmbarcacao')}
               </Link>
               <hr className="border-slate-100 my-1" />
               {!authLoading && !user && (

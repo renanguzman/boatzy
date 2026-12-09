@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Handshake, Loader2, Check, Info } from 'lucide-react';
-import { salvarComissaoParceiro } from '../actions';
+import { salvarComissaoParceiro } from '../../financeiro/configuracoes/actions';
 import {
   BASE_COMISSAO_PERCENTUAL, REGRA_ABATIMENTO_COMISSAO, ROTULO_COMISSAO_TIPO, exemploComissao,
 } from '@/lib/parceiros';

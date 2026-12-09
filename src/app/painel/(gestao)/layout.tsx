@@ -14,6 +14,9 @@ import { statusVerificacaoWhatsapp } from '@/lib/whatsapp/verificacao';
 import VerificarCelularGestor from '@/components/painel/VerificarCelularGestor';
 import { getMunicipiosByEstado } from '@/lib/conta-actions';
 import { redirect } from 'next/navigation';
+import { headers } from 'next/headers';
+import { getVinculosEquipe } from '@/lib/equipe-acesso';
+import { HEADER_SOLICITAR_GESTOR } from '@/lib/painel-destino';
 import type { UserRole } from '@/types/supabase';
 
 export default async function GestaoLayout({ children }: { children: React.ReactNode }) {
@@ -31,6 +34,9 @@ export default async function GestaoLayout({ children }: { children: React.React
   }
 
   const canAccess = roles.includes('gestor') || roles.includes('admin');
+
+  // Painel da equipe (SPEC §122): vínculos de equipe com acesso liberado (aceitos ou pendentes).
+  const vinculosEquipe = user ? await getVinculosEquipe(user.id) : [];
 
   // Badges da sidebar: mensagens de chat não lidas e solicitações de reserva pendentes.
   let naoLidas = 0;
@@ -63,6 +69,12 @@ export default async function GestaoLayout({ children }: { children: React.React
   // Sem o papel de gestor: o acesso é pedido e só vem com a aprovação do admin (SPEC §62).
   if (!canAccess) {
     if (!user) redirect('/painel/login');
+
+    // Membro da equipe sem papel de gestor vai para o painel da equipe — exceto em
+    // `/painel?solicitar=1` (quer pedir acesso de gestor; link no painel da equipe).
+    if (vinculosEquipe.length > 0 && (await headers()).get(HEADER_SOLICITAR_GESTOR) !== '1') {
+      redirect('/painel/atendimentos');
+    }
 
     const ultima = await ultimaSolicitacaoGestor(user.id);
     const [{ data: estados }, { data: perfil }, municipiosIniciais, gestorCondutor] = await Promise.all([
@@ -104,6 +116,7 @@ export default async function GestaoLayout({ children }: { children: React.React
             documentos={{ alerta: docs.vencidos + docs.venceEmBreve, vencidos: docs.vencidos }}
             perfilPendente={perfilPendente}
             recebimentoPendente={recebimentoPendente}
+            temEquipe={vinculosEquipe.length > 0}
           />
           <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
             <Header />

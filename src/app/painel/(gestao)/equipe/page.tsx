@@ -26,6 +26,8 @@ type MembroRow = {
   foto_url: string | null;
   ativo: boolean;
   user_id: string | null;
+  acesso_painel: boolean;
+  acesso_aceito_em: string | null;
   created_at: string;
   equipe_membro_embarcacao: { embarcacao: { id: string; nome: string } | null }[];
 };
@@ -42,7 +44,7 @@ export default async function EquipePage() {
     supabaseAdmin
       .from('equipe_membro')
       .select(
-        `id, nome_completo, cpf, tipo_documento_estrangeiro, documento_estrangeiro, pais_documento, email, telefone, funcao, foto_url, ativo, user_id, created_at,
+        `id, nome_completo, cpf, tipo_documento_estrangeiro, documento_estrangeiro, pais_documento, email, telefone, funcao, foto_url, ativo, user_id, acesso_painel, acesso_aceito_em, created_at,
          equipe_membro_embarcacao ( embarcacao ( id, nome ) )`,
       )
       .eq('owner_id', user.id)
@@ -87,6 +89,8 @@ export default async function EquipePage() {
     foto_url: m.foto_url,
     ativo: m.ativo,
     tem_conta_vinculada: m.user_id != null,
+    // Painel da equipe (SPEC §122).
+    acesso_painel: m.user_id == null || !m.ativo || !m.acesso_painel ? 'sem' : m.acesso_aceito_em ? 'ativo' : 'pendente',
     embarcacoes: (m.equipe_membro_embarcacao ?? [])
       .map((v) => v.embarcacao)
       .filter((e): e is { id: string; nome: string } => e != null),

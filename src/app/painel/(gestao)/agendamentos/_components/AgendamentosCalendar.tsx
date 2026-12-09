@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import clsx from 'clsx';
 import type { PedidoStatus, ReservaStatus } from '@/types/supabase';
+import { useModoAgendamentos } from './modo';
 
 export type ReservaEvento = {
   id: string;
@@ -27,6 +28,8 @@ export type ReservaEvento = {
   pedido: { status: PedidoStatus; valor_total: number } | { status: PedidoStatus; valor_total: number }[] | null;
   /** Cobranças avulsas aguardando pagamento (SPEC §34.16). */
   avulsas_abertas?: number;
+  /** Painel da equipe (SPEC §122): a pessoa logada está escalada nesta reserva. */
+  escalado?: boolean;
 };
 
 type ViewMode = 'month' | 'week';
@@ -73,11 +76,12 @@ function startOfWeek(d: Date): Date {
 
 /** Chip de uma reserva — leva à página de detalhes. */
 function EventoChip({ evento, dense }: { evento: ReservaEvento; dense?: boolean }) {
+  const { baseHref } = useModoAgendamentos();
   const s = STATUS[evento.status];
   const { Icon } = TIPO[evento.tipo];
   return (
     <Link
-      href={`/painel/agendamentos/${evento.id}`}
+      href={`${baseHref}/${evento.id}`}
       title={`${TIPO[evento.tipo].label} · ${s.label} · ${evento.cliente?.name ?? ''}`}
       className={clsx(
         'group flex items-center gap-1.5 rounded-md border px-1.5 transition-all hover:shadow-sm hover:-translate-y-px',
@@ -95,6 +99,7 @@ function EventoChip({ evento, dense }: { evento: ReservaEvento; dense?: boolean 
 
 /** Mobile: um dia com suas reservas em linhas largas (fáceis de tocar). */
 function DiaLista({ dia, hoje, eventos }: { dia: Date; hoje: boolean; eventos: ReservaEvento[] }) {
+  const { baseHref } = useModoAgendamentos();
   return (
     <div className="flex gap-3 px-4 py-3">
       <div className="w-10 shrink-0 text-center">
@@ -117,12 +122,12 @@ function DiaLista({ dia, hoje, eventos }: { dia: Date; hoje: boolean; eventos: R
             return (
               <Link
                 key={e.id}
-                href={`/painel/agendamentos/${e.id}`}
+                href={`${baseHref}/${e.id}`}
                 className={clsx('flex items-center gap-2 rounded-lg border px-3 py-2', STATUS[e.status].chip)}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0 opacity-70" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-semibold leading-tight">{e.cliente?.name ?? '—'}</p>
+                  <p className="truncate text-xs font-semibold leading-tight">{e.cliente?.name ?? 'Cliente'}</p>
                   <p className="truncate text-[11px] opacity-80">{e.item_nome}</p>
                 </div>
                 <span className="flex shrink-0 items-center gap-1 text-[11px] opacity-70">
@@ -140,6 +145,7 @@ function DiaLista({ dia, hoje, eventos }: { dia: Date; hoje: boolean; eventos: R
 }
 
 export default function AgendamentosCalendar({ eventos }: { eventos: ReservaEvento[] }) {
+  const { baseHref } = useModoAgendamentos();
   const [view, setView] = useState<ViewMode>('month');
   const [anchor, setAnchor] = useState<Date>(() => new Date());
   // Mobile: dia tocado na grade do mês — a lista dele aparece abaixo.
@@ -435,7 +441,7 @@ export default function AgendamentosCalendar({ eventos }: { eventos: ReservaEven
                     evs.map((e) => (
                       <Link
                         key={e.id}
-                        href={`/painel/agendamentos/${e.id}`}
+                        href={`${baseHref}/${e.id}`}
                         className={clsx(
                           'block rounded-lg border p-2 transition-all hover:shadow-sm hover:-translate-y-px',
                           STATUS[e.status].chip,
@@ -447,7 +453,7 @@ export default function AgendamentosCalendar({ eventos }: { eventos: ReservaEven
                             return <Icon className="h-3 w-3 shrink-0 opacity-70" />;
                           })()}
                           <span className="truncate text-[11px] font-semibold leading-tight">
-                            {e.cliente?.name ?? '—'}
+                            {e.cliente?.name ?? 'Cliente'}
                           </span>
                         </div>
                         <p className="mt-0.5 truncate text-[10px] opacity-80">{e.item_nome}</p>

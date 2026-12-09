@@ -46,6 +46,10 @@ export type MembroFormData = {
   embarcacaoIds: string[];
   user_id: string | null;
   conta_nome: string | null;
+  /** Painel da equipe (SPEC §122). */
+  acesso_painel?: boolean;
+  acesso_aceito_em?: string | null;
+  acesso_recusado_em?: string | null;
 };
 
 type Props = {
@@ -58,6 +62,13 @@ type Props = {
 function phoneMask(digits: string): string {
   const d = onlyDigits(digits).slice(0, 11);
   return applyPhoneMask(d, d.length > 10 ? '(##) #####-####' : '(##) ####-####');
+}
+
+/** Termo que a busca de conta aceita: e-mail completo ou CPF completo (SPEC §122). */
+function buscaCompleta(v: string): boolean {
+  const t = v.trim();
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t)) return true;
+  return !/[a-z@]/i.test(t) && isValidCPF(onlyDigits(t));
 }
 
 export default function MembroForm({ embarcacoes, membro, habilitacaoAtual = null }: Props) {
@@ -95,6 +106,9 @@ export default function MembroForm({ embarcacoes, membro, habilitacaoAtual = nul
   const [busca, setBusca] = useState('');
   const [resultados, setResultados] = useState<UsuarioVinculavel[]>([]);
   const [buscando, startBusca] = useTransition();
+  // Acesso ao painel da equipe (SPEC §122): padrão ligado ao vincular uma conta.
+  const [acessoPainel, setAcessoPainel] = useState<boolean>(membro?.acesso_painel ?? false);
+  const contaOriginal = membro?.user_id ?? null;
 
   // Habilitação náutica (CHA/CIR) — gravada junto com o membro (SPEC §95.10)
   const [habilitacao, setHabilitacao] = useState<RascunhoDocumento | null>(null);
@@ -144,7 +158,8 @@ export default function MembroForm({ embarcacoes, membro, habilitacaoAtual = nul
 
   function onBuscaChange(v: string) {
     setBusca(v);
-    if (v.trim().length < 3) {
+    // Só e-mail completo ou CPF completo (SPEC §122) — sem busca parcial por nome.
+    if (!buscaCompleta(v)) {
       setResultados([]);
       return;
     }
@@ -156,6 +171,7 @@ export default function MembroForm({ embarcacoes, membro, habilitacaoAtual = nul
   function escolherVinculo(u: UsuarioVinculavel) {
     setVinculoId(u.id);
     setVinculoNome(`${u.name} (${u.email})`);
+    setAcessoPainel(true);
     setBusca('');
     setResultados([]);
   }
@@ -203,6 +219,7 @@ export default function MembroForm({ embarcacoes, membro, habilitacaoAtual = nul
       funcao,
       embarcacaoIds: selEmb,
       vincularUserId: vinculoId,
+      acessoPainel: !!vinculoId && acessoPainel,
     };
 
     try {
@@ -505,8 +522,8 @@ export default function MembroForm({ embarcacoes, membro, habilitacaoAtual = nul
           Vincular a uma conta da plataforma
         </label>
         <p className="text-xs text-slate-400 mb-2">
-          Opcional. Use quando esta pessoa já tem conta na Boatzy ou vier a se tornar um gestor de
-          embarcação — cria o vínculo de identidade.
+          Opcional. Com a conta vinculada, você pode liberar o <strong>painel da equipe</strong> para esta pessoa:
+          ela entra com o próprio login e vê as reservas das embarcações marcadas acima.
         </p>
 
         {vinculoId ? (
@@ -520,6 +537,7 @@ export default function MembroForm({ embarcacoes, membro, habilitacaoAtual = nul
               onClick={() => {
                 setVinculoId(null);
                 setVinculoNome(null);
+                setAcessoPainel(false);
               }}
               className="text-xs font-medium text-red-600 hover:underline shrink-0"
             >
@@ -533,7 +551,7 @@ export default function MembroForm({ embarcacoes, membro, habilitacaoAtual = nul
               className={`${inputCls} pl-9`}
               value={busca}
               onChange={(e) => onBuscaChange(e.target.value)}
-              placeholder="Buscar por nome, e-mail ou CPF…"
+              placeholder="E-mail completo ou CPF da conta…"
             />
             {(buscando || resultados.length > 0) && (
               <div className="absolute z-10 mt-1 w-full rounded-lg border border-slate-200 bg-white shadow-lg overflow-hidden">
@@ -551,18 +569,46 @@ export default function MembroForm({ embarcacoes, membro, habilitacaoAtual = nul
                       className="flex w-full flex-col items-start px-3 py-2 text-left hover:bg-slate-50"
                     >
                       <span className="text-sm text-slate-700">{u.name}</span>
-                      <span className="text-xs text-slate-400">
-                        {u.email}
-                        {u.cpf_cnpj ? ` · ${u.cpf_cnpj}` : ''}
-                      </span>
+                      <span className="text-xs text-slate-400">{u.email}</span>
                     </button>
                   ))}
-                {!buscando && resultados.length === 0 && busca.trim().length >= 3 && (
+                {!buscando && resultados.length === 0 && buscaCompleta(busca) && (
                   <div className="px-3 py-2.5 text-xs text-slate-400">Nenhuma conta encontrada.</div>
                 )}
               </div>
             )}
           </div>
+        )}
+      </div>
+
+      {/* Painel da equipe (SPEC §122) */}
+      <div className={`rounded-xl border p-4 ${vinculoId ? 'border-slate-200 bg-white' : 'border-slate-100 bg-slate-50'}`}>
+        <label className={`flex items-start gap-3 ${vinculoId ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`}>
+          <input
+            type="checkbox"
+            className="mt-0.5 accent-teal-600"
+            checked={!!vinculoId && acessoPainel}
+            disabled={!vinculoId}
+            onChange={(e) => setAcessoPainel(e.target.checked)}
+          />
+          <span>
+            <span className="block text-sm font-medium text-slate-700">Permitir acesso ao painel da equipe</span>
+            <span className="block text-xs text-slate-500 mt-0.5">
+              {vinculoId
+                ? 'A pessoa vê as reservas das embarcações marcadas acima (sem valores) e pode aceitar ou recusar solicitações. Nome e telefone do cliente só aparecem depois do pagamento. Ela recebe um convite e precisa aceitar.'
+                : 'Vincule uma conta da plataforma para liberar o acesso.'}
+            </span>
+          </span>
+        </label>
+        {vinculoId && acessoPainel && vinculoId === contaOriginal && membro?.acesso_painel && (
+          <p className={`mt-3 text-xs font-medium ${membro.acesso_aceito_em ? 'text-emerald-700' : 'text-amber-700'}`}>
+            {membro.acesso_aceito_em ? 'Acesso ativo — convite aceito.' : 'Aguardando a pessoa aceitar o convite.'}
+          </p>
+        )}
+        {vinculoId && vinculoId === contaOriginal && !membro?.acesso_painel && membro?.acesso_recusado_em && (
+          <p className="mt-3 text-xs font-medium text-slate-500">
+            A pessoa recusou o convite (ou saiu da equipe). Marque de novo para reenviar.
+          </p>
         )}
       </div>
 

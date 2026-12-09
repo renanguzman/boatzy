@@ -15,6 +15,7 @@ import {
   Star,
   TimerOff,
   UserRound,
+  UsersRound,
   XCircle,
   type LucideIcon,
 } from 'lucide-react';
@@ -45,6 +46,8 @@ export const VISUAL_NOTIFICACAO: Record<NotificacaoTipo, Visual> = {
   perfil_operador_aprovado: { icone: UserRound, cor: 'bg-emerald-50 text-emerald-600', rotulo: 'Perfil aprovado' },
   perfil_operador_ajustes: { icone: UserRound, cor: 'bg-amber-50 text-amber-600', rotulo: 'Ajustes no perfil' },
   repasse_realizado: { icone: Landmark, cor: 'bg-emerald-50 text-emerald-600', rotulo: 'Repasse realizado' },
+  equipe_convite: { icone: UsersRound, cor: 'bg-sky-50 text-sky-600', rotulo: 'Convite da equipe' },
+  equipe_resposta: { icone: UsersRound, cor: 'bg-sky-50 text-sky-600', rotulo: 'Resposta da equipe' },
 };
 
 export function visualNotificacao(tipo: string): Visual {

@@ -1,9 +1,10 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { Wallet, Percent, ArrowRight, TriangleAlert } from 'lucide-react';
+import { Wallet, Percent, ArrowRight, TriangleAlert, Handshake } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { getTaxaGeral } from '@/lib/taxas';
+import { resumoComissao, ROTULO_COMISSAO_TIPO } from '@/lib/parceiros';
 import { getFinanceiroConfig, getFormasPagamento, getTabelaJuros, type FinanceiroConfig, type FormaPagamento } from '@/lib/financeiro/config';
 import { lerPagarmeConfig } from '@/lib/pagarme/config';
 import { formatarDataHoraBR } from '@/lib/termos/formato';
@@ -11,7 +12,6 @@ import FinanceiroAbas from '../_components/FinanceiroAbas';
 import FormasPagamentoCard from './_components/FormasPagamentoCard';
 import PrazosCard from './_components/PrazosCard';
 import CobrancaAvulsaCard from './_components/CobrancaAvulsaCard';
-import ComissaoParceiroCard from './_components/ComissaoParceiroCard';
 
 const ACAO_LABEL: Record<string, string> = {
   'forma_pagamento.atualizar': 'Forma de pagamento alterada',
@@ -93,11 +93,6 @@ export default async function AdminFinanceiroConfiguracoesPage() {
               diasAposPasseio={config.avulso_dias_apos_passeio}
             />
 
-            <ComissaoParceiroCard
-              tipo={config.parceiro_comissao_padrao_tipo}
-              valor={config.parceiro_comissao_padrao_valor != null ? Number(config.parceiro_comissao_padrao_valor) : null}
-            />
-
             {/* Comissão: configurada no módulo Taxas — aqui só a regra e o atalho. */}
             <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
               <div className="flex items-start justify-between gap-4 mb-3">
@@ -124,6 +119,32 @@ export default async function AdminFinanceiroConfiguracoesPage() {
                 className="inline-flex items-center gap-1.5 mt-4 text-sm font-semibold text-[#0B2447] hover:underline"
               >
                 Gerenciar taxas <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+
+            {/* Comissão de parceiros: configurada em Taxas → Taxas de Parceiros — aqui só a menção e o atalho. */}
+            <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
+              <div className="flex items-start justify-between gap-4 mb-3">
+                <p className="text-xs font-semibold text-slate-400 tracking-wide uppercase">Comissão de parceiros</p>
+                <Handshake className="w-4 h-4 text-slate-300" />
+              </div>
+              <p className="text-3xl font-bold text-[#0B2447] leading-none">
+                {config.parceiro_comissao_padrao_valor != null
+                  ? resumoComissao(config.parceiro_comissao_padrao_tipo, Number(config.parceiro_comissao_padrao_valor))
+                  : '—'}
+                <span className="text-sm font-medium text-slate-400 ml-2">
+                  {config.parceiro_comissao_padrao_valor != null ? `padrão (${ROTULO_COMISSAO_TIPO[config.parceiro_comissao_padrao_tipo].toLowerCase()})` : 'sem padrão definido'}
+                </span>
+              </p>
+              <ul className="text-xs text-slate-500 mt-4 space-y-1.5 list-disc pl-4">
+                <li>Paga ao parceiro que indica a reserva; é descontada da comissão do Boatzy, nunca do valor do gestor.</li>
+                <li>Vale o padrão para o parceiro sem comissão própria.</li>
+              </ul>
+              <Link
+                href="/administrator/taxas?aba=parceiros"
+                className="inline-flex items-center gap-1.5 mt-4 text-sm font-semibold text-[#0B2447] hover:underline"
+              >
+                Gerenciar taxas de parceiros <ArrowRight className="w-4 h-4" />
               </Link>
             </div>
 

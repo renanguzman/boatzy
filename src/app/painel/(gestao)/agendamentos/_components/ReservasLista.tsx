@@ -10,6 +10,7 @@ import type { PedidoStatus, ReservaStatus } from '@/types/supabase';
 import { hojeISO } from '@/lib/datas';
 import { formatCurrency } from '@/lib/utils';
 import { MESES, STATUS, TIPO, WEEKDAYS, type ReservaEvento } from './AgendamentosCalendar';
+import { useModoAgendamentos } from './modo';
 
 /** Reservas que ainda vão acontecer de fato (as demais aparecem esmaecidas). */
 const ATIVAS: ReservaStatus[] = ['pendente', 'aguardando_pagamento', 'confirmada'];
@@ -103,16 +104,23 @@ function agruparPorMes(eventos: ReservaEvento[]) {
 }
 
 function Badges({ e, pg }: { e: ReservaEvento; pg: Pagamento }) {
+  // Painel da equipe (SPEC §122): sem a situação do pagamento — só o status e a escala.
+  const { equipe } = useModoAgendamentos();
   return (
     <>
       <span className={clsx('rounded-full px-2 py-0.5 text-[11px] font-semibold', STATUS_BADGE[e.status])}>
         {STATUS[e.status].label}
       </span>
+      {e.escalado && (
+        <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[11px] font-semibold text-teal-700">Você está escalado</span>
+      )}
+      {!equipe && (
       <span className={clsx('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset', pg.badge)}>
         <Wallet className="h-3 w-3" />
         {pg.label}
       </span>
-      {(e.avulsas_abertas ?? 0) > 0 && (
+      )}
+      {!equipe && (e.avulsas_abertas ?? 0) > 0 && (
         <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[11px] font-semibold text-violet-700">
           {e.avulsas_abertas} cobrança{e.avulsas_abertas !== 1 ? 's' : ''} adicional{e.avulsas_abertas !== 1 ? 'is' : ''} em aberto
         </span>
@@ -123,13 +131,14 @@ function Badges({ e, pg }: { e: ReservaEvento; pg: Pagamento }) {
 
 /** Destaque máximo: a(s) reserva(s) do dia mais próximo. */
 function ProximaCard({ e, hoje }: { e: ReservaEvento; hoje: string }) {
+  const { baseHref } = useModoAgendamentos();
   const p = partes(e.data_reserva);
   const pg = pagamentoDe(e);
   const { Icon, label: tipoLabel } = TIPO[e.tipo];
   const per = periodo(e);
   return (
     <Link
-      href={`/painel/agendamentos/${e.id}`}
+      href={`${baseHref}/${e.id}`}
       className="group relative block overflow-hidden rounded-2xl bg-gradient-to-br from-[#0B2447] to-[#0B3D91] p-4 sm:p-5 text-white shadow-lg shadow-[#0B3D91]/20 ring-1 ring-[#0B3D91]/30 transition-all hover:-translate-y-0.5 hover:shadow-xl"
     >
       <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/5" />
@@ -146,7 +155,7 @@ function ProximaCard({ e, hoje }: { e: ReservaEvento; hoje: string }) {
         </div>
 
         <div className="min-w-0 flex-1">
-          <p className="truncate text-lg sm:text-xl font-bold">{e.cliente?.name ?? '—'}</p>
+          <p className="truncate text-lg sm:text-xl font-bold">{e.cliente?.name ?? 'Cliente'}</p>
           <p className="mt-0.5 flex items-center gap-1.5 truncate text-sm text-sky-100">
             <Icon className="h-4 w-4 shrink-0" />
             <span className="truncate">{e.item_nome}</span>
@@ -173,6 +182,7 @@ function ProximaCard({ e, hoje }: { e: ReservaEvento; hoje: string }) {
 
 /** Linha da linha do tempo. `passada` = menor destaque; futuras canceladas/recusadas também esmaecem. */
 function ItemLinha({ e, hoje, passada }: { e: ReservaEvento; hoje: string; passada?: boolean }) {
+  const { baseHref } = useModoAgendamentos();
   const p = partes(e.data_reserva);
   const pg = pagamentoDe(e);
   const { Icon } = TIPO[e.tipo];
@@ -189,7 +199,7 @@ function ItemLinha({ e, hoje, passada }: { e: ReservaEvento; hoje: string; passa
         )}
       />
       <Link
-        href={`/painel/agendamentos/${e.id}`}
+        href={`${baseHref}/${e.id}`}
         className={clsx(
           'group flex items-start sm:items-center gap-3 sm:gap-4 rounded-xl border px-3 py-3 sm:px-4 transition-all',
           apagada
@@ -206,7 +216,7 @@ function ItemLinha({ e, hoje, passada }: { e: ReservaEvento; hoje: string; passa
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <p className={clsx('truncate text-sm font-semibold', apagada ? 'text-slate-500' : 'text-slate-800 group-hover:text-[#0B2447]')}>
-              {e.cliente?.name ?? '—'}
+              {e.cliente?.name ?? 'Cliente'}
             </p>
             <span className={clsx('shrink-0 text-[11px] font-medium', apagada ? 'text-slate-400' : 'text-[#0B3D91]')}>
               {quando(e.data_reserva, hoje)}
@@ -256,6 +266,7 @@ function Grupos({ eventos, hoje, passada }: { eventos: ReservaEvento[]; hoje: st
 }
 
 export default function ReservasLista({ eventos }: { eventos: ReservaEvento[] }) {
+  const { equipe } = useModoAgendamentos();
   const [verTodasPassadas, setVerTodasPassadas] = useState(false);
   const hoje = hojeISO();
 
@@ -282,7 +293,11 @@ export default function ReservasLista({ eventos }: { eventos: ReservaEvento[] })
       <div className="rounded-2xl border border-slate-200 bg-white px-6 py-14 text-center shadow-sm">
         <CalendarDays className="mx-auto h-8 w-8 text-slate-300" />
         <p className="mt-3 text-sm font-semibold text-slate-600">Nenhuma reserva ainda</p>
-        <p className="mt-1 text-xs text-slate-400">As solicitações dos seus roteiros e embarcações aparecem aqui.</p>
+        <p className="mt-1 text-xs text-slate-400">
+          {equipe
+            ? 'As reservas das embarcações em que você trabalha aparecem aqui.'
+            : 'As solicitações dos seus roteiros e embarcações aparecem aqui.'}
+        </p>
       </div>
     );
   }

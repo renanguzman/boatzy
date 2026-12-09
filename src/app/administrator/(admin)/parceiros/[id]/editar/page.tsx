@@ -3,7 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { getComissaoPadraoParceiro } from '@/lib/parceiros-config';
 import ParceiroForm, { type ParceiroInicial } from '../../_components/ParceiroForm';
-import { carregarOpcoesVinculo } from '../../_lib/opcoes-vinculo';
+import { carregarVinculoAtual } from '../../_lib/opcoes-vinculo';
 
 export default async function EditarParceiroPage({ params }: { params: Promise<{ id: string }> }) {
   const supabase = await createClient();
@@ -12,13 +12,13 @@ export default async function EditarParceiroPage({ params }: { params: Promise<{
 
   const { id } = await params;
 
-  const [{ data: p }, opcoes, comissaoPadrao, { count: indicacoes }] = await Promise.all([
+  const [{ data: p }, comissaoPadrao, { count: indicacoes }] = await Promise.all([
     supabaseAdmin.from('parceiro').select('*').eq('id', id).maybeSingle(),
-    carregarOpcoesVinculo(),
     getComissaoPadraoParceiro(),
     supabaseAdmin.from('reserva').select('id', { count: 'exact', head: true }).eq('parceiro_id', id),
   ]);
   if (!p) notFound();
+  const vinculo = await carregarVinculoAtual(p.gestor_id, p.equipe_membro_id);
 
   const inicial: ParceiroInicial = {
     id: p.id,
@@ -45,7 +45,7 @@ export default async function EditarParceiroPage({ params }: { params: Promise<{
           Atualize as informações de <span className="font-semibold">{p.nome}</span>.
         </p>
       </div>
-      <ParceiroForm gestores={opcoes.gestores} marinheiros={opcoes.marinheiros} comissaoPadrao={comissaoPadrao} parceiro={inicial} />
+      <ParceiroForm gestorInicial={vinculo.gestor} marinheiroInicial={vinculo.marinheiro} comissaoPadrao={comissaoPadrao} parceiro={inicial} />
     </div>
   );
 }

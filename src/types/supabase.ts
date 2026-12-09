@@ -21,7 +21,9 @@ export type NotificacaoTipo =
   | 'lembrete_passeio' // lembrete D-1 / H-3 do passeio confirmado (SPEC §96)
   | 'perfil_operador_aprovado' // só gestor: perfil de operador aprovado e publicado (SPEC §100)
   | 'perfil_operador_ajustes' // só gestor: perfil devolvido ou retirado do ar, com recado da equipe (SPEC §100)
-  | 'repasse_realizado'; // só gestor: o Boatzy registrou um repasse a ele (SPEC §101)
+  | 'repasse_realizado' // só gestor: o Boatzy registrou um repasse a ele (SPEC §101)
+  | 'equipe_convite' // pessoa adicionada à equipe de um gestor com acesso ao painel (SPEC §122)
+  | 'equipe_resposta'; // só gestor: membro da equipe respondeu uma solicitação ou o convite (SPEC §122)
 /** Repasse ao gestor (SPEC §101). */
 export type RepasseStatus = 'pago' | 'cancelado';
 export type RepasseMetodo = 'pix' | 'ted' | 'doc' | 'outro';
@@ -169,6 +171,10 @@ export type Database = {
           observacao_gestor: string | null;
           solicitado_em: string;
           respondido_em: string | null;
+          /** Quem respondeu a solicitação (gestor ou membro da equipe) — SPEC §122. */
+          respondido_por: string | null;
+          respondido_por_membro_id: string | null;
+          respondido_por_nome: string | null;
           cancelada_em: string | null;
           pagamento_exigido: boolean;
           aceita_em: string | null;
@@ -209,6 +215,9 @@ export type Database = {
           observacao_gestor?: string | null;
           solicitado_em?: string;
           respondido_em?: string | null;
+          respondido_por?: string | null;
+          respondido_por_membro_id?: string | null;
+          respondido_por_nome?: string | null;
           cancelada_em?: string | null;
           pagamento_exigido?: boolean;
           aceita_em?: string | null;
@@ -248,6 +257,9 @@ export type Database = {
           observacao_gestor?: string | null;
           solicitado_em?: string;
           respondido_em?: string | null;
+          respondido_por?: string | null;
+          respondido_por_membro_id?: string | null;
+          respondido_por_nome?: string | null;
           cancelada_em?: string | null;
           pagamento_exigido?: boolean;
           aceita_em?: string | null;
@@ -2261,6 +2273,11 @@ export type Database = {
           telefone: string | null;
           foto_url: string | null;
           ativo: boolean;
+          /** Painel da equipe (SPEC §122): liberado pelo gestor e aceito pela pessoa. */
+          acesso_painel: boolean;
+          acesso_liberado_em: string | null;
+          acesso_aceito_em: string | null;
+          acesso_recusado_em: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -2279,6 +2296,10 @@ export type Database = {
           telefone?: string | null;
           foto_url?: string | null;
           ativo?: boolean;
+          acesso_painel?: boolean;
+          acesso_liberado_em?: string | null;
+          acesso_aceito_em?: string | null;
+          acesso_recusado_em?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -2297,6 +2318,10 @@ export type Database = {
           telefone?: string | null;
           foto_url?: string | null;
           ativo?: boolean;
+          acesso_painel?: boolean;
+          acesso_liberado_em?: string | null;
+          acesso_aceito_em?: string | null;
+          acesso_recusado_em?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -3753,6 +3778,16 @@ export type Database = {
       };
     };
     Functions: {
+      /** Reservas que o usuário vê como membro de equipe (SPEC §122) — só service role. */
+      equipe_reservas_visiveis: {
+        Args: { p_user: string; p_reserva?: string | null };
+        Returns: { reserva_id: string; owner_id: string; equipe_membro_id: string; escalado: boolean }[];
+      };
+      /** O usuário logado tem vínculo de equipe com acesso liberado? (SPEC §122) */
+      sou_membro_equipe: {
+        Args: Record<string, never>;
+        Returns: boolean;
+      };
       /** Lança o recebimento do pagamento no ledger; NULL enquanto não liquidado (SPEC §101). */
       lancar_recebimento_pagamento: {
         Args: { p_pagamento: string };

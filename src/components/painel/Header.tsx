@@ -13,10 +13,13 @@ import { useMenuMobile } from './MenuMobile';
 
 interface HeaderProps {
   title?: string;
+  /** Painel da equipe (SPEC §122): sem sino e tutorial do gestor. */
+  modo?: 'gestor' | 'equipe';
 }
 
 /** Nome da seção no topo (desktop), pelo início do caminho — mesmos nomes do menu. */
 const TITULOS: [string, string][] = [
+  ['/painel/atendimentos', 'Reservas da equipe'],
   ['/painel/agendamentos', 'Reservas'],
   ['/painel/clientes', 'Clientes'],
   ['/painel/embarcacoes', 'Embarcações'],
@@ -34,7 +37,8 @@ function tituloDaSecao(pathname: string): string {
   return TITULOS.find(([prefixo]) => pathname.startsWith(prefixo))?.[1] ?? 'Painel do proprietário';
 }
 
-export default function Header({ title }: HeaderProps) {
+export default function Header({ title, modo = 'gestor' }: HeaderProps) {
+  const equipe = modo === 'equipe';
   const pathname = usePathname();
   const [user, setUser] = useState<User | null>(null);
   const supabase = createClient();
@@ -62,16 +66,16 @@ export default function Header({ title }: HeaderProps) {
         >
           <Menu className="w-5 h-5" />
         </button>
-        <Link href="/painel" className="lg:hidden shrink-0" aria-label="Boatzy — Início">
+        <Link href={equipe ? '/painel/atendimentos' : '/painel'} className="lg:hidden shrink-0" aria-label="Boatzy — Início">
           <Image src="/images/logo-vertical.svg" alt="Boatzy" width={282} height={290} className="h-10 w-auto" />
         </Link>
         <h2 className="hidden lg:block text-sm font-semibold text-[#0B2447] truncate">{title ?? tituloDaSecao(pathname)}</h2>
       </div>
 
       <div className="flex items-center gap-1 sm:gap-4">
-        <NotificacoesBell userId={user?.id ?? null} />
+        {!equipe && <NotificacoesBell userId={user?.id ?? null} />}
 
-        <TutorialButton />
+        {!equipe && <TutorialButton />}
 
         <div className="pl-2 ml-1 sm:ml-0 border-l border-slate-200 flex items-center">
           {avatarUrl ? (

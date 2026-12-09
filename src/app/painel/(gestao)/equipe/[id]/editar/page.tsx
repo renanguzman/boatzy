@@ -22,6 +22,9 @@ type MembroRow = {
   funcao: EquipeFuncao | null;
   foto_url: string | null;
   user_id: string | null;
+  acesso_painel: boolean;
+  acesso_aceito_em: string | null;
+  acesso_recusado_em: string | null;
   equipe_membro_embarcacao: { embarcacao_id: string }[];
   conta: { name: string; email: string } | null;
 };
@@ -37,6 +40,7 @@ export default async function EditarMembroPage({ params }: { params: Promise<{ i
     .from('equipe_membro')
     .select(
       `id, owner_id, is_gestor, nome_completo, cpf, tipo_documento_estrangeiro, documento_estrangeiro, pais_documento, email, telefone, funcao, foto_url, user_id,
+       acesso_painel, acesso_aceito_em, acesso_recusado_em,
        equipe_membro_embarcacao ( embarcacao_id ),
        conta:users!equipe_membro_user_id_fkey ( name, email )`,
     )
@@ -70,6 +74,9 @@ export default async function EditarMembroPage({ params }: { params: Promise<{ i
     foto_url: m.foto_url,
     user_id: m.user_id,
     conta_nome: m.conta ? `${m.conta.name} (${m.conta.email})` : null,
+    acesso_painel: m.acesso_painel,
+    acesso_aceito_em: m.acesso_aceito_em,
+    acesso_recusado_em: m.acesso_recusado_em,
     embarcacaoIds: (m.equipe_membro_embarcacao ?? []).map((v) => v.embarcacao_id),
   };
 

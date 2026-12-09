@@ -4711,7 +4711,7 @@ ao cliente quem vai atendê-lo no passeio (nome, foto e telefone) — dado exibi
 |---|---|---|
 | `id` | uuid PK | |
 | `owner_id` | uuid NOT NULL → `users(id)` ON DELETE CASCADE | gestor dono do cadastro |
-| `user_id` | uuid NULL → `users(id)` ON DELETE SET NULL | vínculo opcional com uma conta da plataforma; **não concede acesso** — é só identidade/rastreabilidade (papel `gestor` continua vindo de `user_roles`) |
+| `user_id` | uuid NULL → `users(id)` ON DELETE SET NULL | vínculo opcional com uma conta da plataforma. Com `acesso_painel` + `acesso_aceito_em`, dá acesso ao **painel da equipe** (§122); sem isso é só identidade. Nunca dá o papel `gestor` |
 | `is_gestor` | boolean NOT NULL DEFAULT false | linha que representa o **próprio gestor** como atendente ("Você (gestor)") |
 | `nome_completo` | text NOT NULL | |
 | `cpf` | text NULL | obrigatório no formulário de membro; NULL na linha do gestor (herda de `users.cpf_cnpj`) |
@@ -4794,7 +4794,7 @@ CASCADE). FK único para `equipe_membro` — a opção "Você (gestor)" também 
 
 ### 32.5 Confirmação da reserva — indicação de atendente(s)
 
-`agendamentos/actions.ts`:
+`agendamentos/actions.ts` (núcleo em `src/lib/resposta-reserva.ts` desde §122, compartilhado com a equipe):
 - `confirmarReserva(reservaId, observacao?, atendenteIds?)` — **atendentes obrigatórios** (≥ 1).
   `definirAtendentesInterno` valida cada id contra `getAtendenteOptions` da embarcação da reserva
   e regrava `reserva_atendente` (delete + insert) na mesma operação do update de status. Mantém a
@@ -10526,3 +10526,100 @@ UI: título "Filtrar por status" + dica "Marque para mostrar… mostrando X de 7
 
 ## 119. Equipe do painel: cadastro em página própria (08/12/2026)
 `/painel/equipe` passou a ser só a lista em cards (+ cartão "Você (gestor) também conduz?"), com o botão **Novo membro** no cabeçalho (e no estado vazio). O formulário que ficava na lista foi para `/painel/equipe/novo` (`equipe/novo/page.tsx`, usa `MembroForm`; sem embarcação cadastrada mostra o aviso com link para Embarcações). A edição continua em `/painel/equipe/[id]/editar`. Após salvar, ambos voltam para a lista. `NovoMembroForm.tsx` foi removido.
+
+## 120. Taxas em abas e comissão de parceiros centralizada (08/12/2026)
+`/administrator/taxas` ganhou abas por `?aba=`: **Taxa de Gestores** (padrão; taxa geral + taxas específicas, como antes) e **Taxas de Parceiros** (`?aba=parceiros`): card `ComissaoParceiroCard` (movido de `financeiro/configuracoes/_components/` para `taxas/_components/`; a action `salvarComissaoParceiro` segue em `financeiro/configuracoes/actions.ts`, agora revalidando também `/administrator/taxas`) + tabela com a comissão aplicada a cada parceiro (própria/padrão, "Não definida" em âmbar) e link Editar. Em **Financeiro → Configurações** ficou só um cartão "Comissão de parceiros" (valor padrão atual + link "Gerenciar taxas de parceiros"), como o da Comissão da plataforma. A auditoria `financeiro_config.comissao_parceiro` continua listada em "Últimas alterações" de Configurações.
+
+## 121. Parceiros: vínculo com busca (combobox) em vez de lista completa (08/12/2026)
+O vínculo gestor/marinheiro do cadastro do parceiro deixou de carregar todas as opções num `<select>`. `parceiros/_components/BuscaVinculo.tsx` é um combobox (`role=combobox/listbox`, teclado ↑ ↓ Enter Esc, fecha ao clicar fora) que consulta o servidor ao focar/digitar (atraso de 250 ms, respostas atrasadas descartadas, até 12 resultados, sinalizando "digite para refinar"). A seleção aparece como cartão com botão ✕ para remover.
+- Server actions (só admin): `pesquisarGestoresVinculo(q)` e `pesquisarMarinheirosVinculo(q, gestorId)` em `parceiros/actions.ts`, sobre `buscarGestores` (users com role gestor; nome/e-mail) e `buscarMarinheiros` (equipe ativa função marinheiro; nome; restrita à equipe do gestor escolhido) de `_lib/opcoes-vinculo.ts`. `carregarVinculoAtual` traz só os rótulos já salvos na edição.
+- Regras mantidas: escolher o marinheiro seleciona o gestor dono; trocar o gestor descarta marinheiro de outra equipe. `ParceiroForm` recebe `gestorInicial/marinheiroInicial` no lugar das listas.
+
+## 122. Painel da equipe — membro vê e responde as reservas das suas embarcações (09/12/2026)
+
+Membro da equipe (§32) com **conta vinculada** entra no painel com o próprio login e vê as reservas do gestor nas
+embarcações em que trabalha; pode **aceitar ou recusar** solicitações. Valores, pagamento, cobranças, chat,
+relatórios e todos os cadastros continuam só com o gestor. O acesso é **derivado do vínculo** (sem papel em
+`user_roles`): desativar, desvincular a conta, desligar o acesso, tirar a embarcação ou excluir o membro corta o
+acesso no próximo carregamento.
+
+### 122.1 Banco — migration `20261209b_equipe_acesso_painel.sql` (**aplicar no Supabase antes do deploy**)
+- `equipe_membro`: `acesso_painel boolean NOT NULL DEFAULT false` (gestor liberou; vínculos antigos ficam **sem**
+  acesso até o gestor liberar), `acesso_liberado_em`, `acesso_aceito_em` (pessoa aceitou), `acesso_recusado_em`.
+  Índice único parcial `equipe_membro_owner_user_uniq (owner_id, user_id) WHERE user_id IS NOT NULL AND NOT is_gestor`
+  (a migration zera `user_id` das duplicatas antigas, mantendo a ficha mais recente) e `equipe_membro_user_acesso_idx`.
+- `reserva`: `respondido_por` (→ users, SET NULL), `respondido_por_membro_id` (→ equipe_membro, SET NULL),
+  `respondido_por_nome` (texto congelado) — quem aceitou/recusou (gestor ou equipe).
+- `equipe_reservas_visiveis(p_user uuid, p_reserva uuid DEFAULT NULL)` → `(reserva_id, owner_id, equipe_membro_id,
+  escalado)`. **Regra única de escopo:** membro com `user_id = p_user`, `owner_id <> p_user`, ativo, não `is_gestor`,
+  `acesso_painel` e `acesso_aceito_em` preenchidos; reserva do mesmo `owner_id`; embarcação **vigente** da reserva
+  (mesma regra de `resolveEmbarcacaoIdDaReserva`: tipo `embarcacao` → `reserva.embarcacao_id`; `roteiro` →
+  `COALESCE(roteiro.embarcacao_id, reserva.embarcacao_id)`) vinculada ao membro **e** ainda do mesmo gestor — ou o
+  membro está em `reserva_atendente` (escalado); `COALESCE(data_fim_reserva, data_reserva) >= CURRENT_DATE - 90`.
+  Todos os status. `SECURITY DEFINER`, `STABLE`, `timezone = America/Sao_Paulo`; **EXECUTE só `service_role`**
+  (recebe o usuário por parâmetro).
+- `sou_membro_equipe()` → boolean por `auth.uid()` (vínculo com acesso liberado, aceito ou pendente); EXECUTE
+  `authenticated`/`service_role` — usado pelo cabeçalho do site.
+- **Sem policy nova em `reserva`**: RLS é por linha e liberaria colunas financeiras pela API. A equipe só lê pelo
+  servidor (`supabaseAdmin`) com colunas permitidas.
+- `notificacao_tipo_valido` + `equipe_convite` (pessoa, público `cliente`, link `/painel/atendimentos`) e
+  `equipe_resposta` (gestor, público `gestor`).
+
+### 122.2 Servidor
+- `src/lib/equipe-acesso.ts` (`server-only`): `getVinculosEquipe(userId)`, `reservasVisiveisEquipe(userId, reservaId?)`,
+  `reservaVisivelEquipe`, `listarReservasEquipe` (DTO `ReservaEquipeEvento`, compatível com `ReservaEvento`, campos
+  financeiros sempre nulos), `getReservaEquipeDetalhe` (DTO `ReservaEquipeDetalhe`: adicionais sem valor, atendentes,
+  opções de atendente, conflito de data, `aceiteSoGestor`), `contarPendentesEquipe`, `contatoClienteLiberado`.
+- **Dados do cliente (D5):** nome e telefone só com `status ∈ {confirmada, concluida}` e, se `pagamento_exigido`,
+  pedido com `pago_em` — evita negociação fora da plataforma. E-mail e CPF/documento nunca.
+- `src/lib/resposta-reserva.ts` (`server-only`, **não** é módulo de actions): núcleo de aceitar/recusar movido de
+  `agendamentos/actions.ts` — `responderReservaComo(ator, …)`, `definirAtendentesInterno`, `aceitarComPagamento`,
+  avisos ao cliente. `AtorResposta = { userId, ownerId, membroId | null, nome }` grava `respondido_por*` e, quando é a
+  equipe, avisa o gestor no sino (`equipe_resposta`, chave `gestor:equipe_resposta:<reserva>`). Recusa ignorada se a
+  reserva já não está pendente (checagem antes de mexer nos atendentes).
+- `agendamentos/actions.ts` (gestor): `confirmarReserva`, `recusarReserva`, `definirAtendentes` agora montam o ator
+  do gestor e chamam o núcleo. Só o gestor ajusta atendentes depois do aceite.
+- `(equipe)/atendimentos/actions.ts` (equipe): `aceitarConviteEquipe`, `recusarConviteEquipe` (também "sair da
+  equipe": desliga `acesso_painel`, avisa o gestor), `confirmarReservaEquipe`, `recusarReservaEquipe`. Cada action
+  revalida o vínculo (`reservaVisivelEquipe`); a equipe **não aceita** reserva com preço "a combinar" quando a cobrança
+  online está ligada (o valor é do gestor).
+- `src/lib/emails/equipe-convite.ts` → `notificarConviteEquipe(membroId)`: aviso no sino do site + e-mail "Ver convite".
+
+### 122.3 Telas
+- **Grupo `src/app/painel/(equipe)/`** com layout próprio (não passa pela trava de papel do `(gestao)`): exige login e
+  ≥ 1 vínculo liberado (senão `/painel`). `SidebarEquipe` (RESERVAS com badge de pendentes; "Meu painel de gestor"
+  se a pessoa também é gestora), `Header modo="equipe"` (sem sino/tutorial), `AtualizarEquipe` (refresh no foco e a
+  cada 60 s).
+- `/painel/atendimentos`: convites pendentes (`ConvitesEquipe`: Aceitar/Recusar), filtros por gestor/embarcação
+  (`?gestor=&embarcacao=`), `AgendamentosVisoes` com `modo={ baseHref: '/painel/atendimentos', equipe: true }`,
+  "Sair da equipe" (`SairDaEquipe`), link "Anuncie no Boatzy" → `/painel?solicitar=1`.
+- `/painel/atendimentos/[id]`: detalhe só leitura (cliente bloqueado até o pagamento, dados da reserva, adicionais
+  sem valor, observação, equipe escalada, "Respondida por …", Google Calendar). Pendente → `RespostaEquipe`
+  (aceitar escolhendo atendentes — a própria pessoa pré-selecionada — ou recusar). Fora do escopo → `notFound()`.
+- Componentes de agendamentos reaproveitados via contexto `agendamentos/_components/modo.tsx`
+  (`ModoAgendamentosProvider`): `baseHref` dos links e, em modo equipe, sem selo de pagamento/cobranças; selo
+  "Você está escalado" (`ReservaEvento.escalado`).
+- `(gestao)/layout.tsx`: sem papel de gestor e com vínculo → `redirect('/painel/atendimentos')`, exceto com o header
+  `x-boatzy-solicitar-gestor` (posto pelo `proxy.ts` em `/painel?solicitar=1`; constante `HEADER_SOLICITAR_GESTOR` em
+  `painel-destino.ts`). Gestor com vínculo em outra equipe vê "PAINEL DA EQUIPE" na `Sidebar` (`temEquipe`).
+- Gestor: `MembroForm` ganhou "Permitir acesso ao painel da equipe" (só com conta; padrão ligado ao escolher uma
+  conta) e a situação do convite; `EquipeGrid` mostra "Acesso ao painel ativo" / "Convite ao painel pendente";
+  detalhe da reserva mostra "Respondida … por Fulano [equipe]".
+- `criarMembro`/`atualizarMembro`: payload `acessoPainel`; bloqueiam vincular a própria conta; trocar a conta ou
+  desligar zera o aceite; ligar/trocar conta envia novo convite (`after`). `23505` em `equipe_membro_owner_user_uniq`
+  → "Esta conta já está vinculada a outro membro da sua equipe."
+- `buscarUsuarioParaVincular` **endurecida**: só e-mail completo (ilike sem curingas) ou CPF completo válido; exclui a
+  própria conta; até 3 resultados; devolve nome + e-mail mascarado (sem CPF).
+- Site: `layout/Header.tsx` chama `sou_membro_equipe()`; quem é só equipe vê "Painel da equipe"
+  (`Navegacao.painelDaEquipe` em pt-BR/en-US/es) → `/painel/atendimentos`.
+
+### 122.4 Testes
+- `supabase/scripts/testes_acesso_equipe.sql` (BEGIN … ROLLBACK, dados reais + ficha de teste): A01/A03 escopo
+  exato, A02/A12 nada fora do gestor/embarcação, A06 janela, A07 desligado/pendente, A08 inativo, A09
+  desvinculado, A10/D4 escalado sem embarcação, A13 gestor de si mesmo, A16 conta duplicada, A14 permissões,
+  B03 filtro por reserva, B06 sem policy de equipe em `reserva`, A15 timezone.
+- Roteiro manual (navegador, depois da migration): login do membro → `/painel/atendimentos`; rotas do gestor
+  redirecionam; detalhe de reserva de outra embarcação = 404; HTML sem valores/CPF/e-mail; aceitar/recusar grava
+  "Respondida por" e avisa o gestor; preço a combinar bloqueia o aceite da equipe; cliente aparece só após pagamento;
+  desligar o acesso / desativar / tirar embarcação corta na hora; gestor que também é equipe alterna entre os painéis.
+

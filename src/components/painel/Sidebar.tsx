@@ -78,6 +78,7 @@ export default function Sidebar({
   documentos = { alerta: 0, vencidos: 0 },
   perfilPendente = false,
   recebimentoPendente = false,
+  temEquipe = false,
 }: {
   naoLidas?: number;
   /** Documentos vencidos ou vencendo em até 60 dias (badge de DOCUMENTOS — SPEC §95.6). */
@@ -89,6 +90,8 @@ export default function Sidebar({
   perfilPendente?: boolean;
   /** Sem dados de recebimento: o repasse não sai. Pontinho em RECEBIMENTOS (SPEC §101). */
   recebimentoPendente?: boolean;
+  /** O gestor também é membro da equipe de outro gestor: atalho ao painel da equipe (SPEC §122). */
+  temEquipe?: boolean;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -281,6 +284,15 @@ export default function Sidebar({
         </nav>
 
         <div className="px-4 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-0.5 border-t border-slate-100 lg:border-0">
+          {temEquipe && (
+            <Link
+              href="/painel/atendimentos"
+              className="flex items-center gap-3 px-3 py-3 lg:py-2.5 rounded-lg text-xs font-semibold tracking-wide text-slate-500 hover:bg-slate-50 hover:text-[#0B2447] transition-all duration-150"
+            >
+              <UsersRound className="w-4 h-4" />
+              PAINEL DA EQUIPE
+            </Link>
+          )}
           <Link
             href="/help"
             target="_blank"

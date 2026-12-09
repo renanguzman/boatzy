@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { HEADER_AREA, isRotaInterna } from '@/i18n/config';
+import { HEADER_SOLICITAR_GESTOR } from '@/lib/painel-destino';
 
 const painelPublicRoutes = [
   /^\/painel\/login(\/|$)/,
@@ -29,6 +30,12 @@ export async function proxy(request: NextRequest) {
   // request repassada abaixo (`NextResponse.next({ request })`).
   request.headers.delete(HEADER_AREA);
   if (isRotaInterna(request.nextUrl.pathname)) request.headers.set(HEADER_AREA, 'interno');
+  // `/painel?solicitar=1`: membro da equipe sem papel de gestor quer ver o pedido de acesso de
+  // gestor em vez de ir ao painel da equipe (SPEC §122). Layouts não recebem a query — vai por header.
+  request.headers.delete(HEADER_SOLICITAR_GESTOR);
+  if (request.nextUrl.pathname === '/painel' && request.nextUrl.searchParams.get('solicitar') === '1') {
+    request.headers.set(HEADER_SOLICITAR_GESTOR, '1');
+  }
 
   // Cria a resposta base e o cliente Supabase SSR que lê/escreve cookies.
   let supabaseResponse = NextResponse.next({ request });

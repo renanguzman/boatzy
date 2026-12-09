@@ -1,18 +1,19 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Handshake, Link2, Percent, Landmark, ChevronRight, Loader2, AlertCircle, CheckCircle, Copy, Check, Info,
 } from 'lucide-react';
-import { criarParceiro, atualizarParceiro, type ParceiroPayload } from '../actions';
+import { criarParceiro, atualizarParceiro, pesquisarGestoresVinculo, pesquisarMarinheirosVinculo, type ParceiroPayload } from '../actions';
+import BuscaVinculo from './BuscaVinculo';
 import { TIPOS_CHAVE_PIX } from '@/lib/recebimento-tipos';
 import {
   BASE_COMISSAO_PERCENTUAL, REGRA_ABATIMENTO_COMISSAO, ROTULO_COMISSAO_TIPO, exemploComissao, resumoComissao,
   type RegraComissao,
 } from '@/lib/parceiros';
 import { maskCpfCnpj } from '@/lib/validators';
-import type { GestorOption, MarinheiroOption } from '../_lib/opcoes-vinculo';
+import type { OpcaoVinculo } from '../_lib/opcoes-vinculo';
 import type { ParceiroComissaoTipo, PixTipoChave } from '@/types/supabase';
 
 const inputCls = `w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-800
@@ -22,8 +23,9 @@ const selectCls = `${inputCls} appearance-none cursor-pointer`;
 
 function SectionCard({ icon: Icon, title, children }: { icon: React.ElementType; title: string; children: React.ReactNode }) {
   return (
-    <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-      <div className="flex items-center gap-2.5 px-6 py-4 border-b border-slate-100 bg-slate-50/50">
+    <div className="bg-white rounded-2xl border border-slate-100 shadow-sm">
+      {/* Sem overflow-hidden no cartão: a lista do combobox precisa poder sair dele. */}
+      <div className="flex items-center gap-2.5 px-6 py-4 border-b border-slate-100 bg-slate-50/50 rounded-t-2xl">
         <Icon className="w-4 h-4 text-[#0B2447]" />
         <h2 className="text-sm font-bold text-[#0B2447] tracking-wide uppercase">{title}</h2>
       </div>
@@ -93,14 +95,15 @@ function estadoInicial(p?: ParceiroInicial): FormState {
 }
 
 type Props = {
-  gestores: GestorOption[];
-  marinheiros: MarinheiroOption[];
-  /** Comissão padrão global (Financeiro → Configurações) — vale quando o parceiro não tem comissão própria. */
+  /** Vínculo já salvo (edição) — só os rótulos; as listas são buscadas ao digitar. */
+  gestorInicial?: OpcaoVinculo | null;
+  marinheiroInicial?: OpcaoVinculo | null;
+  /** Comissão padrão global (Taxas → Taxas de Parceiros) — vale quando o parceiro não tem comissão própria. */
   comissaoPadrao: RegraComissao;
   parceiro?: ParceiroInicial; // presente = modo edição
 };
 
-export default function ParceiroForm({ gestores, marinheiros, comissaoPadrao, parceiro }: Props) {
+export default function ParceiroForm({ gestorInicial = null, marinheiroInicial = null, comissaoPadrao, parceiro }: Props) {
   const router = useRouter();
   const editando = !!parceiro;
 
@@ -113,24 +116,28 @@ export default function ParceiroForm({ gestores, marinheiros, comissaoPadrao, pa
     setForm((f) => ({ ...f, [k]: v }));
   }
 
-  // Marinheiros do gestor escolhido (ou todos, se nenhum gestor foi escolhido).
-  const marinheirosVisiveis = useMemo(
-    () => (form.gestorId ? marinheiros.filter((m) => m.gestorId === form.gestorId) : marinheiros),
-    [marinheiros, form.gestorId],
-  );
-  const marinheiroEscolhido = marinheiros.find((m) => m.id === form.equipeMembroId) ?? null;
+  const [gestorSel, setGestorSel] = useState<OpcaoVinculo | null>(gestorInicial);
+  const [marinheiroSel, setMarinheiroSel] = useState<OpcaoVinculo | null>(marinheiroInicial);
 
-  function handleGestor(id: string) {
-    setForm((f) => {
-      const manter = f.equipeMembroId && marinheiros.find((m) => m.id === f.equipeMembroId)?.gestorId === id;
-      return { ...f, gestorId: id, equipeMembroId: manter ? f.equipeMembroId : '' };
-    });
+  function handleGestor(o: OpcaoVinculo | null) {
+    setGestorSel(o);
+    setForm((f) => ({ ...f, gestorId: o?.id ?? '' }));
+    // Trocar o gestor descarta um marinheiro que não seja da equipe dele.
+    if (marinheiroSel && marinheiroSel.gestorId !== o?.id) {
+      setMarinheiroSel(null);
+      setForm((f) => ({ ...f, equipeMembroId: '' }));
+    }
   }
 
   // Escolher o marinheiro já seleciona o gestor dono dele.
-  function handleMarinheiro(id: string) {
-    const m = marinheiros.find((x) => x.id === id);
-    setForm((f) => ({ ...f, equipeMembroId: id, gestorId: m ? m.gestorId : f.gestorId }));
+  function handleMarinheiro(o: OpcaoVinculo | null) {
+    setMarinheiroSel(o);
+    setForm((f) => ({ ...f, equipeMembroId: o?.id ?? '' }));
+    if (o?.gestorId && o.gestorId !== gestorSel?.id) {
+      setForm((f) => ({ ...f, gestorId: o.gestorId! }));
+      // Rótulo do gestor dono: o subtítulo traz "Equipe de {nome}".
+      setGestorSel({ id: o.gestorId, titulo: o.subtitulo.replace(/^Equipe de /, ''), subtitulo: 'Gestor da equipe' });
+    }
   }
 
   async function copiarCodigo() {
@@ -249,21 +256,24 @@ export default function ParceiroForm({ gestores, marinheiros, comissaoPadrao, pa
       <SectionCard icon={Link2} title="Vínculo (opcional)">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <Field label="Gestor" hint="O parceiro não pode usar o próprio código nas reservas.">
-            <select className={selectCls} value={form.gestorId} onChange={(e) => handleGestor(e.target.value)}>
-              <option value="">Nenhum</option>
-              {gestores.map((g) => (
-                <option key={g.id} value={g.id}>{g.nome} · {g.email}</option>
-              ))}
-            </select>
+            <BuscaVinculo
+              valor={gestorSel}
+              onChange={handleGestor}
+              buscar={pesquisarGestoresVinculo}
+              placeholder="Buscar gestor por nome ou e-mail…"
+              vazio="Nenhum gestor encontrado."
+            />
           </Field>
 
-          <Field label="Marinheiro" hint={marinheiroEscolhido ? `Equipe de ${marinheiroEscolhido.gestorNome}.` : 'Membro da equipe com função de marinheiro.'}>
-            <select className={selectCls} value={form.equipeMembroId} onChange={(e) => handleMarinheiro(e.target.value)}>
-              <option value="">Nenhum</option>
-              {marinheirosVisiveis.map((m) => (
-                <option key={m.id} value={m.id}>{m.nome} · {m.gestorNome}</option>
-              ))}
-            </select>
+          <Field label="Marinheiro" hint={marinheiroSel ? marinheiroSel.subtitulo + '.' : gestorSel ? `Mostrando só a equipe de ${gestorSel.titulo}.` : 'Membro da equipe com função de marinheiro.'}>
+            <BuscaVinculo
+              valor={marinheiroSel}
+              onChange={handleMarinheiro}
+              buscar={(q) => pesquisarMarinheirosVinculo(q, gestorSel?.id ?? null)}
+              dependencia={gestorSel?.id ?? null}
+              placeholder="Buscar marinheiro pelo nome…"
+              vazio="Nenhum marinheiro encontrado."
+            />
           </Field>
         </div>
       </SectionCard>
@@ -296,7 +306,7 @@ export default function ParceiroForm({ gestores, marinheiros, comissaoPadrao, pa
             label={percentual ? 'Porcentagem da comissão do Boatzy (%)' : 'Valor por reserva (R$)'}
             hint={padraoTexto
               ? `Em branco = usa o padrão global: ${padraoTexto}.`
-              : 'Em branco = usa o padrão global, que ainda não foi definido (Financeiro → Configurações).'}
+              : 'Em branco = usa o padrão global, que ainda não foi definido (Taxas → Taxas de Parceiros).'}
           >
             <div className="relative">
               <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400 font-medium">{percentual ? '%' : 'R$'}</span>
