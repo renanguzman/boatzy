@@ -17,7 +17,7 @@ export default function Footer() {
           {/* Brand */}
           <div className="md:col-span-1">
             <Image
-              src="/images/logo-nome-horizontal.svg"
+              src="/images/logo-horizontal-branco-degrade.svg"
               alt="Boatzy"
               width={299}
               height={100}

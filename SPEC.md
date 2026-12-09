@@ -8240,7 +8240,10 @@ aoAbrirAcesso(cb): () => void                            // inscrição; devolve
   ilustrações `aria-hidden`, sem dados reais.
 - Imagens: `passeios/caixa-d-aco.png` (hero, `priority`), `yacht-card-2.png` (simulador, só ≥ lg),
   `yacht-card-1.png` (comparativo, 25% de opacidade), `passeios/praia-do-tingua.png` (chamada final).
-  Logos: `logo-nome-horizontal.svg` (fundo escuro). Rodapé: `Footer` do site.
+  Logos: `logo-horizontal-barco-creme.svg` no topo (459×130, creme `#FBF7EF`, `h-8 sm:h-9`, desde 09/12/2026);
+  `logo-nome-horizontal.svg` (texto creme) segue em `painel/recuperar-senha` e `painel/redefinir-senha`. Rodapé: `Footer`
+  do site, com `logo-horizontal-branco-degrade.svg` (mesma arte, texto branco `#FFF` + esteira em degradê; recorte
+  `viewBox 38.5 32.5 299 100.25`, `h-10`) desde 09/12/2026 — vale para home, /painel e todas as páginas com `Footer`.
 - Animação de entrada dos 4 passos com `MontagemAoRolar` (mesmo padrão da home); FAQ com
   `<details>/<summary>` (sem JS).
 
@@ -10698,3 +10701,24 @@ então a versão indexada/compartilhada é a do público principal. Humanos segu
   `NEXT_PUBLIC_FACEBOOK_DOMAIN_VERIFICATION`, `NEXT_PUBLIC_BING_SITE_VERIFICATION`, `NEXT_PUBLIC_FACEBOOK_APP_ID`,
   `NEXT_PUBLIC_INSTAGRAM_URL`, `NEXT_PUBLIC_FACEBOOK_URL`, `NEXT_PUBLIC_YOUTUBE_URL`, `NEXT_PUBLIC_TIKTOK_URL`.
   Sem URL de rede social, o ícone do rodapé não aparece (antes eram links `#`).
+
+### 123.8 Ícones do site (favicon) — `src/app/` (09/12/2026)
+- Ícone oficial: "B" com lancha e ondas em degradê `#0E2F4F → #17B5B0` (arte enviada pelo dono do produto).
+- `src/app/icon.svg`: o SVG original com `viewBox` recortado para quadrado (`53.7 42 150 150`), para o símbolo ocupar
+  a aba inteira → `<link rel="icon" type="image/svg+xml" sizes="any">`.
+- `src/app/favicon.ico`: 16, 32 e 48 px gerados do SVG (fallback para Safari antigo e para o Google, que pede
+  múltiplos de 48 px) → `<link rel="icon" sizes="48x48">`.
+- `src/app/apple-icon.png`: 180×180, fundo branco e 20 px de respiro (o iOS pinta a transparência de preto).
+- `src/app/icon.png` (ícone antigo) removido. Para trocar o ícone de novo, substitua `icon.svg` e gere `.ico`/`apple-icon`
+  a partir dele com o `sharp`, que já está no projeto.
+
+### 123.9 Logos por área (09/12/2026)
+| Área | Arquivo | Uso |
+|---|---|---|
+| `/painel` (landing, topo) | `public/images/logo-horizontal-barco-creme.svg` (459×130, `#FBF7EF`) | `h-8 sm:h-9` sobre o hero marinho |
+| Rodapé (`Footer`: home, `/painel`, demais) | `public/images/logo-horizontal-branco-degrade.svg` (texto branco + esteira em degradê; `viewBox 38.5 32.5 299 100.25`) | `h-10` |
+| `/administrator/login` (foto) | `public/images/logo-horizontal-barco-amarelo.svg` (459×130, `#FFC844`) | `h-12` + `drop-shadow`, com faixa em degradê marinho no topo da foto para contraste |
+| `/administrator/login` (formulário) | `public/images/logo-icone-quadrado-nome-degrade.svg` (441×129, ícone quadrado + nome em degradê `#0E2F4F → #17B5B0`) | `h-11`, direto no fundo branco |
+| `AdminSidebar` | `logo-horizontal-barco-amarelo.svg` | dentro de uma placa `bg-marinho` arredondada (`h-7`): amarelo direto no branco não tem contraste |
+
+`logo-white.png` e `logo.png` deixam de ser usados na administração (`logo.png` segue nas telas do cliente e no JSON-LD).

@@ -90,7 +90,10 @@ export default function AdminSidebar({ pendentes, aberto = false, onFechar }: {
     >
       <div className="flex shrink-0 items-start justify-between px-6 py-4 lg:py-6">
         <Link href="/administrator" className="block">
-          <Image src="/images/logo.png" alt="Boatzy" width={180} height={54} className="mb-1 h-10 w-auto lg:h-12" priority />
+          {/* Logo amarelo sobre placa marinho: amarelo direto no branco não tem contraste. */}
+          <span className="mb-1.5 inline-flex rounded-xl bg-marinho px-3.5 py-2.5">
+            <Image src="/images/logo-horizontal-barco-amarelo.svg" alt="Boatzy" width={459} height={130} className="h-7 w-auto" priority />
+          </span>
           <span className="text-[10px] text-slate-400 font-medium tracking-wider uppercase ml-1 block">
             Administração Geral
           </span>

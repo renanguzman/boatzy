@@ -241,11 +241,11 @@ export default async function PainelLoginPage({ searchParams }: { searchParams: 
           <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-5 sm:px-6 lg:px-8">
             <Link href="/" aria-label="Boatzy — ir para o site">
               <Image
-                src="/images/logo-nome-horizontal.svg"
+                src="/images/logo-horizontal-barco-creme.svg"
                 alt="Boatzy"
-                width={299}
-                height={100}
-                className="h-9 w-auto sm:h-10"
+                width={459}
+                height={130}
+                className="h-8 w-auto sm:h-9"
                 priority
               />
             </Link>
@@ -271,7 +271,7 @@ export default async function PainelLoginPage({ searchParams }: { searchParams: 
                 Para donos de lancha
               </p>
               <h1 className="mt-5 text-4xl font-bold leading-[1.05] tracking-tight text-white sm:text-5xl xl:text-6xl">
-                Lancha parada é dinheiro <span className="text-destaque">ancorado</span>.
+                Lancha ancorada é dinheiro <span className="text-destaque">parado</span>.
               </h1>
               <p className="mt-5 max-w-xl text-base leading-relaxed text-slate-200 sm:text-lg">
                 Anuncie no Boatzy e transforme os dias em que ela fica na marina em passeios pagos. Você define o

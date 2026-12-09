@@ -60,7 +60,7 @@ cinzas neutros e das cores semânticas de status — erro, alerta, sucesso). Det
 **Regra do amarelo:** é cor de exceção, nunca de base. Não usar em fundos de seção, texto corrido nem
 como cor padrão de botões (o botão principal é marinho). Hoje aparece só na palavra de impacto do título
 do hero ("O horizonte é **seu**") e, com a mesma função, na palavra de impacto da landing do proprietário
-("Lancha parada é dinheiro **ancorado**", 26/10/2026), nas estrelas de nota, no selo **"Preço reduzido"** dos anúncios de
+("Lancha ancorada é dinheiro **parado**", 26/10/2026; frase invertida em 09/12/2026), nas estrelas de nota, no selo **"Preço reduzido"** dos anúncios de
 venda e no botão **"Conversar com o dono"** do detalhe do roteiro (única exceção de botão, decidida em
 24/10/2026) — sempre com texto marinho. Qualquer novo uso deve substituir ou justificar a ênfase, não somar.
 
@@ -3424,8 +3424,8 @@ operadores de um concorrente (hero "seu barco gera renda", 3 passos, exemplo de 
 
 **Seções, na ordem:**
 1. **Topo + formulário** (fundo marinho sobre foto aérea real de Caixa d'Aço): logo nova, "Voltar ao
-   site" e "Já tenho conta"; selo "Para donos de lancha"; título **"Lancha parada é dinheiro
-   ancorado."** (palavra de impacto em amarelo destaque); texto curto do que o Boatzy faz; selos
+   site" e "Já tenho conta"; selo "Para donos de lancha"; título **"Lancha ancorada é dinheiro
+   parado."** (desde 09/12/2026; logo "Horizontal com Barco — creme") (palavra de impacto em amarelo destaque); texto curto do que o Boatzy faz; selos
    "Cadastro grátis", "Sem mensalidade", "100% do seu preço é seu"; atalho para o simulador. Ao lado
    (no celular, logo abaixo), o **cartão de acesso** com as abas **Criar conta** / **Já tenho conta**,
    login social (Google, Facebook, Apple — três botões lado a lado) e e-mail/senha.
@@ -3838,6 +3838,10 @@ com foco em **"passeio de lancha em Florianópolis"**, **"passeio de lancha em S
   canônico `boatzy.app` (sem www).
 - Robôs de busca e de redes sociais sempre recebem a versão em português.
 - Ícones de redes sociais do rodapé deixam de ser links vazios: aparecem quando a URL do perfil for configurada.
+- **Favicon novo** (aba do navegador, atalho no celular e resultado do Google): o "B" com lancha e ondas em degradê azul.
+- **Logos novos (09/12/2026):** topo da landing do `/painel` em creme; rodapé do site em branco com a esteira em degradê;
+  administração (`/administrator`): amarelo na foto do login e no menu lateral (este dentro de uma placa marinho); acima
+  do formulário de login, ícone quadrado + nome em degradê azul.
 
 **Pendências fora do código (responsável: dono do produto)**: Search Console + envio do sitemap, Perfil da Empresa no
 Google, verificação de domínio na Meta, perfis sociais configurados nas variáveis, redirect www → apex como 308 na
