@@ -1,3 +1,5 @@
+import type { Metadata } from 'next';
+import { getTranslations } from 'next-intl/server';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import HeroSection from '@/components/home/HeroSection';
@@ -7,6 +9,8 @@ import FeaturedChartersSection from '@/components/home/FeaturedChartersSection';
 import AvaliacoesHomeSection from '@/components/home/AvaliacoesHomeSection';
 import BenefitsSection from '@/components/home/BenefitsSection';
 import MomentsSection from '@/components/home/MomentsSection';
+import PasseiosLanchaSection from '@/components/home/PasseiosLanchaSection';
+import { metadadosPagina } from '@/lib/seo';
 import { getTiposEmbarcacaoComRoteiro } from '@/lib/tipos-embarcacao';
 import { getFiltrosVenda } from '@/lib/vendas-filtros';
 import { getRoteirosRecentes, getFavoritosRoteiroSet } from '@/lib/roteiros-top';
@@ -27,6 +31,12 @@ const MODOS_HERO: ModoHero[] = ['busca', 'mar', 'areia'];
 /** Teto da vitrine: com mais que isso, é hora de voltar à busca completa. */
 const LIMITE_VITRINE = 24;
 
+/** Home: título e descrição do site com canonical `/` (as variantes `?hero=` apontam para ela). */
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('Metadados.raiz');
+  return metadadosPagina({ titulo: t('titulo'), descricao: t('descricao'), caminho: '/' });
+}
+
 export default async function HomePage({
   searchParams,
 }: {
@@ -44,6 +54,7 @@ export default async function HomePage({
         {modo === 'busca' && <FeaturedChartersSection />}
         <TopRatedSection />
         <AvaliacoesHomeSection />
+        <PasseiosLanchaSection />
         <BenefitsSection />
         <MomentsSection />
       </main>

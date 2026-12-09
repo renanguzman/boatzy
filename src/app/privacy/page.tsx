@@ -4,10 +4,11 @@ import { getTranslations } from 'next-intl/server';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import CabecalhoLegal from '@/components/legal/CabecalhoLegal';
+import { metadadosPagina } from '@/lib/seo';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('PoliticaPrivacidade');
-  return { title: t('metaTitulo'), description: t('metaDescricao') };
+  return metadadosPagina({ titulo: t('metaTitulo'), descricao: t('metaDescricao'), caminho: '/privacy' });
 }
 
 const tituloClass = 'text-xl font-semibold text-grafite';

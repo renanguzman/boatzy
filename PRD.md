@@ -3817,3 +3817,29 @@ cobranças, chat, relatórios e cadastros.
 **Fase 2 (pendente):** registro de visualizações (quem abriu qual reserva) e aviso ao membro quando for escalado.
 Detalhes técnicos em SPEC §122.
 
+
+## SEO e exposição em buscadores e redes sociais (09/12/2026) — implementado
+O site passa a ser preparado para aparecer no Google/Bing e ser bem compartilhado no Facebook, Instagram e WhatsApp,
+com foco em **"passeio de lancha em Florianópolis"**, **"passeio de lancha em Santa Catarina"**, "passeios de lancha",
+"lanchas em Floripa", "diversão em Floripa" e "aluguel de lancha Florianópolis".
+
+**O que entrou**
+- **Páginas-pilar** `boatzy.app/passeio-de-lancha/florianopolis` e `/passeio-de-lancha/santa-catarina`: texto sobre o
+  passeio, passeios disponíveis (do catálogo, sempre atualizados), menor preço "a partir de", como reservar, guias
+  de destino, perguntas frequentes e chamada para a busca — nos três idiomas.
+- **Home**: título "Passeio de Lancha em Florianópolis | Boatzy", H1 com o termo principal e um bloco de texto com
+  links para as páginas-pilar e os guias. Rodapé com links para as páginas-pilar.
+- **Cada passeio, embarcação, anúncio e operador** com título, descrição e imagem próprios no Google e no
+  compartilhamento (foto principal da lancha). Passeios com preço e estrelas (dados estruturados) para o Google
+  mostrar no resultado.
+- **Guias de destino** (`/passeios/*`) com título focado na busca ("Passeio de Lancha na Ilha do Campeche…"), imagem
+  de compartilhamento leve e, ao final, os passeios reais daquele destino.
+- `sitemap.xml` (atualizado a cada hora com o catálogo), `robots.txt`, área logada fora dos buscadores, endereço
+  canônico `boatzy.app` (sem www).
+- Robôs de busca e de redes sociais sempre recebem a versão em português.
+- Ícones de redes sociais do rodapé deixam de ser links vazios: aparecem quando a URL do perfil for configurada.
+
+**Pendências fora do código (responsável: dono do produto)**: Search Console + envio do sitemap, Perfil da Empresa no
+Google, verificação de domínio na Meta, perfis sociais configurados nas variáveis, redirect www → apex como 308 na
+Vercel, coleta de avaliações e produção de conteúdo contínua. **Futuro:** endereços `/en` e `/es` com hreflang
+(SEO internacional), slugs legíveis nos passeios (`/roteiros/passeio-ilha-do-campeche-…`). Detalhes em SPEC §123.

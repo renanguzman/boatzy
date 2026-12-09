@@ -1,4 +1,4 @@
-import { redirect } from 'next/navigation';
+import { permanentRedirect } from 'next/navigation';
 
 // A embarcação não tem reserva direta (preço e disponibilidade são do
 // roteiro): o detalhe dela é a página com os seus roteiros. Mantida para
@@ -18,5 +18,5 @@ export default async function EmbarcacaoDetalhePage({
     if (typeof v === 'string') qs.set(k, v);
   }
   const query = qs.toString();
-  redirect(`/embarcacoes/${id}/roteiros${query ? `?${query}` : ''}`);
+  permanentRedirect(`/embarcacoes/${id}/roteiros${query ? `?${query}` : ''}`);
 }

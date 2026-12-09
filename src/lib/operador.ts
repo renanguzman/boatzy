@@ -64,6 +64,20 @@ function conteudoPublicavel(c: OperadorPerfilConteudo | null): c is OperadorPerf
 }
 
 /**
+ * Operadores com página pública (mesma regra de `getOperadorPublico`) — para o
+ * sitemap (SPEC §123.2).
+ */
+export async function listarOperadoresPublicos(): Promise<{ ownerId: string; atualizadoEm: string }[]> {
+  const { data } = await supabaseAdmin
+    .from('operador_perfil')
+    .select('owner_id, status, publicado, updated_at')
+    .neq('status', 'retirado');
+  return (data ?? [])
+    .filter((p) => conteudoPublicavel(p.publicado as OperadorPerfilConteudo | null))
+    .map((p) => ({ ownerId: p.owner_id as string, atualizadoEm: p.updated_at as string }));
+}
+
+/**
  * Operador para o site: só se houver versão APROVADA e não retirada do ar.
  * Devolve `null` caso contrário — a seção não renderiza e a página do operador dá 404.
  */

@@ -16,6 +16,7 @@ import notificacoes from './notificacoes.json';
 import operador from './operador.json';
 import passeios from './passeios.json';
 import passeiosArtigos from './passeios-artigos.json';
+import passeioDeLancha from './passeio-de-lancha.json';
 import reserva from './reserva.json';
 import roteiro from './roteiro.json';
 import vendas from './vendas.json';
@@ -38,6 +39,7 @@ const mensagens: Mensagens = {
   ...operador,
   ...passeios,
   ...passeiosArtigos,
+  ...passeioDeLancha,
   ...reserva,
   ...roteiro,
   ...vendas,

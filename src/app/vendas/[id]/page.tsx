@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
@@ -26,6 +27,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getFormatos } from '@/i18n/formatos-servidor';
 import NomeCatalogo from '@/i18n/NomeCatalogo';
 import { ordenarImagens } from '@/lib/galeria';
+import { metadadosPagina, resumirTexto } from '@/lib/seo';
 
 type AnuncioDetalhe = {
   id: string;
@@ -63,6 +65,44 @@ function mascararNome(nome: string): string {
     .filter(Boolean)
     .map((parte) => `${parte[0]}${'*'.repeat(Math.max(parte.length - 1, 3))}`)
     .join(' ');
+}
+
+/** Título/descrição/imagem de compartilhamento do anúncio (SPEC §123.5). */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const { data } = await supabaseAdmin
+    .from('anuncio_venda')
+    .select('id, fabricante, ano_modelo, descricao_venda, embarcacao ( nome, descricao, status, embarcacao_tipo ( nome ), embarcacao_imagens ( url_imagem, principal, ordem ) )')
+    .eq('id', id)
+    .eq('status', 'ativo')
+    .maybeSingle();
+  const a = data as unknown as {
+    id: string;
+    fabricante: string;
+    ano_modelo: number;
+    descricao_venda: string | null;
+    embarcacao: {
+      nome: string;
+      descricao: string | null;
+      status: string;
+      embarcacao_tipo: { nome: string } | null;
+      embarcacao_imagens: { url_imagem: string; principal: boolean; ordem: number | null }[];
+    } | null;
+  } | null;
+  if (!a?.embarcacao || a.embarcacao.status !== 'ativo') return { robots: { index: false } };
+
+  const t = await getTranslations('SeoPaginas.venda');
+  const emb = a.embarcacao;
+  const imagem = [...emb.embarcacao_imagens].sort(
+    (x, y) => Number(y.principal) - Number(x.principal) || (x.ordem ?? 0) - (y.ordem ?? 0),
+  )[0];
+  const vars = { nome: emb.nome, fabricante: a.fabricante, ano: String(a.ano_modelo), tipo: emb.embarcacao_tipo?.nome ?? '' };
+  return metadadosPagina({
+    titulo: t('titulo', vars),
+    descricao: resumirTexto(a.descricao_venda || emb.descricao) || t('descricaoPadrao', vars),
+    caminho: `/vendas/${a.id}`,
+    imagem: imagem ? { url: imagem.url_imagem, alt: emb.nome } : null,
+  });
 }
 
 export default async function VendaDetalhePage({ params }: { params: Promise<{ id: string }> }) {

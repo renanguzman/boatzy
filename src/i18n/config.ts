@@ -64,6 +64,19 @@ export const LOCALE_OPEN_GRAPH: Record<Idioma, string> = {
 };
 
 /**
+ * Robôs de busca e de pré-visualização de links (Google, Bing, Facebook/Instagram,
+ * WhatsApp…). Recebem sempre pt-BR (SPEC §123.6): o idioma não vai na URL, e a
+ * versão indexada/compartilhada tem de ser a do público principal, não a do
+ * `Accept-Language` com que o robô por acaso chegou.
+ */
+const REGEX_ROBO =
+  /bot\b|bot\/|crawler|spider|slurp|facebookexternalhit|facebookcatalog|meta-external|whatsapp|telegram|discord|skype|embedly|pinterest|google-inspectiontool|googleother|lighthouse|bingpreview|duckduck|yandex|baidu|semrush|ahrefs|gptbot|chatgpt-user|oai-searchbot|claude-user|claude-searchbot|perplexity|bytespider|applebot/i;
+
+export function ehRobo(userAgent: string | null | undefined): boolean {
+  return !!userAgent && REGEX_ROBO.test(userAgent);
+}
+
+/**
  * Primeiro idioma suportado do `Accept-Language`, respeitando os pesos `q`
  * (ex.: `es-AR,es;q=0.9,en;q=0.8` → `es`). Qualquer variante regional cai no
  * idioma do site (`en-GB` → en-US, `pt-PT` → pt-BR). `null` se nenhum servir.

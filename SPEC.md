@@ -10623,3 +10623,78 @@ acesso no próximo carregamento.
   "Respondida por" e avisa o gestor; preço a combinar bloqueia o aceite da equipe; cliente aparece só após pagamento;
   desligar o acesso / desativar / tirar embarcação corta na hora; gestor que também é equipe alterna entre os painéis.
 
+
+## 123. SEO — indexação, dados estruturados e páginas-pilar de passeio de lancha (09/12/2026)
+
+Objetivo: o site público ser encontrado no Google/Bing e compartilhado bem no Facebook/Instagram/WhatsApp para
+"passeio(s) de lancha", "passeio de lancha em Florianópolis/Floripa", "… em Santa Catarina", "lanchas",
+"diversão em Floripa", "aluguel de lancha Florianópolis". Domínio canônico **`https://boatzy.app`** (sem www).
+
+### 123.1 Rastreamento — `src/app/robots.ts`, `src/lib/seo-rotas.ts`, `src/proxy.ts`
+- `robots.txt`: `Allow: /`; `Disallow` para `ROTAS_PRIVADAS` (`/api/`, `/painel`, `/administrator`, `/auth/`,
+  `/entrar`, `/recuperar-senha`, `/redefinir-senha`, `/verificar-celular`, `/minha-conta`, `/minhas-reservas`,
+  `/minhas-conversas`, `/favoritos`, `/notificacoes`, `/pagar/`, `/cobrancas/`, `/reservas/`, `/boats/` — página
+  de demonstração com dados fictícios), `/*/chat` e `/*?hero=`; `Sitemap: https://boatzy.app/sitemap.xml`.
+- Proxy: `ehRotaPrivada(pathname)` → header `X-Robots-Tag: noindex, nofollow` (reforço do robots.txt).
+- `/embarcacoes/[id]` redireciona com **308** (`permanentRedirect`) para `/embarcacoes/[id]/roteiros`.
+
+### 123.2 Sitemap — `src/app/sitemap.ts` (`revalidate = 3600`)
+Home, `/passeio-de-lancha/<regiao>`, `/buscar`, `/experiencias`, `/passeios/<slug>`, `/vendas`, institucionais e o
+catálogo vivo: roteiros `ativo` (`/roteiros/<id>`, `lastModified = updated_at`, até 5 imagens — image sitemap),
+embarcações `status = 'ativo'` (`/embarcacoes/<id>/roteiros`), anúncios `anuncio_venda.status = 'ativo'`
+(`/vendas/<id>`) e operadores com página pública (`listarOperadoresPublicos()` em `src/lib/operador.ts`, mesma regra
+de `getOperadorPublico`).
+
+### 123.3 Metadados e JSON-LD
+- `src/lib/seo.ts`: `SITE_URL` (`NEXT_PUBLIC_SITE_URL` || `https://boatzy.app` — **não** usa `NEXT_PUBLIC_APP_URL`),
+  `urlAbsoluta`, `resumirTexto(texto, max=155)`, `REDES_SOCIAIS`/`perfisSociais()` (env `NEXT_PUBLIC_*_URL`),
+  `metadadosPagina({ titulo, descricao, caminho, imagem?, tipo?, indexar? })` → `title.absolute`, description,
+  `alternates.canonical`, Open Graph completo (siteName, locale, url, imagem 1200×630) e Twitter
+  `summary_large_image`. Toda página pública usa esse helper (o Next não mescla `openGraph` do layout).
+- Layout raiz: `metadataBase`, título/descrição/keywords (`Metadados.raiz`), `robots` (googleBot
+  `max-image-preview: large`), OG/Twitter com `/images/og/boatzy.jpg`, `verification` (Google, Meta
+  `facebook-domain-verification`, Bing `msvalidate.01`) e `facebook.appId` — tudo por env (§123.7). Sem canonical no
+  layout (seria herdado por todas as páginas).
+- `src/components/seo/JsonLd.tsx` (escapa `<`) + `src/lib/seo-schema.ts`: `schemaOrganizacao` (logo, areaServed
+  Florianópolis/SC, `sameAs`), `schemaSite`, `schemaBreadcrumb`, `schemaFaq`, `schemaListaItens`, `schemaArtigo`,
+  `schemaRoteiro` (`Product` + `additionalType TouristTrip`, `Offer` com `preco_minimo_cliente` em BRL,
+  `AggregateRating` e até 5 `Review` com só o primeiro nome do autor — apenas avaliações aprovadas exibidas na página).
+- Onde aparece: raiz (Organization + WebSite), `/roteiros/[id]` (Product + Breadcrumb), `/embarcacoes/[id]/roteiros`
+  (Breadcrumb + ItemList dos roteiros), `/passeio-de-lancha/<regiao>` (Breadcrumb + FAQPage + ItemList),
+  `/passeios/<slug>` (Article + Breadcrumb), `/experiencias` (ItemList).
+- Títulos dinâmicos (namespace `SeoPaginas` em `messages/*/passeio-de-lancha.json`):
+  roteiro `"{nome} — Passeio de {tipo} em {cidade} | Boatzy"` (descrição = prefixo + descrição do roteiro, imagem
+  principal como og:image; `getRoteiroMeta` com `React.cache`), embarcação, anúncio de venda, `/buscar` (canonical
+  sem filtros; `?tipo=embarcacao` tem título e canonical próprios). Roteiro/embarcação/anúncio inexistente →
+  `robots: { index: false }`.
+
+### 123.4 Páginas-pilar — `src/app/passeio-de-lancha/[regiao]/page.tsx`
+- Config em `src/lib/passeio-de-lancha.ts` (`REGIOES_LANCHA`: `florianopolis` filtra `municipios.nome =
+  'Florianópolis'`; `santa-catarina` filtra UF `SC`; `imagem` OG, `imagemHero`, `destinos`). `generateStaticParams`
+  + `dynamicParams = false` (região desconhecida → 404).
+- Conteúdo: hero com H1, trilha visível, "a partir de" (menor `preco_minimo_cliente` dos roteiros listados),
+  grade de roteiros (`getRoteirosParaSeo` em `src/lib/roteiros-seo.ts` + `GradeRoteiros` em
+  `src/components/passeios/`), texto editorial, "como reservar" (3 passos), guias de destino, FAQ em `<details>`
+  (mesmo texto do FAQPage), CTA e link para a outra região. Textos: `PasseioDeLancha.{comum,florianopolis,santa-catarina}`.
+- Home: `PasseiosLanchaSection` (namespace `SecaoLanchaHome`) com texto e links internos para as páginas-pilar e
+  os 5 guias; H1 da home = `Hero.sobretitulo` ("Passeios de lancha em Florianópolis com reserva 100% online").
+- Rodapé: links "Passeio de lancha em Florianópolis / Santa Catarina" em Explorar.
+
+### 123.5 Guias de destino — `src/app/passeios/_components/Artigo.tsx`
+- `metadadosPasseio(slug)`: título `ArtigoPasseio.<slug>.seoTitulo` ("Passeio de Lancha na/no … | Boatzy"),
+  canonical `/passeios/<slug>`, `og:type article`, imagem `/images/og/<slug>.jpg`.
+- `LayoutArtigo`: trilha visível, JSON-LD Article (about = `Passeio.destino`, novo campo em `src/lib/passeios.ts`) e
+  Breadcrumb; ao final, até 3 roteiros de SC (os que citam o destino no nome primeiro — `TERMOS_DESTINO`) e links
+  para as páginas-pilar.
+
+### 123.6 Idioma para robôs — `src/i18n/config.ts` (`ehRobo`), `src/i18n/request.ts`
+User-agent de buscador/pré-visualização (Googlebot, Bingbot, facebookexternalhit, WhatsApp, Telegram, Applebot,
+GPTBot, PerplexityBot…) recebe sempre **pt-BR**, independentemente de `Accept-Language` — o idioma não vai na URL,
+então a versão indexada/compartilhada é a do público principal. Humanos seguem a regra do §94.2.
+
+### 123.7 Imagens e variáveis
+- `public/images/og/*.jpg`: 1200×630, 130–210 KB (boatzy, 5 destinos) — geradas das fotos do site.
+- Env (todas opcionais, `.env.example`): `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION`,
+  `NEXT_PUBLIC_FACEBOOK_DOMAIN_VERIFICATION`, `NEXT_PUBLIC_BING_SITE_VERIFICATION`, `NEXT_PUBLIC_FACEBOOK_APP_ID`,
+  `NEXT_PUBLIC_INSTAGRAM_URL`, `NEXT_PUBLIC_FACEBOOK_URL`, `NEXT_PUBLIC_YOUTUBE_URL`, `NEXT_PUBLIC_TIKTOK_URL`.
+  Sem URL de rede social, o ícone do rodapé não aparece (antes eram links `#`).

@@ -5,10 +5,11 @@ import Link from 'next/link';
 import { Compass, Ship, Sparkles, Waves, ShieldCheck, ArrowRight } from 'lucide-react';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
+import { metadadosPagina } from '@/lib/seo';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('Sobre');
-  return { title: t('metaTitulo'), description: t('metaDescricao') };
+  return metadadosPagina({ titulo: t('metaTitulo'), descricao: t('metaDescricao'), caminho: '/sobre' });
 }
 
 const headingClass = 'text-2xl sm:text-3xl md:text-4xl font-bold text-marinho leading-tight';

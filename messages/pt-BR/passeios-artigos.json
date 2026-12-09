@@ -28,11 +28,12 @@
       "porQueTitulo": "Por que escolher o Boatzy para essa aventura?",
       "porQueIntro": "Planejar o seu roteiro para o Caixa D'Aço precisa ser tão relaxante quanto o passeio em si. Ao utilizar a plataforma Boatzy, você garante a melhor experiência de reserva do mercado:",
       "ctaTitulo": "Pronto para viver o auge do verão catarinense?",
-      "ctaTexto": "Acesse a busca do Boatzy, reserve a lancha ideal para a sua tripulação e prepare-se para um dia inesquecível no Caixa D'Aço!"
+      "ctaTexto": "Acesse a busca do Boatzy, reserve a lancha ideal para a sua tripulação e prepare-se para um dia inesquecível no Caixa D'Aço!",
+      "seoTitulo": "Passeio de Lancha no Caixa D'Aço, Porto Belo | Boatzy"
     },
     "ilha-do-campeche": {
       "metaTitulo": "Roteiro de Barco para a Ilha do Campeche",
-      "metaDescricao": "Descubra o \"Caribe Brasileiro\": roteiro exclusivo de barco para a Ilha do Campeche.",
+      "metaDescricao": "Descubra o \"Caribe Brasileiro\" de lancha: como chegar à Ilha do Campeche saindo de Florianópolis, o que fazer na ilha e por que ir de lancha particular em vez de escuna.",
       "altHero": "Ilha do Campeche",
       "intro1": "Se você está planejando sua viagem para Florianópolis, com certeza já ouviu falar de um lugar onde a areia é incrivelmente branca e a água do mar exibe tons de azul e verde turquesa que parecem ter saído de um filtro de Instagram. Estamos falando da <em>Ilha do Campeche</em>, carinhosamente — e justamente — apelidada de \"Caribe Brasileiro\".",
       "intro2": "Localizada no sul de Florianópolis, de frente para a Praia do Campeche, a ilha é uma reserva natural tombada pelo IPHAN (Instituto do Patrimônio Histórico e Artístico Nacional), abrigando não apenas uma natureza exuberante, mas também um dos maiores acervos de inscrições rupestres do litoral brasileiro.",
@@ -68,7 +69,8 @@
         "cedo": "<b>Saia cedo:</b> Para aproveitar o mar mais calmo e garantir os melhores pontos de ancoragem (que são limitados pela Marinha), agende sua saída para as 9h da manhã."
       },
       "ctaTitulo": "Pronto para viver o melhor dia do seu verão?",
-      "ctaTexto": "Acesse a busca do Boatzy, escolha a lancha que mais combina com o seu grupo e prepare-se para descobrir o Caribe Brasileiro do jeito que você merece. Boa navegação!"
+      "ctaTexto": "Acesse a busca do Boatzy, escolha a lancha que mais combina com o seu grupo e prepare-se para descobrir o Caribe Brasileiro do jeito que você merece. Boa navegação!",
+      "seoTitulo": "Passeio de Lancha na Ilha do Campeche (Floripa) | Boatzy"
     },
     "costa-da-lagoa": {
       "metaDescricao": "Roteiro de barco pela Lagoa da Conceição até a Costa da Lagoa: gastronomia, cachoeiras e a melhor forma de aproveitar as águas calmas de Florianópolis.",
@@ -91,7 +93,8 @@
       "porQueTitulo": "Por que reservar o seu passeio com o Boatzy?",
       "porQueIntro": "O Boatzy foi desenhado para facilitar a sua conexão com o mar. Reservar a sua embarcação conosco garante uma experiência premium do início ao fim:",
       "ctaTitulo": "Pronto para desbravar os segredos da Lagoa?",
-      "ctaTexto": "Acesse a busca do Boatzy, encontre o barco perfeito para o seu grupo e prepare-se para um dia inesquecível de gastronomia e diversão!"
+      "ctaTexto": "Acesse a busca do Boatzy, encontre o barco perfeito para o seu grupo e prepare-se para um dia inesquecível de gastronomia e diversão!",
+      "seoTitulo": "Passeio de Lancha na Costa da Lagoa, Florianópolis | Boatzy"
     },
     "praia-do-tingua": {
       "metaDescricao": "Descubra por que a Praia do Tinguá, em Governador Celso Ramos, é o destino mais desejado e o ponto de encontro perfeito para lanchas no verão catarinense.",
@@ -108,7 +111,8 @@
       "porQueTitulo": "Por que escolher o Boatzy?",
       "porQueIntro": "O Boatzy foi desenhado para facilitar a sua conexão com o mar. Planejar a sua ida ao Tinguá pela nossa plataforma garante:",
       "ctaTitulo": "Pronto para viver o auge do verão catarinense?",
-      "ctaTexto": "Acesse a busca do Boatzy, reserve a lancha ideal para a sua tripulação e prepare-se para um dia inesquecível na Praia do Tinguá!"
+      "ctaTexto": "Acesse a busca do Boatzy, reserve a lancha ideal para a sua tripulação e prepare-se para um dia inesquecível na Praia do Tinguá!",
+      "seoTitulo": "Passeio de Lancha na Praia do Tinguá (SC) | Boatzy"
     },
     "praia-de-palmas": {
       "metaDescricao": "Explore a Ilha de Palmas de barco. Um roteiro focado em natureza preservada e mergulho em águas cristalinas na mesma baía da Praia de Palmas, com padrão Bandeira Azul.",
@@ -122,7 +126,8 @@
       "porQueTitulo": "Por que escolher o Boatzy?",
       "porQueIntro": "Planejar o seu roteiro para a Ilha de Palmas precisa ser tão relaxante quanto o passeio em si. Ao utilizar a plataforma Boatzy, você garante a melhor experiência de reserva do mercado:",
       "ctaTitulo": "Pronto para desbravar águas de padrão internacional?",
-      "ctaTexto": "Acesse a busca do Boatzy, encontre o barco perfeito para o seu grupo e prepare-se para um dia inesquecível de conexão com a natureza!"
+      "ctaTexto": "Acesse a busca do Boatzy, encontre o barco perfeito para o seu grupo e prepare-se para um dia inesquecível de conexão com a natureza!",
+      "seoTitulo": "Passeio de Lancha em Palmas, Gov. Celso Ramos | Boatzy"
     }
   }
 }

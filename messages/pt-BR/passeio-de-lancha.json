@@ -1,0 +1,149 @@
+{
+  "PasseioDeLancha": {
+    "comum": {
+      "inicio": "Início",
+      "trilha": "Passeios de lancha",
+      "disponiveisTitulo": "Passeios de lancha disponíveis",
+      "disponiveisTexto": "Escolha o roteiro, veja as fotos da lancha e a agenda ao vivo, e reserve online.",
+      "aPartirDe": "Passeios a partir de {valor}",
+      "vazio": "Novos passeios estão chegando. Enquanto isso, veja todas as opções na busca.",
+      "verTodos": "Ver todos os passeios",
+      "destinosTitulo": "Destinos para conhecer de lancha",
+      "destinosTexto": "Guias com o que esperar de cada parada — praias, restaurantes e dicas de quem navega por aqui.",
+      "lerGuia": "Ler o guia",
+      "comoFuncionaTitulo": "Como reservar seu passeio de lancha",
+      "passos": {
+        "escolha": {
+          "titulo": "Escolha o passeio",
+          "texto": "Compare roteiros, duração, capacidade e o que está incluso. Cada página mostra as fotos da lancha e o perfil do operador."
+        },
+        "data": {
+          "titulo": "Veja a agenda ao vivo",
+          "texto": "As datas livres aparecem na hora, atualizadas pelos próprios donos das embarcações. Escolha o dia e o número de pessoas."
+        },
+        "pague": {
+          "titulo": "Reserve e pague online",
+          "texto": "Pague com Pix ou cartão. O valor fica protegido pelo Boatzy e só é repassado ao dono depois do passeio."
+        }
+      },
+      "faqTitulo": "Perguntas frequentes",
+      "ctaTitulo": "Pronto para o seu dia no mar?",
+      "ctaTexto": "Veja as datas livres e garanta o seu passeio de lancha em poucos minutos.",
+      "ctaBotao": "Buscar passeios",
+      "vejaTambem": "Veja também",
+      "destinos": {
+        "ilha-do-campeche": "Passeio de lancha para a Ilha do Campeche",
+        "costa-da-lagoa": "Passeio de lancha na Costa da Lagoa",
+        "caixa-d-aco": "Passeio de lancha para o Caixa D'Aço",
+        "praia-do-tingua": "Passeio de lancha para a Praia do Tinguá",
+        "praia-de-palmas": "Passeio de lancha para Palmas"
+      }
+    },
+    "florianopolis": {
+      "metaTitulo": "Passeio de Lancha em Florianópolis: Roteiros e Preços | Boatzy",
+      "metaDescricao": "Passeios de lancha em Florianópolis com reserva online: Ilha do Campeche, Costa da Lagoa, Praia do Tinguá e mais. Compare lanchas, veja preços e escolha a data.",
+      "nomeCurto": "Florianópolis",
+      "sobretitulo": "Floripa pelo mar",
+      "titulo": "Passeio de lancha em Florianópolis",
+      "subtitulo": "As praias mais bonitas da Ilha da Magia, no seu ritmo: escolha o roteiro, conheça a lancha e reserve online.",
+      "introTitulo": "Por que fazer um passeio de lancha em Floripa?",
+      "intro1": "Florianópolis tem mais de 40 praias, ilhas ao redor e duas grandes baías de águas calmas. Muitos dos lugares mais bonitos — a Ilha do Campeche, a vila da Costa da Lagoa, as enseadas do norte da ilha — são muito mais fáceis (e alguns só possíveis) de alcançar pelo mar.",
+      "intro2": "Um passeio de lancha particular troca a fila da escuna e o horário fixo pelo seu próprio roteiro: você escolhe onde ancorar, quanto tempo ficar em cada praia e quem vai junto. Para grupos de amigos e famílias, dividir a lancha costuma sair mais em conta do que parece.",
+      "intro3": "Se a dúvida é o que fazer em Floripa, poucos programas juntam tanta diversão: mergulho em água cristalina, almoço em restaurante pé na areia e o pôr do sol visto do mar.",
+      "faq": {
+        "preco": {
+          "pergunta": "Quanto custa um passeio de lancha em Florianópolis?",
+          "resposta": "O valor depende da lancha, da duração e do roteiro. No Boatzy cada passeio mostra o preço final antes da reserva — sem taxas surpresa — e o valor é do grupo, então fica bem mais em conta quando dividido entre os amigos. Use a busca para comparar datas e preços."
+        },
+        "roteiros": {
+          "pergunta": "Quais são os passeios de lancha mais procurados em Floripa?",
+          "resposta": "A Ilha do Campeche, chamada de \"Caribe Brasileiro\", a Costa da Lagoa, na Lagoa da Conceição, e as praias do norte da ilha estão entre os favoritos. Saindo de Florianópolis também dá para navegar até a Praia do Tinguá e Palmas, em Governador Celso Ramos, e até o Caixa D'Aço, em Porto Belo."
+        },
+        "habilitacao": {
+          "pergunta": "Preciso ter habilitação náutica para fazer o passeio?",
+          "resposta": "Não, quando o passeio sai com marinheiro ou comandante da embarcação. Cada página de passeio informa se a lancha vai com condutor, sem condutor ou se ele é opcional — e o marinheiro pode ser incluído na própria reserva."
+        },
+        "epoca": {
+          "pergunta": "Qual a melhor época para passear de lancha em Florianópolis?",
+          "resposta": "O verão, de dezembro a março, tem mar mais quente e dias mais longos — é a alta temporada, então vale reservar com antecedência. Na primavera e no outono há bons dias de sol e menos movimento nas praias. O passeio sempre depende das condições do tempo e do mar."
+        },
+        "pessoas": {
+          "pergunta": "Quantas pessoas cabem em uma lancha?",
+          "resposta": "Depende da embarcação. Cada passeio mostra a capacidade máxima de pessoas, além do tamanho da lancha, banheiro, comodidades e equipamentos de segurança."
+        },
+        "clima": {
+          "pergunta": "E se o tempo virar no dia do passeio?",
+          "resposta": "As regras de cancelamento — inclusive para imprevistos com o clima — aparecem antes do pagamento. E o valor fica protegido pelo Boatzy e só é repassado ao dono da embarcação depois que o passeio acontece."
+        }
+      }
+    },
+    "santa-catarina": {
+      "metaTitulo": "Passeio de Lancha em Santa Catarina: Floripa, Porto Belo e mais | Boatzy",
+      "metaDescricao": "Passeios de lancha em Santa Catarina: Florianópolis, Governador Celso Ramos e Porto Belo (Caixa D'Aço). Compare roteiros e lanchas e reserve online.",
+      "nomeCurto": "Santa Catarina",
+      "sobretitulo": "O litoral catarinense pelo mar",
+      "titulo": "Passeio de lancha em Santa Catarina",
+      "subtitulo": "Ilhas, enseadas e praias de água cristalina de Florianópolis a Porto Belo — escolha o passeio e reserve online.",
+      "introTitulo": "O melhor do litoral de Santa Catarina se vê de lancha",
+      "intro1": "O litoral catarinense é recortado por baías abrigadas, ilhas e praias que só se alcançam pelo mar. De lancha, um único dia rende o que levaria vários de carro: Florianópolis, Governador Celso Ramos, Bombinhas e Porto Belo estão a poucas milhas náuticas umas das outras.",
+      "intro2": "Os roteiros vão da tranquilidade das águas da Baía Norte e da Praia do Tinguá à agitação do Caixa D'Aço, em Porto Belo, o ponto de encontro das lanchas no verão. Para quem quer mergulho, a região de Palmas e as ilhas ao redor têm água transparente e vida marinha.",
+      "intro3": "No Boatzy você compara lanchas, roteiros e preços em um só lugar, vê a agenda ao vivo e paga online com segurança.",
+      "faq": {
+        "onde": {
+          "pergunta": "Onde fazer passeio de lancha em Santa Catarina?",
+          "resposta": "Os destinos mais procurados ficam entre Florianópolis e Porto Belo: a Ilha do Campeche e a Costa da Lagoa, em Floripa; a Praia do Tinguá e Palmas, em Governador Celso Ramos; e o Caixa D'Aço, em Porto Belo. Muitos passeios saem de Florianópolis e combinam mais de um destino."
+        },
+        "preco": {
+          "pergunta": "Quanto custa um passeio de lancha em Santa Catarina?",
+          "resposta": "Varia com a lancha, a duração e o roteiro. No Boatzy o preço mostrado já é o valor final do grupo, sem taxas surpresa, e você pode comparar datas para encontrar a melhor opção."
+        },
+        "caixa": {
+          "pergunta": "Dá para ir de lancha de Florianópolis até Porto Belo?",
+          "resposta": "Sim. Há passeios que saem de Florianópolis e navegam até o Caixa D'Aço, em Porto Belo, passando pelo litoral norte. A duração e as paradas aparecem na página de cada roteiro."
+        },
+        "habilitacao": {
+          "pergunta": "Preciso ter habilitação náutica?",
+          "resposta": "Não, quando o passeio sai com marinheiro ou comandante. A página de cada passeio informa se a lancha vai com condutor, sem condutor ou se ele é opcional."
+        },
+        "epoca": {
+          "pergunta": "Qual a melhor época para passeios de lancha em SC?",
+          "resposta": "De dezembro a março é a alta temporada, com mar mais quente e dias longos — reserve com antecedência. Primavera e outono têm dias bonitos e menos movimento. O passeio sempre depende das condições do tempo e do mar."
+        }
+      }
+    }
+  },
+  "SecaoLanchaHome": {
+    "sobretitulo": "Passeios de lancha em Floripa e SC",
+    "titulo": "Diversão em Floripa começa no mar",
+    "texto1": "O Boatzy reúne passeios de lancha em Florianópolis e no litoral de Santa Catarina com reserva 100% online. Compare lanchas, veja fotos, capacidade e o que está incluso, e escolha a data na agenda ao vivo dos proprietários.",
+    "texto2": "Da Ilha do Campeche à Costa da Lagoa, da Praia do Tinguá ao Caixa D'Aço: escolha o roteiro, chame os amigos e aproveite um dos melhores programas para fazer em Floripa.",
+    "linkFloripa": "Passeio de lancha em Florianópolis",
+    "linkSC": "Passeio de lancha em Santa Catarina",
+    "destinosTitulo": "Roteiros mais procurados"
+  },
+  "SeoPaginas": {
+    "roteiro": {
+      "titulo": "{nome} — Passeio de {tipo} em {cidade} | Boatzy",
+      "tituloSemLocal": "{nome} — Passeio de {tipo} | Boatzy",
+      "descricao": "Passeio de {tipo} em {cidade}: {texto}",
+      "descricaoPadrao": "Passeio de {tipo} em {cidade}. Veja fotos da embarcação, o roteiro, o preço e as datas livres e reserve online com pagamento seguro."
+    },
+    "embarcacao": {
+      "titulo": "{nome} — {tipo} para passeios em {cidade} | Boatzy",
+      "tituloSemLocal": "{nome} — {tipo} para passeios | Boatzy",
+      "descricaoPadrao": "Conheça {nome} ({tipo}): fotos, capacidade, comodidades e os passeios disponíveis. Reserve online no Boatzy."
+    },
+    "venda": {
+      "titulo": "{nome} à venda — {fabricante} {ano} | Boatzy",
+      "descricaoPadrao": "{tipo} {fabricante} {ano} à venda. Veja fotos, ficha técnica e fale com o vendedor no Boatzy."
+    },
+    "buscar": {
+      "titulo": "Buscar Passeios de Lancha em Florianópolis e SC | Boatzy",
+      "descricao": "Encontre passeios de lancha e barco em Florianópolis e Santa Catarina. Filtre por data, pessoas e destino, compare preços e reserve online."
+    },
+    "embarcacoes": {
+      "titulo": "Lanchas e Barcos para Passeio em Florianópolis | Boatzy",
+      "descricao": "Lanchas, iates e barcos para passeio em Florianópolis e Santa Catarina. Veja fotos, capacidade e comodidades de cada embarcação e reserve online."
+    }
+  }
+}

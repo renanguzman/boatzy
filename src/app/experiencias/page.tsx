@@ -6,10 +6,13 @@ import { getTranslations } from 'next-intl/server';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import { PASSEIOS_DESTAQUE } from '@/lib/passeios';
+import { metadadosPagina } from '@/lib/seo';
+import JsonLd from '@/components/seo/JsonLd';
+import { schemaListaItens } from '@/lib/seo-schema';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('Experiencias');
-  return { title: t('metaTitulo'), description: t('metaDescricao') };
+  return metadadosPagina({ titulo: t('metaTitulo'), descricao: t('metaDescricao'), caminho: '/experiencias' });
 }
 
 export default async function ExperienciasPage() {
@@ -22,6 +25,12 @@ export default async function ExperienciasPage() {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <JsonLd
+        dados={schemaListaItens(
+          t('metaTitulo'),
+          [destaque, ...resto].filter(Boolean).map((p) => ({ nome: p.titulo, caminho: `/passeios/${p.slug}`, imagem: `/images/og/${p.slug}.jpg` })),
+        )}
+      />
       <Header />
 
       <main className="flex-1 bg-white">

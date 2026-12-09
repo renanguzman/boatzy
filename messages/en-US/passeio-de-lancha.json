@@ -1,0 +1,149 @@
+{
+  "PasseioDeLancha": {
+    "comum": {
+      "inicio": "Home",
+      "trilha": "Speedboat tours",
+      "disponiveisTitulo": "Available speedboat tours",
+      "disponiveisTexto": "Pick the route, see photos of the boat and the live calendar, and book online.",
+      "aPartirDe": "Tours from {valor}",
+      "vazio": "New tours are on the way. In the meantime, see every option in the search.",
+      "verTodos": "See all tours",
+      "destinosTitulo": "Destinations to explore by boat",
+      "destinosTexto": "Guides to what to expect at each stop — beaches, restaurants and tips from people who sail here.",
+      "lerGuia": "Read the guide",
+      "comoFuncionaTitulo": "How to book your speedboat tour",
+      "passos": {
+        "escolha": {
+          "titulo": "Choose the tour",
+          "texto": "Compare routes, duration, capacity and what's included. Each page shows photos of the boat and the operator's profile."
+        },
+        "data": {
+          "titulo": "Check the live calendar",
+          "texto": "Open dates show up instantly, updated by the boat owners themselves. Pick the day and the number of people."
+        },
+        "pague": {
+          "titulo": "Book and pay online",
+          "texto": "Pay by Pix or card. Your money is held by Boatzy and only released to the owner after the tour."
+        }
+      },
+      "faqTitulo": "Frequently asked questions",
+      "ctaTitulo": "Ready for your day at sea?",
+      "ctaTexto": "See the open dates and lock in your speedboat tour in a few minutes.",
+      "ctaBotao": "Search tours",
+      "vejaTambem": "See also",
+      "destinos": {
+        "ilha-do-campeche": "Speedboat tour to Campeche Island",
+        "costa-da-lagoa": "Speedboat tour to Costa da Lagoa",
+        "caixa-d-aco": "Speedboat tour to Caixa D'Aço",
+        "praia-do-tingua": "Speedboat tour to Tinguá Beach",
+        "praia-de-palmas": "Speedboat tour to Palmas"
+      }
+    },
+    "florianopolis": {
+      "metaTitulo": "Speedboat Tours in Florianópolis: Routes and Prices | Boatzy",
+      "metaDescricao": "Speedboat tours in Florianópolis, Brazil, booked online: Campeche Island, Costa da Lagoa, Tinguá Beach and more. Compare boats, see prices and pick a date.",
+      "nomeCurto": "Florianópolis",
+      "sobretitulo": "Floripa from the sea",
+      "titulo": "Speedboat tours in Florianópolis",
+      "subtitulo": "The most beautiful beaches of the Island of Magic, at your own pace: pick the route, meet the boat and book online.",
+      "introTitulo": "Why take a speedboat tour in Floripa?",
+      "intro1": "Florianópolis has more than 40 beaches, islands all around and two large bays of calm water. Many of the most beautiful spots — Campeche Island, the village of Costa da Lagoa, the coves in the north of the island — are much easier (and some only possible) to reach by sea.",
+      "intro2": "A private speedboat tour swaps the tour-boat line and fixed schedule for your own route: you choose where to anchor, how long to stay at each beach and who comes along. For groups of friends and families, sharing the boat often costs less than you'd think.",
+      "intro3": "If you're wondering what to do in Floripa, few plans pack this much fun: snorkeling in crystal-clear water, lunch at a beachfront restaurant and the sunset seen from the sea.",
+      "faq": {
+        "preco": {
+          "pergunta": "How much does a speedboat tour in Florianópolis cost?",
+          "resposta": "It depends on the boat, the duration and the route. On Boatzy every tour shows the final price before you book — no surprise fees — and the price is for the group, so it gets much cheaper when split among friends. Use the search to compare dates and prices."
+        },
+        "roteiros": {
+          "pergunta": "What are the most popular speedboat tours in Floripa?",
+          "resposta": "Campeche Island, known as the \"Brazilian Caribbean\", Costa da Lagoa on Conceição Lagoon and the beaches in the north of the island are among the favorites. From Florianópolis you can also sail to Tinguá Beach and Palmas, in Governador Celso Ramos, and to Caixa D'Aço, in Porto Belo."
+        },
+        "habilitacao": {
+          "pergunta": "Do I need a boating license to take the tour?",
+          "resposta": "No, when the tour comes with a skipper. Each tour page says whether the boat comes with a skipper, without one, or with a skipper as an option — and the skipper can be added to the same booking."
+        },
+        "epoca": {
+          "pergunta": "When is the best time for a speedboat tour in Florianópolis?",
+          "resposta": "Summer, from December to March, brings warmer water and longer days — it's high season, so book ahead. Spring and autumn have good sunny days and quieter beaches. The tour always depends on weather and sea conditions."
+        },
+        "pessoas": {
+          "pergunta": "How many people fit on a speedboat?",
+          "resposta": "It depends on the boat. Each tour shows the maximum number of people, plus the boat's size, bathroom, amenities and safety equipment."
+        },
+        "clima": {
+          "pergunta": "What if the weather turns on the day of the tour?",
+          "resposta": "The cancellation rules — including for weather issues — are shown before payment. And your money is held by Boatzy and only released to the boat owner after the tour takes place."
+        }
+      }
+    },
+    "santa-catarina": {
+      "metaTitulo": "Speedboat Tours in Santa Catarina: Floripa, Porto Belo and more | Boatzy",
+      "metaDescricao": "Speedboat tours in Santa Catarina, Brazil: Florianópolis, Governador Celso Ramos and Porto Belo (Caixa D'Aço). Compare routes and boats and book online.",
+      "nomeCurto": "Santa Catarina",
+      "sobretitulo": "The Santa Catarina coast from the sea",
+      "titulo": "Speedboat tours in Santa Catarina",
+      "subtitulo": "Islands, coves and crystal-clear beaches from Florianópolis to Porto Belo — pick the tour and book online.",
+      "introTitulo": "The best of the Santa Catarina coast is seen by boat",
+      "intro1": "The Santa Catarina coast is carved with sheltered bays, islands and beaches you can only reach by sea. By boat, a single day covers what would take several by car: Florianópolis, Governador Celso Ramos, Bombinhas and Porto Belo are just a few nautical miles apart.",
+      "intro2": "Routes range from the calm waters of the North Bay and Tinguá Beach to the buzz of Caixa D'Aço, in Porto Belo, the summer meeting point for speedboats. For snorkeling, the Palmas area and the surrounding islands have clear water and marine life.",
+      "intro3": "On Boatzy you compare boats, routes and prices in one place, see the live calendar and pay online securely.",
+      "faq": {
+        "onde": {
+          "pergunta": "Where can I take a speedboat tour in Santa Catarina?",
+          "resposta": "The most popular destinations lie between Florianópolis and Porto Belo: Campeche Island and Costa da Lagoa, in Floripa; Tinguá Beach and Palmas, in Governador Celso Ramos; and Caixa D'Aço, in Porto Belo. Many tours leave from Florianópolis and combine more than one destination."
+        },
+        "preco": {
+          "pergunta": "How much does a speedboat tour in Santa Catarina cost?",
+          "resposta": "It varies with the boat, the duration and the route. On Boatzy the price shown is already the group's final price, with no surprise fees, and you can compare dates to find the best option."
+        },
+        "caixa": {
+          "pergunta": "Can I go by boat from Florianópolis to Porto Belo?",
+          "resposta": "Yes. Some tours leave from Florianópolis and sail to Caixa D'Aço, in Porto Belo, along the northern coast. The duration and stops are shown on each tour's page."
+        },
+        "habilitacao": {
+          "pergunta": "Do I need a boating license?",
+          "resposta": "No, when the tour comes with a skipper. Each tour page says whether the boat comes with a skipper, without one, or with a skipper as an option."
+        },
+        "epoca": {
+          "pergunta": "When is the best time for speedboat tours in Santa Catarina?",
+          "resposta": "December to March is high season, with warmer water and long days — book ahead. Spring and autumn bring lovely days and fewer crowds. The tour always depends on weather and sea conditions."
+        }
+      }
+    }
+  },
+  "SecaoLanchaHome": {
+    "sobretitulo": "Speedboat tours in Floripa and Santa Catarina",
+    "titulo": "Fun in Floripa starts at sea",
+    "texto1": "Boatzy brings together speedboat tours in Florianópolis and along the Santa Catarina coast, booked 100% online. Compare boats, see photos, capacity and what's included, and pick a date on the owners' live calendar.",
+    "texto2": "From Campeche Island to Costa da Lagoa, from Tinguá Beach to Caixa D'Aço: choose the route, invite your friends and enjoy one of the best things to do in Floripa.",
+    "linkFloripa": "Speedboat tours in Florianópolis",
+    "linkSC": "Speedboat tours in Santa Catarina",
+    "destinosTitulo": "Most popular routes"
+  },
+  "SeoPaginas": {
+    "roteiro": {
+      "titulo": "{nome} — {tipo} tour in {cidade} | Boatzy",
+      "tituloSemLocal": "{nome} — {tipo} tour | Boatzy",
+      "descricao": "{tipo} tour in {cidade}: {texto}",
+      "descricaoPadrao": "{tipo} tour in {cidade}. See photos of the boat, the route, the price and open dates, and book online with secure payment."
+    },
+    "embarcacao": {
+      "titulo": "{nome} — {tipo} for tours in {cidade} | Boatzy",
+      "tituloSemLocal": "{nome} — {tipo} for tours | Boatzy",
+      "descricaoPadrao": "Meet {nome} ({tipo}): photos, capacity, amenities and available tours. Book online on Boatzy."
+    },
+    "venda": {
+      "titulo": "{nome} for sale — {fabricante} {ano} | Boatzy",
+      "descricaoPadrao": "{tipo} {fabricante} {ano} for sale. See photos, specs and contact the seller on Boatzy."
+    },
+    "buscar": {
+      "titulo": "Search Speedboat Tours in Florianópolis, Brazil | Boatzy",
+      "descricao": "Find speedboat and boat tours in Florianópolis and Santa Catarina. Filter by date, people and destination, compare prices and book online."
+    },
+    "embarcacoes": {
+      "titulo": "Speedboats and Boats for Tours in Florianópolis | Boatzy",
+      "descricao": "Speedboats, yachts and boats for tours in Florianópolis and Santa Catarina. See photos, capacity and amenities of each boat and book online."
+    }
+  }
+}

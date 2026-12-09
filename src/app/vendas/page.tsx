@@ -16,6 +16,7 @@ import AbasBusca from '../buscar/_components/AbasBusca';
 import { NavegacaoBuscaProvider, AreaResultados } from '@/components/busca/NavegacaoBusca';
 import { buildVendasUrl, type VendasSearchParams } from './_lib/filtros';
 import AnuncioVendaCard, { type AnuncioVendaCardData } from './_components/AnuncioVendaCard';
+import { metadadosPagina } from '@/lib/seo';
 
 const POR_PAGINA = 24;
 
@@ -53,7 +54,8 @@ function getPageNumbers(current: number, total: number): (number | '…')[] {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await getTranslations('Vendas'))('metaTitulo') };
+  const t = await getTranslations('Vendas');
+  return metadadosPagina({ titulo: t('metaTitulo'), descricao: t('metaDescricao'), caminho: '/vendas' });
 }
 
 export default async function VendasPage({ searchParams }: { searchParams: Promise<SearchParams> }) {

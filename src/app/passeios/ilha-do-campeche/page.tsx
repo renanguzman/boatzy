@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { bulletListClass, CtaPasseio, Figura, headingClass, LayoutArtigo, marcacao, metadadosPasseio } from '../_components/Artigo';
 
 export function generateMetadata(): Promise<Metadata> {
-  return metadadosPasseio('ilha-do-campeche', true);
+  return metadadosPasseio('ilha-do-campeche');
 }
 
 export default async function IlhaDoCampechePage() {

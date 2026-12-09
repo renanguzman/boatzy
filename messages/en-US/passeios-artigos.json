@@ -28,11 +28,12 @@
       "porQueTitulo": "Why choose Boatzy for this adventure?",
       "porQueIntro": "Planning your Caixa D'Aço trip should be as relaxing as the trip itself. With Boatzy, you get the best booking experience on the market:",
       "ctaTitulo": "Ready to experience the height of summer in Santa Catarina?",
-      "ctaTexto": "Head to Boatzy's search, book the right speedboat for your crew and get ready for an unforgettable day at Caixa D'Aço!"
+      "ctaTexto": "Head to Boatzy's search, book the right speedboat for your crew and get ready for an unforgettable day at Caixa D'Aço!",
+      "seoTitulo": "Speedboat Tour to Caixa D'Aço, Porto Belo | Boatzy"
     },
     "ilha-do-campeche": {
       "metaTitulo": "Boat Trip to Campeche Island",
-      "metaDescricao": "Discover the \"Brazilian Caribbean\": an exclusive boat trip to Campeche Island.",
+      "metaDescricao": "Discover the \"Brazilian Caribbean\" by speedboat: how to reach Campeche Island from Florianópolis, what to do there and why a private boat beats the tour boats.",
       "altHero": "Campeche Island",
       "intro1": "If you're planning a trip to Florianópolis, you've surely heard of a place where the sand is incredibly white and the sea shows shades of blue and turquoise that look straight out of an Instagram filter. We're talking about <em>Campeche Island</em>, affectionately — and rightly — nicknamed the \"Brazilian Caribbean\".",
       "intro2": "Located in the south of Florianópolis, facing Campeche Beach, the island is a nature reserve protected by IPHAN (Brazil's National Historic and Artistic Heritage Institute), home not only to lush nature but also to one of the largest collections of rock carvings on the Brazilian coast.",
@@ -68,7 +69,8 @@
         "cedo": "<b>Leave early:</b> To enjoy calmer seas and secure the best anchoring spots (limited by the Navy), schedule your departure for 9 a.m."
       },
       "ctaTitulo": "Ready for the best day of your summer?",
-      "ctaTexto": "Head to Boatzy's search, pick the speedboat that best suits your group and get ready to discover the Brazilian Caribbean the way you deserve. Happy sailing!"
+      "ctaTexto": "Head to Boatzy's search, pick the speedboat that best suits your group and get ready to discover the Brazilian Caribbean the way you deserve. Happy sailing!",
+      "seoTitulo": "Speedboat Tour to Campeche Island (Floripa) | Boatzy"
     },
     "costa-da-lagoa": {
       "metaDescricao": "A boat trip across Lagoa da Conceição to Costa da Lagoa: great food, waterfalls and the best way to enjoy Florianópolis' calm waters.",
@@ -91,7 +93,8 @@
       "porQueTitulo": "Why book your trip with Boatzy?",
       "porQueIntro": "Boatzy was designed to bring you closer to the sea. Booking your boat with us means a premium experience from start to finish:",
       "ctaTitulo": "Ready to explore the lagoon's secrets?",
-      "ctaTexto": "Head to Boatzy's search, find the perfect boat for your group and get ready for an unforgettable day of food and fun!"
+      "ctaTexto": "Head to Boatzy's search, find the perfect boat for your group and get ready for an unforgettable day of food and fun!",
+      "seoTitulo": "Speedboat Tour to Costa da Lagoa, Florianópolis | Boatzy"
     },
     "praia-do-tingua": {
       "metaDescricao": "Find out why Tinguá Beach, in Governador Celso Ramos, is the most coveted destination and the perfect meeting point for speedboats in Santa Catarina's summer.",
@@ -108,7 +111,8 @@
       "porQueTitulo": "Why choose Boatzy?",
       "porQueIntro": "Boatzy was designed to bring you closer to the sea. Planning your Tinguá trip on our platform means:",
       "ctaTitulo": "Ready to experience the height of summer in Santa Catarina?",
-      "ctaTexto": "Head to Boatzy's search, book the right speedboat for your crew and get ready for an unforgettable day at Tinguá Beach!"
+      "ctaTexto": "Head to Boatzy's search, book the right speedboat for your crew and get ready for an unforgettable day at Tinguá Beach!",
+      "seoTitulo": "Speedboat Tour to Tinguá Beach (Brazil) | Boatzy"
     },
     "praia-de-palmas": {
       "metaDescricao": "Explore Palmas Island by boat. A trip focused on pristine nature and swimming in crystal-clear water in the same bay as Palmas Beach, with Blue Flag standards.",
@@ -122,7 +126,8 @@
       "porQueTitulo": "Why choose Boatzy?",
       "porQueIntro": "Planning your Palmas Island trip should be as relaxing as the trip itself. With Boatzy, you get the best booking experience on the market:",
       "ctaTitulo": "Ready to explore world-class waters?",
-      "ctaTexto": "Head to Boatzy's search, find the perfect boat for your group and get ready for an unforgettable day connecting with nature!"
+      "ctaTexto": "Head to Boatzy's search, find the perfect boat for your group and get ready for an unforgettable day connecting with nature!",
+      "seoTitulo": "Speedboat Tour to Palmas, Gov. Celso Ramos | Boatzy"
     }
   }
 }

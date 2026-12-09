@@ -13,6 +13,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getAvaliacoesResumoPorEmbarcacao, getAvaliacoesResumoPorRoteiro } from '@/lib/avaliacoes';
 import { getOperadorPublico } from '@/lib/operador';
 import OperadorHero from './_components/OperadorHero';
+import { metadadosPagina } from '@/lib/seo';
 
 const ROTEIRO_SELECT = `id, nome, descricao, quantidade_pessoas, preco_minimo_cliente, preco_minimo_modelo,
    duracao, duracao_horas,
@@ -40,15 +41,12 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const t = await getTranslations('Operador.pagina');
   const resumo = operador.bio.replace(/\s+/g, ' ').trim();
   const descricao = resumo.length > 155 ? `${resumo.slice(0, 152).trimEnd()}…` : resumo;
-  return {
-    title: t('metaTitulo', { nome: operador.nome }),
-    description: descricao || t('metaDescricaoPadrao', { nome: operador.nome }),
-    openGraph: {
-      title: t('metaTitulo', { nome: operador.nome }),
-      description: descricao || t('metaDescricaoPadrao', { nome: operador.nome }),
-      images: [{ url: operador.fotoUrl, alt: operador.nome }],
-    },
-  };
+  return metadadosPagina({
+    titulo: t('metaTitulo', { nome: operador.nome }),
+    descricao: descricao || t('metaDescricaoPadrao', { nome: operador.nome }),
+    caminho: `/operadores/${id}`,
+    imagem: { url: operador.fotoUrl, alt: operador.nome },
+  });
 }
 
 /**

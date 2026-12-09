@@ -1,4 +1,6 @@
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { getLocale, getTranslations } from 'next-intl/server';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import EmbarcacaoDetalheView, { type EmbarcacaoDetalheDados } from '../_components/EmbarcacaoDetalheView';
@@ -10,12 +12,49 @@ import { getAvaliacoesResumoPorRoteiro } from '@/lib/avaliacoes';
 import { precoNaDataDeLinha, type PrecoNaData } from '@/lib/precos-roteiro';
 import { getOperadorPublico } from '@/lib/operador';
 import OperadorSecaoSite from '@/components/operador/OperadorSecaoSite';
+import JsonLd from '@/components/seo/JsonLd';
+import { metadadosPagina, resumirTexto } from '@/lib/seo';
+import { schemaBreadcrumb, schemaListaItens } from '@/lib/seo-schema';
 
 const ROTEIRO_SELECT = `id, nome, descricao, quantidade_pessoas, preco_minimo_cliente, preco_minimo_modelo,
    duracao, duracao_horas,
    municipios ( nome, estados ( uf ) ),
    roteiro_imagens ( url_imagem, principal ),
    embarcacao ( embarcacao_tipo ( nome ) )`;
+
+/** Título/descrição/imagem de compartilhamento da embarcação (SPEC §123.5). */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const { data } = await supabaseAdmin
+    .from('embarcacao')
+    .select('id, nome, descricao, embarcacao_tipo ( nome ), municipios ( nome ), embarcacao_imagens ( url_imagem, principal, ordem )')
+    .eq('id', id)
+    .eq('status', 'ativo')
+    .maybeSingle();
+  if (!data) return { robots: { index: false } };
+  const e = data as unknown as {
+    id: string;
+    nome: string;
+    descricao: string | null;
+    embarcacao_tipo: { nome: string } | null;
+    municipios: { nome: string } | null;
+    embarcacao_imagens: { url_imagem: string; principal: boolean; ordem: number | null }[];
+  };
+
+  const [t, locale] = await Promise.all([getTranslations('SeoPaginas.embarcacao'), getLocale()]);
+  const tipoBase = e.embarcacao_tipo?.nome?.trim() || 'Lancha';
+  const tipo = locale === 'en-US' ? tipoBase : tipoBase.toLowerCase();
+  const cidade = e.municipios?.nome;
+  const imagem = [...e.embarcacao_imagens].sort(
+    (a, b) => Number(b.principal) - Number(a.principal) || (a.ordem ?? 0) - (b.ordem ?? 0),
+  )[0];
+  return metadadosPagina({
+    titulo: cidade ? t('titulo', { nome: e.nome, tipo: tipoBase, cidade }) : t('tituloSemLocal', { nome: e.nome, tipo: tipoBase }),
+    descricao: resumirTexto(e.descricao) || t('descricaoPadrao', { nome: e.nome, tipo }),
+    caminho: `/embarcacoes/${e.id}/roteiros`,
+    imagem: imagem ? { url: imagem.url_imagem, alt: e.nome } : null,
+  });
+}
 
 export default async function RoteirosDaEmbarcacaoPage({
   params,
@@ -121,8 +160,21 @@ export default async function RoteirosDaEmbarcacaoPage({
 
   const ehDono = user?.id === embarcacao.owner_id;
 
+  const tTrilha = await getTranslations('PasseioDeLancha');
+  const jsonLd = [
+    schemaBreadcrumb([
+      { nome: tTrilha('comum.inicio'), caminho: '/' },
+      { nome: tTrilha('florianopolis.titulo'), caminho: '/passeio-de-lancha/florianopolis' },
+      { nome: embarcacao.nome, caminho: `/embarcacoes/${embarcacao.id}/roteiros` },
+    ]),
+    ...(roteiros.length > 0
+      ? [schemaListaItens(embarcacao.nome, roteiros.map((r) => ({ nome: r.nome, caminho: `/roteiros/${r.id}` })))]
+      : []),
+  ];
+
   return (
     <div className="min-h-screen bg-white">
+      <JsonLd dados={jsonLd} />
       <Header />
 
       <EmbarcacaoDetalheView

@@ -1,4 +1,7 @@
+import type { Metadata } from 'next';
+import { cache } from 'react';
 import { notFound } from 'next/navigation';
+import { getLocale, getTranslations } from 'next-intl/server';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import EventoAnalytics from '@/components/analytics/EventoAnalytics';
@@ -14,6 +17,9 @@ import { dataMaximaReservaISO, hojeISO } from '@/lib/datas';
 import { DIAS_APOS_JANELA, diasParaCliente, type CalendarioCliente } from '@/lib/disponibilidade';
 import { escolherDiaDoPreco } from '@/lib/precos-roteiro';
 import type { ReservaModalidadePreco } from '@/types/supabase';
+import JsonLd from '@/components/seo/JsonLd';
+import { metadadosPagina, resumirTexto } from '@/lib/seo';
+import { schemaBreadcrumb, schemaRoteiro } from '@/lib/seo-schema';
 
 type RoteiroDetalhe = RoteiroDetalheDados & {
   owner_id: string;
@@ -21,7 +27,60 @@ type RoteiroDetalhe = RoteiroDetalheDados & {
   janela_reserva_meses: number;
   /** Modelo do "a partir de" anunciado no card. */
   preco_minimo_modelo: ReservaModalidadePreco | null;
+  /** "A partir de" com a taxa — o preço do JSON-LD (o mesmo do card). */
+  preco_minimo_cliente: number | null;
 };
+
+type RoteiroMeta = {
+  id: string;
+  nome: string;
+  descricao: string | null;
+  municipios: { nome: string; estados: { uf: string } | null } | null;
+  roteiro_imagens: { url_imagem: string; principal: boolean; ordem: number | null }[];
+  embarcacao: { embarcacao_tipo: { nome: string } | null } | null;
+};
+
+/** Dados do título/descrição/imagem de compartilhamento (SPEC §123.5). */
+const getRoteiroMeta = cache(async (id: string): Promise<RoteiroMeta | null> => {
+  const { data } = await supabaseAdmin
+    .from('roteiro')
+    .select('id, nome, descricao, municipios ( nome, estados ( uf ) ), roteiro_imagens ( url_imagem, principal, ordem ), embarcacao ( embarcacao_tipo ( nome ) )')
+    .eq('id', id)
+    .eq('ativo', true)
+    .maybeSingle();
+  return (data as unknown as RoteiroMeta | null) ?? null;
+});
+
+/** "Lancha" → "lancha" no meio da frase (em inglês o tipo fica como está). */
+function tipoNaFrase(tipo: string | null | undefined, locale: string): string {
+  const nome = tipo?.trim() || 'Lancha';
+  return locale === 'en-US' ? nome : nome.toLowerCase();
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const roteiro = await getRoteiroMeta(id);
+  if (!roteiro) return { robots: { index: false } };
+
+  const [t, locale] = await Promise.all([getTranslations('SeoPaginas.roteiro'), getLocale()]);
+  const tipo = tipoNaFrase(roteiro.embarcacao?.embarcacao_tipo?.nome, locale);
+  const cidade = roteiro.municipios?.nome;
+  const texto = resumirTexto(roteiro.descricao, 120);
+  const imagem = [...roteiro.roteiro_imagens].sort(
+    (a, b) => Number(b.principal) - Number(a.principal) || (a.ordem ?? 0) - (b.ordem ?? 0),
+  )[0];
+
+  return metadadosPagina({
+    titulo: cidade ? t('titulo', { nome: roteiro.nome, tipo, cidade }) : t('tituloSemLocal', { nome: roteiro.nome, tipo }),
+    descricao: cidade
+      ? texto
+        ? t('descricao', { tipo, cidade, texto })
+        : t('descricaoPadrao', { tipo, cidade })
+      : texto || roteiro.nome,
+    caminho: `/roteiros/${roteiro.id}`,
+    imagem: imagem ? { url: imagem.url_imagem, alt: roteiro.nome } : null,
+  });
+}
 
 
 export default async function RoteiroDetalhePage({
@@ -38,7 +97,7 @@ export default async function RoteiroDetalhePage({
     .from('roteiro')
     .select(`
       id, owner_id, embarcacao_id, nome, descricao, cortesias, origem, destino, duracao, duracao_horas, quantidade_pessoas, preco_base,
-      preco_diaria_ativo, preco_diaria_valor, preco_diaria_minimo, preco_minimo_modelo,
+      preco_diaria_ativo, preco_diaria_valor, preco_diaria_minimo, preco_minimo_modelo, preco_minimo_cliente,
       disponibilidade_dias_semana, janela_reserva_meses, horario_saida,
       latitude, longitude, cep, bairro, logradouro, logradouro_numero, complemento,
       municipios ( nome, estados ( uf, nome ) ),
@@ -129,8 +188,45 @@ export default async function RoteiroDetalhePage({
   // Dono vendo o próprio roteiro: sem CTA de chat (não conversa consigo mesmo).
   const ehDono = user?.id === roteiro.owner_id;
 
+  // Dados estruturados (SPEC §123.3): preço "a partir de", nota e avaliações visíveis na página.
+  const tTrilha = await getTranslations('PasseioDeLancha');
+  const notaMedia = avaliacoes.length > 0 ? avaliacoes.reduce((s, a) => s + Number(a.nota), 0) / avaliacoes.length : 0;
+  const imagensSeo = [...(roteiro.roteiro_imagens ?? []), ...(roteiro.embarcacao?.embarcacao_imagens ?? [])]
+    .sort((a, b) => Number(b.principal) - Number(a.principal) || (a.ordem ?? 0) - (b.ordem ?? 0))
+    .map((i) => i.url_imagem);
+  const regiaoTrilha = roteiro.municipios?.nome === 'Florianópolis' ? 'florianopolis' : 'santa-catarina';
+  const jsonLd = [
+    schemaRoteiro({
+      id: roteiro.id,
+      nome: roteiro.nome,
+      descricao: roteiro.descricao,
+      imagens: imagensSeo,
+      municipio: roteiro.municipios?.nome ?? null,
+      uf: roteiro.municipios?.estados?.uf ?? null,
+      tipoEmbarcacao: roteiro.embarcacao?.embarcacao_tipo?.nome ?? null,
+      embarcacao: roteiro.embarcacao?.nome ?? null,
+      duracaoHoras: roteiro.duracao_horas ?? null,
+      capacidade: roteiro.quantidade_pessoas ?? null,
+      precoMinimo: roteiro.preco_minimo_cliente,
+      avaliacaoMedia: notaMedia,
+      avaliacaoTotal: avaliacoes.length,
+      avaliacoes: avaliacoes.map((a) => ({
+        nota: Number(a.nota),
+        comentario: a.comentario,
+        autor: a.cliente?.name ?? null,
+        data: a.created_at,
+      })),
+    }),
+    schemaBreadcrumb([
+      { nome: tTrilha('comum.inicio'), caminho: '/' },
+      { nome: tTrilha(`${regiaoTrilha}.titulo`), caminho: `/passeio-de-lancha/${regiaoTrilha}` },
+      { nome: roteiro.nome, caminho: `/roteiros/${roteiro.id}` },
+    ]),
+  ];
+
   return (
     <div className="min-h-screen bg-white">
+      <JsonLd dados={jsonLd} />
       <Header />
       {/* GA4: visualização do roteiro (funil de reserva — SPEC §65) */}
       <EventoAnalytics

@@ -34,7 +34,8 @@
     }
   },
   "Vendas": {
-    "metaTitulo": "Embarcações à venda",
+    "metaTitulo": "Lanchas e Embarcações à Venda | Boatzy",
+    "metaDescricao": "Lanchas, iates, veleiros e outras embarcações à venda. Veja fotos, ficha técnica e preço e fale direto com o vendedor no Boatzy.",
     "titulo": {
       "geral": "Embarcações à venda",
       "tipo": "{tipo} à venda",

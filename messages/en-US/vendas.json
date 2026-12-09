@@ -34,7 +34,8 @@
     }
   },
   "Vendas": {
-    "metaTitulo": "Boats for sale",
+    "metaTitulo": "Speedboats and Boats for Sale | Boatzy",
+    "metaDescricao": "Speedboats, yachts, sailboats and other boats for sale. See photos, specs and price and talk directly to the seller on Boatzy.",
     "titulo": {
       "geral": "Boats for sale",
       "tipo": "{tipo} for sale",

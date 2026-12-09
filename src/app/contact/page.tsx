@@ -5,12 +5,13 @@ import Footer from '@/components/layout/Footer';
 import { Phone, MapPin } from 'lucide-react';
 import { gerarDesafioCaptcha } from '@/lib/contato-captcha';
 import ContactForm from './_components/ContactForm';
+import { metadadosPagina } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('Contato');
-  return { title: t('metaTitulo'), description: t('metaDescricao') };
+  return metadadosPagina({ titulo: t('metaTitulo'), descricao: t('metaDescricao'), caminho: '/contact' });
 }
 
 export default async function ContactPage() {

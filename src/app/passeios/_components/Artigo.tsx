@@ -2,11 +2,16 @@ import type { ReactNode } from 'react';
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
-import { getTranslations } from 'next-intl/server';
+import { ArrowRight, ChevronRight } from 'lucide-react';
+import { getLocale, getTranslations } from 'next-intl/server';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
-import type { SlugPasseio } from '@/lib/passeios';
+import JsonLd from '@/components/seo/JsonLd';
+import GradeRoteiros from '@/components/passeios/GradeRoteiros';
+import { PASSEIOS_DESTAQUE, type SlugPasseio } from '@/lib/passeios';
+import { metadadosPagina } from '@/lib/seo';
+import { schemaArtigo, schemaBreadcrumb } from '@/lib/seo-schema';
+import { getRoteirosParaSeo, TERMOS_DESTINO } from '@/lib/roteiros-seo';
 
 /**
  * Peças comuns dos artigos de /passeios/* (SPEC §94.11). O texto vem de
@@ -22,13 +27,24 @@ export const marcacao = {
   em: (texto: ReactNode) => <em>{texto}</em>,
 };
 
-/** Título "<título do passeio> — Boatzy" e descrição no idioma. */
-export async function metadadosPasseio(slug: SlugPasseio, tituloProprio = false): Promise<Metadata> {
-  const [t, tPasseios] = await Promise.all([getTranslations('ArtigoPasseio'), getTranslations('Passeios')]);
-  const titulo = tituloProprio && slug === 'ilha-do-campeche'
-    ? t('ilha-do-campeche.metaTitulo')
-    : tPasseios(`${slug}.titulo`);
-  return { title: t('sufixoTitulo', { titulo }), description: t(`${slug}.metaDescricao`) };
+/** Imagem de compartilhamento do artigo (1200×630 em public/images/og). */
+export function imagemOgPasseio(slug: SlugPasseio): string {
+  return `/images/og/${slug}.jpg`;
+}
+
+/**
+ * Metadados do artigo (SPEC §123.5): título focado na busca ("Passeio de lancha
+ * na/no <destino>"), descrição, canonical e Open Graph com a imagem do destino.
+ */
+export async function metadadosPasseio(slug: SlugPasseio): Promise<Metadata> {
+  const t = await getTranslations('ArtigoPasseio');
+  return metadadosPagina({
+    titulo: t(`${slug}.seoTitulo`),
+    descricao: t(`${slug}.metaDescricao`),
+    caminho: `/passeios/${slug}`,
+    tipo: 'article',
+    imagem: { url: imagemOgPasseio(slug), width: 1200, height: 630, alt: t(`${slug}.seoTitulo`) },
+  });
 }
 
 export async function LayoutArtigo({
@@ -42,9 +58,38 @@ export async function LayoutArtigo({
   alt: string;
   children: ReactNode;
 }) {
-  const tPasseios = await getTranslations('Passeios');
+  const [tPasseios, tArtigo, tNav, tLancha, locale] = await Promise.all([
+    getTranslations('Passeios'),
+    getTranslations('ArtigoPasseio'),
+    getTranslations('Navegacao'),
+    getTranslations('PasseioDeLancha'),
+    getLocale(),
+  ]);
+  const titulo = tPasseios(`${slug}.titulo`);
+  const caminho = `/passeios/${slug}`;
+  const passeio = PASSEIOS_DESTAQUE.find((p) => p.slug === slug);
+  // Passeios reais do destino (os que citam o lugar no nome vêm primeiro) — liga o guia à reserva.
+  const roteiros = await getRoteirosParaSeo({ uf: 'SC', termos: TERMOS_DESTINO[slug], limite: 3 });
+
   return (
     <div className="min-h-screen flex flex-col">
+      <JsonLd
+        dados={[
+          schemaArtigo({
+            titulo,
+            descricao: tArtigo(`${slug}.metaDescricao`),
+            caminho,
+            imagem: imagemOgPasseio(slug),
+            idioma: locale,
+            local: passeio ? `${passeio.destino}, ${passeio.local}` : 'Santa Catarina',
+          }),
+          schemaBreadcrumb([
+            { nome: tLancha('comum.inicio'), caminho: '/' },
+            { nome: tNav('experiencias'), caminho: '/experiencias' },
+            { nome: tLancha(`comum.destinos.${slug}`), caminho },
+          ]),
+        ]}
+      />
       <Header />
 
       <main className="flex-1 bg-white">
@@ -52,8 +97,15 @@ export async function LayoutArtigo({
         <section className="relative h-[50vh] min-h-[360px] flex items-end">
           <Image src={imagem} alt={alt} fill priority className="object-cover" />
           <div className="absolute inset-0 bg-gradient-to-t from-marinho/90 via-marinho/30 to-transparent" />
-          <div className="relative z-10 mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-10">
-            <h1 className="text-2xl sm:text-4xl font-bold text-white leading-tight">{tPasseios(`${slug}.titulo`)}</h1>
+          <div className="relative z-10 mx-auto max-w-3xl w-full px-4 sm:px-6 lg:px-8 py-10">
+            <nav aria-label="breadcrumb" className="mb-3">
+              <ol className="flex flex-wrap items-center gap-1 text-xs text-white/80">
+                <li><Link href="/" className="hover:text-white">{tLancha('comum.inicio')}</Link></li>
+                <li aria-hidden><ChevronRight className="h-3 w-3" /></li>
+                <li><Link href="/experiencias" className="hover:text-white">{tNav('experiencias')}</Link></li>
+              </ol>
+            </nav>
+            <h1 className="text-2xl sm:text-4xl font-bold text-white leading-tight">{titulo}</h1>
           </div>
         </section>
 
@@ -61,6 +113,34 @@ export async function LayoutArtigo({
         <article className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-12 text-slate-700 leading-relaxed space-y-8">
           {children}
         </article>
+
+        {/* Passeios disponíveis + páginas-pilar (SPEC §123.5) */}
+        <section className="bg-slate-50 border-t border-slate-100">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-12">
+            {roteiros.length > 0 && (
+              <>
+                <div className="flex items-end justify-between gap-4 mb-6">
+                  <h2 className="text-xl sm:text-2xl font-bold text-marinho">{tLancha('comum.disponiveisTitulo')}</h2>
+                  <Link href="/buscar" className="hidden sm:inline-flex items-center gap-1.5 text-sm font-medium text-marinho hover:text-turquesa-escuro">
+                    {tLancha('comum.verTodos')}
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </div>
+                <GradeRoteiros roteiros={roteiros} />
+              </>
+            )}
+            <p className={`${roteiros.length > 0 ? 'mt-8' : ''} text-sm text-slate-600`}>
+              {tLancha('comum.vejaTambem')}:{' '}
+              <Link href="/passeio-de-lancha/florianopolis" className="font-semibold text-marinho underline underline-offset-2 hover:text-turquesa-escuro">
+                {tLancha('florianopolis.titulo')}
+              </Link>
+              {' · '}
+              <Link href="/passeio-de-lancha/santa-catarina" className="font-semibold text-marinho underline underline-offset-2 hover:text-turquesa-escuro">
+                {tLancha('santa-catarina.titulo')}
+              </Link>
+            </p>
+          </div>
+        </section>
       </main>
 
       <Footer />

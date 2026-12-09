@@ -10,6 +10,8 @@ export type Passeio = {
   imagem: string;
   /** Localidade exibida como badge na listagem (nome próprio — não muda com o idioma). */
   local: string;
+  /** Nome do destino (nome próprio) — `about` do JSON-LD do artigo (SPEC §123.5). */
+  destino: string;
 };
 
 export const PASSEIOS_DESTAQUE: Passeio[] = [
@@ -17,25 +19,30 @@ export const PASSEIOS_DESTAQUE: Passeio[] = [
     slug: 'ilha-do-campeche',
     imagem: '/images/passeios/ilha-do-campeche.jpg',
     local: 'Florianópolis, SC',
+    destino: 'Ilha do Campeche',
   },
   {
     slug: 'costa-da-lagoa',
     imagem: '/images/passeios/costa-da-lagoa.png',
     local: 'Florianópolis, SC',
+    destino: 'Costa da Lagoa',
   },
   {
     slug: 'caixa-d-aco',
     imagem: '/images/passeios/caixa-d-aco.png',
     local: 'Porto Belo, SC',
+    destino: "Caixa D'Aço",
   },
   {
     slug: 'praia-do-tingua',
     imagem: '/images/passeios/praia-do-tingua.png',
     local: 'Governador Celso Ramos, SC',
+    destino: 'Praia do Tinguá',
   },
   {
     slug: 'praia-de-palmas',
     imagem: '/images/passeios/praia-de-palmas.png',
     local: 'Governador Celso Ramos, SC',
+    destino: 'Praia de Palmas',
   },
 ];

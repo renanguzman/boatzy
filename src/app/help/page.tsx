@@ -3,10 +3,11 @@ import { getTranslations } from 'next-intl/server';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import FaqContent from './_components/FaqContent';
+import { metadadosPagina } from '@/lib/seo';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('Ajuda');
-  return { title: t('metaTitulo'), description: t('metaDescricao') };
+  return metadadosPagina({ titulo: t('metaTitulo'), descricao: t('metaDescricao'), caminho: '/help' });
 }
 
 export default async function HelpPage() {

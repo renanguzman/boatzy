@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { HEADER_AREA, isRotaInterna } from '@/i18n/config';
 import { HEADER_SOLICITAR_GESTOR } from '@/lib/painel-destino';
+import { ehRotaPrivada } from '@/lib/seo-rotas';
 
 const painelPublicRoutes = [
   /^\/painel\/login(\/|$)/,
@@ -96,6 +97,9 @@ export async function proxy(request: NextRequest) {
     loginUrl.pathname = '/administrator/login';
     return NextResponse.redirect(loginUrl);
   }
+
+  // Área logada, APIs e chats ficam fora dos buscadores (SPEC §123.1) — reforça o robots.txt.
+  if (ehRotaPrivada(pathname)) supabaseResponse.headers.set('X-Robots-Tag', 'noindex, nofollow');
 
   return supabaseResponse;
 }

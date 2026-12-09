@@ -1,4 +1,6 @@
+import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import { metadadosPagina } from '@/lib/seo';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import { supabaseAdmin } from '@/lib/supabase';
@@ -96,6 +98,21 @@ const ROTEIRO_SELECT = `id, nome, descricao, quantidade_pessoas, preco_minimo_cl
    municipios ( nome, estados ( uf ) ),
    roteiro_imagens ( url_imagem, principal ),
    embarcacao ( nome, embarcacao_tipo ( nome ) )`;
+
+/**
+ * Busca (SPEC §123.5): canonical sem filtros — as combinações de data/pessoas/ordem
+ * não viram páginas separadas no Google. A aba de embarcações tem título próprio.
+ */
+export async function generateMetadata({ searchParams }: { searchParams: Promise<SearchParams> }): Promise<Metadata> {
+  const { tipo } = await searchParams;
+  const t = await getTranslations('SeoPaginas');
+  const chave = tipo === 'embarcacao' ? 'embarcacoes' : 'buscar';
+  return metadadosPagina({
+    titulo: t(`${chave}.titulo`),
+    descricao: t(`${chave}.descricao`),
+    caminho: tipo === 'embarcacao' ? '/buscar?tipo=embarcacao' : '/buscar',
+  });
+}
 
 export default async function BuscarPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams;
