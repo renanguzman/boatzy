@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { BadgeCheck, CalendarDays, ShieldCheck } from 'lucide-react';
+import { BadgeCheck, CalendarDays, QrCode, ShieldCheck } from 'lucide-react';
 import Spinner from '@/components/ui/Spinner';
 import { useNavegacaoPendente } from '@/lib/hooks/useNavegacaoPendente';
 import GuestPicker from '@/components/home/search/GuestPicker';
@@ -17,7 +17,7 @@ import BarraReservaMobile from './BarraReservaMobile';
 import { rastrear } from '@/lib/analytics';
 import { useModoPreview } from '@/components/preview/ModoPreview';
 import { capacidadeMaxima } from '@/lib/capacidade';
-import { valoresParaCliente } from '@/lib/pagamentos/valores';
+import { calcularDescontoPix, calcularValoresPedido, valoresParaCliente } from '@/lib/pagamentos/valores';
 import { decomporPreco } from '@/lib/precos-calendario';
 import {
   motivoIndisponivel, periodoIndisponivel, type CalendarioCliente, type StatusPublico,
@@ -58,6 +58,8 @@ type Props = {
    * embarcação vinculada (`capacidadeMaxima`, src/lib/capacidade.ts). null = sem limite.
    */
   capacidade?: number | null;
+  /** Desconto (%) do Pix configurado no admin — selo e valor no Pix (SPEC §124). 0 = sem desconto. */
+  descontoPixPercentual?: number;
 };
 
 /** Topo da coluna fixa quando o card cabe na tela (abaixo do header) — o antigo `top-24`. */
@@ -83,6 +85,7 @@ export default function BookingCard({
   precoDiariaValor = null,
   precoDiariaMinimo = 1,
   capacidade = null,
+  descontoPixPercentual = 0,
 }: Props) {
   const t = useTranslations('Reservar');
   const tDisp = useTranslations('Disponibilidade');
@@ -222,6 +225,16 @@ export default function BookingCard({
       })
     : null;
 
+  // Desconto no Pix (SPEC §124): mesma conta do checkout — limitado à comissão do pedido.
+  const descontoPix = valores && descontoPixPercentual > 0
+    ? (() => {
+        const v = calcularValoresPedido({
+          precoUnitario: unitario!, multiplicador, totalAdicionais, taxaPercent, descontoCupom: 0,
+        });
+        return calcularDescontoPix({ valorTotal: v.valorTotal, percentual: descontoPixPercentual, comissaoDisponivel: v.valorComissao });
+      })()
+    : null;
+
   // Cabeçalho: sempre o valor que o cliente paga (com a taxa). Roteiro sem data
   // escolhida anuncia o menor total entre os dias disponíveis ("a partir de").
   const menorTotal = useMemo(() => {
@@ -336,6 +349,12 @@ export default function BookingCard({
               {precoVariaPorData && (
                 <p className="mt-1 text-xs text-slate-400">
                   {dateISO ? t('valorDataSelecionada') : t('precoVaria')}
+                </p>
+              )}
+              {descontoPixPercentual > 0 && taxaPercent > 0 && (
+                <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-turquesa/10 px-2.5 py-1 text-[11px] font-bold text-turquesa-escuro">
+                  <QrCode className="h-3.5 w-3.5" />
+                  {t('pix.selo', { percentual: f.numero(descontoPixPercentual, { maximumFractionDigits: 2 }) })}
                 </p>
               )}
             </>
@@ -466,6 +485,14 @@ export default function BookingCard({
               <span className="text-base font-bold text-marinho">{t('total')}</span>
               <span className="text-xl font-bold text-marinho">{f.moeda(valores.total)}</span>
             </div>
+            {descontoPix && descontoPix.valor > 0 && (
+              <div className="mt-2 flex items-center justify-between rounded-lg bg-turquesa/10 px-2.5 py-1.5">
+                <span className="text-xs font-semibold text-turquesa-escuro">
+                  {t('pix.noPix', { percentual: f.numero(descontoPix.percentual, { maximumFractionDigits: 2 }) })}
+                </span>
+                <span className="text-sm font-bold text-turquesa-escuro">{f.moedaCentavos(descontoPix.totalPix)}</span>
+              </div>
+            )}
             {/* Referência para grupos: o preço é do passeio (barco), dividido aqui só como estimativa. */}
             {guests > 1 && (
               <p className="mt-1 text-right text-xs font-medium text-turquesa-escuro">

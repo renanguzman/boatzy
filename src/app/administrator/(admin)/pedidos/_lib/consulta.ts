@@ -63,7 +63,7 @@ const SELECT = `id, numero, tipo, status, criado_em, expira_em, pago_em, cancela
   pedido_item ( descricao, quantidade, valor_total, tipo, ordem ),
   pagamento ( id, forma_pagamento, status, numero_parcelas, ambiente, valor_tarifa, valor_liquido,
               asaas_payment_id, gateway, gateway_pedido_id, gateway_cobranca_id, valor_juros,
-              criado_em, recebido_em, credito_previsto_em,
+              valor_desconto_pix, desconto_pix_percentual, criado_em, recebido_em, credito_previsto_em,
               pagamento_cartao ( bandeira, ultimos_digitos ) ),
   pedido_desconto ( cupom_codigo )`;
 
@@ -135,7 +135,8 @@ export type IndicadoresPedidos = {
   aguardando: { qtd: number; valor: number };
   pagos: { qtd: number; valor: number };
   encerrados: number; // expirados + cancelados
-  comissaoLiquida: number; // comissão − desconto dos pagos
+  comissaoLiquida: number; // comissão − cupom − desconto Pix dos pagos
+  descontosPix: number; // desconto Pix pago pelo Boatzy (SPEC §124)
   tarifas: number; // tarifas dos gateways (Asaas + Stone/Pagar.me) dos pagamentos pagos
   tarifasPorGateway: { asaas: number; pagarme: number };
   juros: number; // juros do parcelado pagos pelos clientes (cartão Pagar.me)
@@ -153,6 +154,7 @@ function calcularIndicadores(linhas: PedidoLinha[]): IndicadoresPedidos {
     pagos: { qtd: 0, valor: 0 },
     encerrados: 0,
     comissaoLiquida: 0,
+    descontosPix: 0,
     tarifas: 0,
     tarifasPorGateway: { asaas: 0, pagarme: 0 },
     juros: 0,
@@ -173,15 +175,20 @@ function calcularIndicadores(linhas: PedidoLinha[]): IndicadoresPedidos {
       r.aguardando.valor += Number(p.valor_total);
     } else if (PAGO.includes(p.status)) {
       r.pagos.qtd++;
-      r.pagos.valor += Number(p.valor_total);
       r.comissaoLiquida += Number(p.valor_comissao) - Number(p.valor_desconto);
       r.aRepassar += Number(p.valor_itens);
+      let descontoPix = 0;
       for (const pg of p.pagamento.filter((x) => PAGAMENTO_COM_DINHEIRO.includes(x.status))) {
         const tarifa = Number(pg.valor_tarifa ?? 0);
         r.tarifas += tarifa;
         r.tarifasPorGateway[pg.gateway] += tarifa;
         r.juros += Number(pg.valor_juros ?? 0);
+        descontoPix += Number(pg.valor_desconto_pix ?? 0);
       }
+      // Pago pelo cliente = total do pedido − desconto Pix (sem os juros, mostrados à parte).
+      r.pagos.valor += Number(p.valor_total) - descontoPix;
+      r.descontosPix += descontoPix;
+      r.comissaoLiquida -= descontoPix;
     } else if (p.status === 'expirado' || p.status === 'cancelado') {
       r.encerrados++;
     }

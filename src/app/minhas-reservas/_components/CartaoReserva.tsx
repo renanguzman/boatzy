@@ -8,6 +8,7 @@ import { getFormatos } from '@/i18n/formatos-servidor';
 import { hojeISO } from '@/lib/datas';
 import type { PedidoStatus, ReservaStatus } from '@/types/supabase';
 import { STATUS } from '../_lib/status';
+import { descontoPixDoPedido } from '@/lib/pagamentos/valores';
 import ConversarDonoReserva from './ConversarDonoReserva';
 
 export type ReservaCartao = {
@@ -30,7 +31,12 @@ export type ReservaCartao = {
   pedido: PedidoCartao | PedidoCartao[] | null;
 };
 
-type PedidoCartao = { numero: number; status: PedidoStatus; expira_em: string | null; valor_total: number };
+type PedidoCartao = {
+  numero: number; status: PedidoStatus; expira_em: string | null; valor_total: number;
+  valor_comissao: number; valor_desconto: number;
+  /** Tentativas — o valor efetivamente pago (com desconto Pix) vem da confirmada (SPEC §124). */
+  pagamento: { valor: number; status: string }[] | null;
+};
 
 // Embed 1:1 pode vir como objeto ou array conforme a detecção do PostgREST.
 const um = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? (v[0] ?? null) : v);
@@ -47,12 +53,15 @@ export default async function CartaoReserva({
   naoLidas,
   avulsa,
   compacto = false,
+  descontoPixPercentual = 0,
 }: {
   r: ReservaCartao;
   usuarioId: string;
   naoLidas: number;
   avulsa: { abertas: number; valorAberto: number } | undefined;
   compacto?: boolean;
+  /** Desconto (%) do Pix configurado no admin (SPEC §124) — destaca o valor no Pix ao pagar. */
+  descontoPixPercentual?: number;
 }) {
   const [t, tStatus, tTipo, tPessoas, tChat, tCob, f] = await Promise.all([
     getTranslations('MinhasReservas'),
@@ -79,11 +88,18 @@ export default async function CartaoReserva({
   const dataLabel = f.data(r.data_reserva, {
     weekday: 'short', day: '2-digit', month: 'short', ...(mesmoAno ? {} : { year: 'numeric' }),
   });
+  // Pago: o valor cobrado na tentativa confirmada (com o desconto Pix, se houve).
+  const pagoValor = pedido?.status === 'pago'
+    ? (pedido.pagamento ?? []).find((pg) => pg.status === 'confirmado' || pg.status === 'recebido')?.valor
+    : undefined;
   const valor = pedido && (pedido.status === 'pago' || pedido.status === 'aguardando_pagamento')
-    ? Number(pedido.valor_total)
+    ? Number(pagoValor ?? pedido.valor_total)
     : r.total_estimado != null ? Number(r.total_estimado) : null;
 
   const aguardandoPagamento = r.status === 'aguardando_pagamento' && pedido?.status === 'aguardando_pagamento';
+  const descontoPix = aguardandoPagamento && pedido && descontoPixPercentual > 0
+    ? descontoPixDoPedido({ tipo: 'reserva', ...pedido }, descontoPixPercentual)
+    : null;
   const cobrancaAberta = (avulsa?.abertas ?? 0) > 0;
   const paraAvaliar = r.status === 'concluida' && !avaliada;
   const mostrarRecado = !compacto && !!r.observacao_gestor && STATUS_COM_RECADO.includes(r.status);
@@ -152,7 +168,19 @@ export default async function CartaoReserva({
         <Faixa
           classe="border-violet-200 bg-violet-50 text-violet-800"
           texto={pedido?.expira_em ? t('pagueAte', { data: f.dataHora(pedido.expira_em) }) : t('pagamentoPendente', { numero: pedido!.numero })}
-          acao={{ href: `/reservas/${r.id}/pagar`, rotulo: t('pagar', { valor: f.moeda(Number(pedido!.valor_total)) }), Icon: CreditCard }}
+          oferta={descontoPix && descontoPix.valor > 0
+            ? t('ofertaPix', {
+              percentual: f.numero(descontoPix.percentual, { maximumFractionDigits: 2 }),
+              valor: f.moedaCentavos(Number(pedido!.valor_total)),
+            })
+            : undefined}
+          acao={{
+            href: `/reservas/${r.id}/pagar`,
+            rotulo: descontoPix && descontoPix.valor > 0
+              ? t('pagarPix', { valor: f.moedaCentavos(descontoPix.totalPix) })
+              : t('pagar', { valor: f.moeda(Number(pedido!.valor_total)) }),
+            Icon: CreditCard,
+          }}
         />
       )}
       {cobrancaAberta && (
@@ -205,16 +233,24 @@ const STATUS_COM_RECADO: ReservaStatus[] = ['pendente', 'aguardando_pagamento', 
 function Faixa({
   classe,
   texto,
+  oferta,
   acao,
 }: {
   classe: string;
   texto: string;
+  /** Destaque da oferta (ex.: desconto no Pix — SPEC §124). */
+  oferta?: string;
   acao: { href: string; rotulo: string; Icon: React.ElementType };
 }) {
   return (
     <div className="px-3 pb-3 sm:px-4">
       <div className={`flex flex-col gap-2 rounded-xl border p-3 sm:flex-row sm:items-center sm:justify-between ${classe}`}>
-        <p className="text-xs font-medium sm:text-sm">{texto}</p>
+        <div>
+          <p className="text-xs font-medium sm:text-sm">{texto}</p>
+          {oferta && (
+            <p className="mt-1 inline-flex rounded-full bg-turquesa/15 px-2 py-0.5 text-[11px] font-bold text-turquesa-escuro">{oferta}</p>
+          )}
+        </div>
         <Link
           href={acao.href}
           className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-marinho px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-marinho-escuro"

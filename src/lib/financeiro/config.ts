@@ -26,3 +26,18 @@ export async function getTabelaJuros(): Promise<Record<number, number>> {
   if (error) throw new Error(`Falha ao ler a tabela de juros: ${error.message}`);
   return Object.fromEntries((data ?? []).map((l) => [l.parcelas, Number(l.acrescimo_percentual)]));
 }
+
+/**
+ * Desconto (%) do Pix configurado no admin (SPEC §124), para exibir nas telas.
+ * 0 se o Pix está desligado, sem desconto, se o aceite não gera cobrança
+ * ("Exigir pagamento no aceite" desligado) ou se a migration ainda não foi
+ * aplicada (nunca quebra a tela). O checkout calcula pelas formas do pedido.
+ */
+export async function getDescontoPixPercentual(): Promise<number> {
+  const [{ data, error }, { data: cfg }] = await Promise.all([
+    supabaseAdmin.from('forma_pagamento').select('ativo, desconto_percentual').eq('codigo', 'pix').maybeSingle(),
+    supabaseAdmin.from('financeiro_config').select('exigir_pagamento').eq('singleton', true).maybeSingle(),
+  ]);
+  if (error || !data || !data.ativo || !cfg?.exigir_pagamento) return 0;
+  return Math.max(0, Number(data.desconto_percentual) || 0);
+}

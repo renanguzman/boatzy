@@ -14,6 +14,7 @@ import { normalizarDocumentoEstrangeiro, opcoesPaises, validarDocumentoEstrangei
 import type { FormaPermitida } from '@/lib/pagamentos/checkout';
 import TomadorPagamento from './TomadorPagamento';
 import CartaoPagarme, { type TitularCartao } from './CartaoPagarme';
+import OfertaPix from './OfertaPix';
 
 /** Forma do checkout (com o gateway e, no cartão da Pagar.me, a tabela de juros) — SPEC §109. */
 export type FormaCheckout = FormaPermitida;
@@ -47,7 +48,8 @@ type Props = {
   telefoneInicial: string | null;
 };
 
-export type Pix = { imagem: string; payload: string; expiraEm: string | null };
+/** QR do Pix + valor cobrado nele (com o desconto Pix, quando houver — SPEC §124). */
+export type Pix = { imagem: string; payload: string; expiraEm: string | null; valor: number };
 
 const ICONE: Record<FormaPagamentoCodigo, React.ElementType> = { pix: QrCode, cartao_credito: CreditCard };
 
@@ -68,7 +70,9 @@ export default function CheckoutPagamento({
   const router = useRouter();
   const t = useTranslations('Pagamento');
   const f = useFormatos();
-  const [formaSel, setForma] = useState<FormaPagamentoCodigo>(formaInicial ?? formas[0]?.codigo ?? 'pix');
+  // Com desconto no Pix, o Pix abre selecionado (SPEC §124).
+  const temDescontoPix = formas.some((fm) => fm.codigo === 'pix' && fm.desconto);
+  const [formaSel, setForma] = useState<FormaPagamentoCodigo>(formaInicial ?? (temDescontoPix ? 'pix' : formas[0]?.codigo) ?? 'pix');
   const [parcelas, setParcelas] = useState(1);
   const [cpf, setCpf] = useState('');
   const [estrangeiro, setEstrangeiro] = useState(precisaCpf && estrangeiroInicial.ativo);
@@ -90,6 +94,10 @@ export default function CheckoutPagamento({
   const [restante, setRestante] = useState(() => new Date(expiraEm).getTime() - Date.now());
 
   const formaAtual = formasVisiveis.find((f) => f.codigo === forma);
+  // Desconto Pix (SPEC §124): só aparece quando o Pix está disponível para este titular.
+  const descontoPix = formasVisiveis.find((fm) => fm.codigo === 'pix')?.desconto ?? null;
+  const formaCartao = formasVisiveis.find((fm) => fm.codigo === 'cartao_credito') ?? null;
+  const valorDaForma = (codigo: FormaPagamentoCodigo) => (codigo === 'pix' && descontoPix ? descontoPix.totalPix : valorTotal);
   const cartaoPagarme = forma === 'cartao_credito' && formaAtual?.gateway === 'pagarme' && !!pagarmePublicKey;
   // Cartão da Pagar.me em análise (antifraude): acompanha até o webhook decidir.
   const [analisando, setAnalisando] = useState(false);
@@ -159,9 +167,10 @@ export default function CheckoutPagamento({
     // GA4: forma de pagamento escolhida e cobrança gerada — SPEC §65.
     rastrear('add_payment_info', {
       currency: 'BRL',
-      value: valorTotal,
+      value: valorDaForma(formaEscolhida),
       payment_type: formaEscolhida === 'pix' ? 'pix' : 'cartao_credito',
       parcelas: formaEscolhida === 'cartao_credito' ? parcelas : 1,
+      ...(formaEscolhida === 'pix' && descontoPix ? { discount: descontoPix.valor } : {}),
     });
     if (r.forma === 'pix') {
       setPix(r.pix);
@@ -180,6 +189,13 @@ export default function CheckoutPagamento({
     }
     if (r.situacao === 'aprovado') router.refresh();
     else setAnalisando(true);
+  }
+
+  /** Atalho do lembrete (cartão selecionado → Pix com desconto). */
+  function escolherPix() {
+    setForma('pix');
+    setErro(null);
+    rastrear('pix_oferta_trocou', { currency: 'BRL', value: descontoPix?.totalPix, discount: descontoPix?.valor });
   }
 
   async function copiar() {
@@ -213,7 +229,14 @@ export default function CheckoutPagamento({
       <div className="p-5 border-b border-slate-100 flex items-center justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">{t('totalAPagar')}</p>
-          <p className="text-2xl font-bold text-marinho">{f.moedaCentavos(valorTotal)}</p>
+          {(pix ? pix.valor < valorTotal : forma === 'pix' && !!descontoPix) ? (
+            <p className="flex items-baseline gap-2">
+              <span className="text-2xl font-bold text-turquesa-escuro">{f.moedaCentavos(pix ? pix.valor : descontoPix!.totalPix)}</span>
+              <span className="text-sm text-slate-400 line-through">{f.moedaCentavos(valorTotal)}</span>
+            </p>
+          ) : (
+            <p className="text-2xl font-bold text-marinho">{f.moedaCentavos(valorTotal)}</p>
+          )}
         </div>
         <div className="text-right text-xs text-slate-500">
           <p className="flex items-center gap-1 justify-end"><Clock className="h-3.5 w-3.5" /> {t('prazo')}</p>
@@ -232,24 +255,52 @@ export default function CheckoutPagamento({
       {!pix && (
         <div className="p-5 space-y-5">
           <div className={`grid gap-3 ${formasVisiveis.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
-            {formasVisiveis.map((f) => {
-              const Icon = ICONE[f.codigo] ?? CreditCard;
-              const ativo = f.codigo === forma;
+            {formasVisiveis.map((fm) => {
+              const Icon = ICONE[fm.codigo] ?? CreditCard;
+              const ativo = fm.codigo === forma;
+              const comDesconto = fm.codigo === 'pix' && !!fm.desconto;
               return (
                 <button
-                  key={f.codigo}
+                  key={fm.codigo}
                   type="button"
-                  onClick={() => { setForma(f.codigo); setErro(null); }}
-                  className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold transition-colors ${
-                    ativo ? 'border-marinho bg-marinho/5 text-marinho' : 'border-slate-200 text-slate-500 hover:bg-slate-50'
+                  onClick={() => {
+                    if (comDesconto && forma !== 'pix') return escolherPix();
+                    setForma(fm.codigo);
+                    setErro(null);
+                  }}
+                  className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl border px-4 py-3 text-sm font-semibold transition-colors ${
+                    ativo
+                      ? comDesconto ? 'border-turquesa-escuro bg-turquesa/10 text-turquesa-escuro ring-1 ring-turquesa-escuro' : 'border-marinho bg-marinho/5 text-marinho'
+                      : 'border-slate-200 text-slate-500 hover:bg-slate-50'
                   }`}
                 >
-                  <Icon className="h-4 w-4" />
-                  {f.nome}
+                  {comDesconto && (
+                    <span className="absolute -top-2.5 right-2 rounded-full bg-destaque px-2 py-0.5 text-[10px] font-extrabold text-marinho shadow-sm">
+                      {t('ofertaPix.seloBotao', { percentual: f.numero(fm.desconto!.percentual, { maximumFractionDigits: 2 }) })}
+                    </span>
+                  )}
+                  <span className="flex items-center gap-2"><Icon className="h-4 w-4" /> {fm.nome}</span>
+                  {descontoPix && (
+                    <span className={`text-xs font-medium ${comDesconto ? 'text-turquesa-escuro' : 'text-slate-400'}`}>
+                      {f.moedaCentavos(valorDaForma(fm.codigo))}
+                    </span>
+                  )}
                 </button>
               );
             })}
           </div>
+
+          {descontoPix && (
+            <OfertaPix
+              desconto={descontoPix}
+              valorTotal={valorTotal}
+              pixSelecionado={forma === 'pix'}
+              cartao={formaCartao
+                ? { parcelasMax: Math.max(...formaCartao.opcoesParcelas), juros: formaCartao.juros }
+                : null}
+              onEscolherPix={escolherPix}
+            />
+          )}
 
           <TomadorPagamento
             titular={titular}
@@ -369,10 +420,16 @@ export default function CheckoutPagamento({
             type="button"
             onClick={() => pagar(forma)}
             disabled={carregando || restante <= 0}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-marinho hover:bg-marinho-escuro disabled:opacity-60 px-4 py-3 text-sm font-semibold text-white transition-colors"
+            className={`w-full inline-flex items-center justify-center gap-2 rounded-xl disabled:opacity-60 px-4 py-3 text-sm font-semibold text-white transition-colors ${
+              forma === 'pix' && descontoPix
+                ? 'bg-turquesa-escuro hover:bg-turquesa py-3.5 text-base shadow-md shadow-turquesa/30'
+                : 'bg-marinho hover:bg-marinho-escuro'
+            }`}
           >
             {carregando ? <Loader2 className="h-4 w-4 animate-spin" /> : forma === 'pix' ? <QrCode className="h-4 w-4" /> : <CreditCard className="h-4 w-4" />}
-            {forma === 'pix' ? t('gerarPix') : t('pagarCartao')}
+            {forma === 'pix'
+              ? descontoPix ? t('ofertaPix.gerarPixValor', { valor: f.moedaCentavos(descontoPix.totalPix) }) : t('gerarPix')
+              : t('pagarCartao')}
           </button>
           </>
           )}
@@ -384,6 +441,11 @@ export default function CheckoutPagamento({
       {/* Pix gerado */}
       {pix && (
         <div className="p-5 space-y-4 text-center">
+          {pix.valor < valorTotal && (
+            <p className="inline-flex items-center gap-1.5 rounded-full bg-turquesa/10 px-3 py-1 text-xs font-semibold text-turquesa-escuro">
+              {t('ofertaPix.descontoAplicado', { valor: f.moedaCentavos(Math.round((valorTotal - pix.valor) * 100) / 100) })}
+            </p>
+          )}
           <p className="text-sm text-slate-600">{t('abraApp')}</p>
           {/* eslint-disable-next-line @next/next/no-img-element -- imagem base64 gerada pelo Asaas */}
           <img

@@ -5,7 +5,8 @@ import { AsaasError, mensagemErroAsaas } from '@/lib/asaas/client';
 import { consultarCobranca, listarCobrancasDoParcelamento, removerCobranca } from '@/lib/asaas/cobrancas';
 import type { AsaasCobranca } from '@/lib/asaas/tipos';
 import type { Json, PagamentoStatus, PedidoTipo } from '@/types/supabase';
-import { getFinanceiroConfig } from '@/lib/financeiro/config';
+import { getDescontoPixPercentual, getFinanceiroConfig } from '@/lib/financeiro/config';
+import { descontoPixDoPedido } from './valores';
 import { emailPagamentoConfirmado, emailPagamentoPendente } from './emails';
 import { baseEmailPedido, dadosParaEmail, PAGAMENTO_CANCELAVEL } from './pedidos';
 import { aplicarCobranca } from './webhook';
@@ -263,7 +264,11 @@ export async function reenviarEmailPedido(
   const base = { ...dadosBase, para: d.cliente.email, nome: d.cliente.name };
 
   if (pedido.status === 'aguardando_pagamento' && pedido.expira_em) {
-    await emailPagamentoPendente({ ...base, expiraEm: pedido.expira_em });
+    await emailPagamentoPendente({
+      ...base,
+      expiraEm: pedido.expira_em,
+      ofertaPix: descontoPixDoPedido(d, await getDescontoPixPercentual()),
+    });
     return { ok: true, tipo: 'cobranca', para: d.cliente.email };
   }
   if (pedido.status === 'pago') {

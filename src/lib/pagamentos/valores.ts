@@ -189,3 +189,57 @@ export function valorParcelado(valorAVista: number, parcelas: number, tabela: Ta
   const total = arredondarCentavos(valorAVista + juros);
   return { parcelas: n, percentual, juros, total, parcela: arredondarCentavos(Math.floor((total / n) * 100) / 100) };
 }
+
+// ── Desconto no Pix (SPEC §124) ─────────────────────────────────────────────
+// Decisões de 10/12/2026: o desconto é pago pelo Boatzy (sai da comissão, como o
+// cupom — D7); base = total do pedido já com cupom; limitado ao que sobra da
+// comissão (comissão − cupom) e sem deixar a cobrança abaixo do mínimo. Vale só
+// no pedido da reserva (na cobrança avulsa o gestor decide o desconto).
+
+/** Maior desconto que o admin pode configurar (%). Igual ao CHECK do banco. */
+export const DESCONTO_PIX_MAXIMO = 30;
+
+export type DescontoPix = {
+  /** % aplicado: o configurado ou, se limitado pela comissão, o efetivo (0 = sem desconto neste pedido). */
+  percentual: number;
+  /** Desconto em R$ (0 quando o limite da comissão zera o desconto). */
+  valor: number;
+  /** O que o cliente paga no Pix (= valorTotal − valor). */
+  totalPix: number;
+  /** true se o limite da comissão (ou o mínimo da cobrança) reduziu o desconto. */
+  limitado: boolean;
+};
+
+export function calcularDescontoPix(input: {
+  valorTotal: number;
+  percentual: number;
+  /** Comissão − cupom do pedido: o máximo que o Boatzy pode abrir mão. */
+  comissaoDisponivel: number;
+}): DescontoPix {
+  const total = arredondarCentavos(input.valorTotal);
+  const percentual = Math.min(DESCONTO_PIX_MAXIMO, Math.max(0, Number(input.percentual) || 0));
+  if (percentual === 0 || total <= 0) return { percentual: 0, valor: 0, totalPix: total, limitado: false };
+  const cheio = arredondarCentavos(total * (percentual / 100));
+  const teto = Math.max(0, Math.min(arredondarCentavos(input.comissaoDisponivel), arredondarCentavos(total - VALOR_MINIMO_COBRANCA)));
+  const valor = arredondarCentavos(Math.min(cheio, teto));
+  if (valor <= 0) return { percentual: 0, valor: 0, totalPix: total, limitado: cheio > 0 };
+  const limitado = valor < cheio;
+  // Limitado pela comissão: o selo e o snapshot mostram o percentual efetivo, nunca um "X% off" maior que o real.
+  const efetivo = limitado ? Math.floor((valor / total) * 10000) / 100 : percentual;
+  return { percentual: efetivo, valor, totalPix: arredondarCentavos(total - valor), limitado };
+}
+
+/** Desconto Pix de um pedido (só reserva; avulso nunca tem). */
+export function descontoPixDoPedido(
+  pedido: { tipo?: string | null; valor_total: number; valor_comissao: number; valor_desconto: number },
+  percentual: number,
+): DescontoPix {
+  if (pedido.tipo && pedido.tipo !== 'reserva') {
+    return { percentual: 0, valor: 0, totalPix: arredondarCentavos(Number(pedido.valor_total)), limitado: false };
+  }
+  return calcularDescontoPix({
+    valorTotal: Number(pedido.valor_total),
+    percentual,
+    comissaoDisponivel: Number(pedido.valor_comissao) - Number(pedido.valor_desconto),
+  });
+}

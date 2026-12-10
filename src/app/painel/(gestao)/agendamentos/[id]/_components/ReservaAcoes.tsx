@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { Check, X, Loader2, User, Crown, Pencil, MessageCircle } from 'lucide-react';
 import type { AtendenteOption } from '@/lib/equipe-types';
 import type { ReservaModalidadePreco, ReservaStatus } from '@/types/supabase';
-import { calcularValoresPedido } from '@/lib/pagamentos/valores';
+import { calcularValoresPedido, calcularDescontoPix } from '@/lib/pagamentos/valores';
 import { formatCurrencyPrecise } from '@/lib/utils';
 import { confirmarReserva, recusarReserva, definirAtendentes } from '../../actions';
 import { rastrear } from '@/lib/analytics';
@@ -23,6 +23,8 @@ export type DadosAceite = {
   totalAdicionais: number;
   taxaPercent: number | null;
   descontoValor: number;
+  /** Desconto (%) do Pix configurado no admin — pago pelo Boatzy (SPEC §124). */
+  descontoPixPercentual?: number;
 };
 
 type Props = {
@@ -68,6 +70,11 @@ function PreviaValores({ aceite, precoDigitado }: { aceite: DadosAceite; precoDi
     taxaPercent: aceite.taxaPercent,
     descontoCupom: aceite.descontoValor,
   });
+  const pix = calcularDescontoPix({
+    valorTotal: v.valorTotal,
+    percentual: aceite.descontoPixPercentual ?? 0,
+    comissaoDisponivel: v.valorComissao - v.valorDesconto,
+  });
   return (
     <div className="rounded-lg bg-slate-50 border border-slate-100 p-3 text-xs space-y-1">
       <div className="flex justify-between text-slate-500"><span>Você recebe</span><span className="font-semibold text-slate-700">{formatCurrencyPrecise(v.valorItens)}</span></div>
@@ -76,6 +83,12 @@ function PreviaValores({ aceite, precoDigitado }: { aceite: DadosAceite; precoDi
         <div className="flex justify-between text-emerald-600"><span>Desconto do cupom</span><span>-{formatCurrencyPrecise(v.valorDesconto)}</span></div>
       )}
       <div className="flex justify-between border-t border-slate-200 pt-1 font-semibold text-[#0B2447]"><span>Cliente paga</span><span>{formatCurrencyPrecise(v.valorTotal)}</span></div>
+      {pix.valor > 0 && (
+        <>
+          <div className="flex justify-between text-slate-500"><span>Se pagar no Pix ({pix.percentual}% off)</span><span>{formatCurrencyPrecise(pix.totalPix)}</span></div>
+          <p className="text-[11px] text-slate-400">O desconto no Pix é pago pelo Boatzy — o seu valor não muda.</p>
+        </>
+      )}
     </div>
   );
 }

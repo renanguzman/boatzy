@@ -6,14 +6,14 @@ import { supabaseAdmin } from '@/lib/supabase';
 import { getDatasReservadasEmbarcacao, haConflitoReservaRoteiro } from '@/lib/reservas';
 import { getAtendenteOptions, resolveEmbarcacaoIdDaReserva } from '@/lib/equipe';
 import { getTaxaEfetiva } from '@/lib/taxas';
-import { getFinanceiroConfig } from '@/lib/financeiro/config';
+import { getDescontoPixPercentual, getFinanceiroConfig } from '@/lib/financeiro/config';
 import { calcularExpiracao } from '@/lib/pagamentos/pedidos';
 import { emailPagamentoPendente } from '@/lib/pagamentos/emails';
 import { emailReservaRecusada } from '@/lib/emails/reserva-recusada';
 import { emailReservaConfirmada } from '@/lib/emails/reserva-cliente';
 import { registrarRecadoReservaNoChat } from '@/lib/chat-recado-reserva';
 import { whatsappReservaAceitaPagamento, whatsappRespostaReserva } from '@/lib/whatsapp/reserva';
-import { calcularValoresPedido, multiplicadorDaReserva, VALOR_MINIMO_COBRANCA } from '@/lib/pagamentos/valores';
+import { calcularValoresPedido, descontoPixDoPedido, multiplicadorDaReserva, VALOR_MINIMO_COBRANCA } from '@/lib/pagamentos/valores';
 import type { ReservaModalidadePreco } from '@/types/supabase';
 
 /**
@@ -281,6 +281,11 @@ async function aceitarComPagamento(params: {
     dataReserva: r.data_reserva,
     valorTotal: valores.valorTotal,
     expiraEm: expiraEm.toISOString(),
+    // Desconto no Pix vigente (SPEC §124): o e-mail já mostra a vantagem.
+    ofertaPix: descontoPixDoPedido(
+      { tipo: 'reserva', valor_total: valores.valorTotal, valor_comissao: valores.valorComissao, valor_desconto: valores.valorDesconto },
+      await getDescontoPixPercentual(),
+    ),
   });
   // WhatsApp "aceita — pague até…" (SPEC §110.8), depois da resposta.
   after(() => whatsappReservaAceitaPagamento(r.id, valores.valorTotal, expiraEm.toISOString()));

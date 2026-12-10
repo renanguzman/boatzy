@@ -5244,6 +5244,7 @@ Abas do módulo (`FinanceiroAbas`): **Integração** | **Configurações**.
 - **Comissão da plataforma** (somente leitura) — taxa geral vigente, nº de gestores com taxa
   específica em vigor, as regras D7 e o atalho para **Admin → Taxas** (onde a comissão é
   configurada — §25.10; o Financeiro não duplica essa configuração).
+- **Desconto no Pix** (10/12/2026) — campo na linha do Pix do `FormasPagamentoCard`; ver §124.
 - **Últimas alterações** — 5 registros mais recentes de `financeiro_auditoria`.
 
 Actions exigem sessão + role `admin` e gravam `financeiro_auditoria` com antes/depois. Se a
@@ -10724,3 +10725,109 @@ então a versão indexada/compartilhada é a do público principal. Humanos segu
 | `AdminSidebar` | `logo-horizontal-barco-amarelo.svg` | dentro de uma placa `bg-marinho` arredondada (`h-7`): amarelo direto no branco não tem contraste |
 
 `logo-white.png` e `logo.png` deixam de ser usados na administração (`logo.png` segue nas telas do cliente e no JSON-LD).
+
+---
+
+## 124. Desconto global no Pix (10/12/2026)
+
+PRD §6.6 ("Desconto global no Pix"). O admin define um % de desconto para quem paga com Pix. O desconto é **pago pelo Boatzy**:
+sai da comissão, como o cupom (D7). Vale **só no pedido da reserva**; a cobrança avulsa não tem desconto global, porque o
+gestor ajusta o total. Modelo igual ao dos juros do cartão (§109), com o sinal trocado: o **pedido continua com o preço normal**
+(= cartão à vista), e o desconto é congelado na **tentativa** Pix.
+
+```
+pagamento.valor = pedido.valor_total − pagamento.valor_desconto_pix + pagamento.valor_juros
+```
+
+### 124.1 Banco — migration `20261210_desconto_pix.sql` (idempotente, sem tabela nova)
+
+- `forma_pagamento.desconto_percentual numeric(5,2) NOT NULL DEFAULT 0`. CHECK `forma_pagamento_desconto_valido`:
+  entre 0 e 30, e diferente de 0 só no `pix`.
+- `pagamento.desconto_pix_percentual numeric(5,2)` e `pagamento.valor_desconto_pix numeric(12,2)` (default 0). CHECK
+  `pagamento_desconto_pix_valido`: valores ≥ 0, percentual ≤ 30 e diferente de 0 só em `forma_pagamento = 'pix'`.
+- Plano de contas: `3.1.05 Desconto Pix concedido` (despesa). O código `3.1.04` já é "Comissões de parceiros".
+- `lancar_recebimento_pagamento` (recriada a partir de 20261125) ganha `D 3.1.05 valor_desconto_pix` quando > 0. O
+  lançamento continua fechando: débitos = líquido + tarifa + cupom + desconto Pix = itens + comissão + juros = créditos.
+- `demonstrativo_gestores` (recriada a partir de 20261126): a coluna `desconto` soma `3.1.02` + `3.1.05`.
+- `sincronizar_comissoes_parceiro` (recriada a partir de 20261209 §5): base =
+  `comissão − cupom − max(valor_desconto_pix)` da tentativa `confirmado|recebido` (D3).
+- Tipos em `src/types/supabase.ts`: `forma_pagamento.desconto_percentual` e os dois campos de `pagamento`.
+- Aplicar **antes** do deploy. Sem a migration, `getDescontoPixPercentual()` devolve 0, mas o checkout lê `forma_pagamento.*`
+  e grava as colunas novas no insert do `pagamento`, e esse insert falharia.
+
+### 124.2 Regra pura — `src/lib/pagamentos/valores.ts`
+
+- `DESCONTO_PIX_MAXIMO = 30`.
+- `calcularDescontoPix({ valorTotal, percentual, comissaoDisponivel })` → `DescontoPix { percentual, valor, totalPix, limitado }`:
+  `valor = min(round2(total × %), comissaoDisponivel, total − VALOR_MINIMO_COBRANCA)`. Quando o valor dá 0, o retorno tem
+  `percentual: 0` (sem oferta).
+- `descontoPixDoPedido(pedido, percentual)`: pedido `avulso` → sem desconto; reserva → `comissaoDisponivel =
+  valor_comissao − valor_desconto`.
+- A mesma função é usada no checkout (servidor e cliente), no card do roteiro, na solicitação, na prévia do gestor, nos
+  e-mails e na configuração do admin (exemplo).
+
+### 124.3 Configuração e leitura — `src/lib/financeiro/config.ts` + admin
+
+- `getDescontoPixPercentual()`: o percentual **para exibir** nas telas. Devolve 0 se o Pix está inativo, se
+  `financeiro_config.exigir_pagamento = false` ou em caso de erro.
+- Admin → Financeiro → Configurações (`FormasPagamentoCard` → `DescontoPix`):
+  - campo do desconto, com exemplo pela taxa geral e aviso de taxas que não cobrem o desconto inteiro
+    (`d > t/(100+t)·100`; a página passa `taxaGeral` e `taxasProprias`);
+  - a ação `salvarFormaPagamento` recebe `descontoPercentual` (só Pix, 0–30, no máximo 2 casas);
+  - auditoria `forma_pagamento.desconto` ("Desconto no Pix alterado") quando o percentual muda;
+  - `revalidatePath('/', 'layout')` para os selos públicos.
+
+### 124.4 Checkout — `src/lib/pagamentos/checkout.ts`
+
+- `FormaPermitida.desconto: DescontoPix | null` (só no Pix, só na reserva, só com `valor > 0`). Novo tipo `PedidoFormas`
+  (`valor_total`, `avulso?`, `valor_comissao?`, `valor_desconto?`); sem comissão informada, não há desconto.
+- `PedidoCheckout` ganhou `valor_comissao` e `valor_desconto`.
+- `iniciarPagamento`:
+  - no Pix com desconto, `valorCobrado = desconto.totalPix`, usado na cobrança do Asaas, no `pagamento.valor`, nos
+    movimentos `criacao`/`falha_criacao` e no `pedido_evento('cobranca_gerada')` (`valor`, `desconto_pix`,
+    `desconto_pix_percentual`);
+  - grava `valor_desconto_pix` e `desconto_pix_percentual` (snapshot);
+  - a cobrança pendente só é reaproveitada se o **valor** também for igual (desconto alterado → cancela e cria outra).
+- `PixParaPagar.valor`: valor do QR.
+- `retomarPixPendente(pedidoId, valorEsperado?)` devolve `null` se o QR pendente tem outro valor; o cliente gera um novo.
+- Cartão (`cartao.ts`, Pagar.me) não muda: `desconto` é sempre `null` fora do Pix.
+- O webhook do Asaas grava `pagamento.valor = cobranca.value`, que já é o valor com desconto, sem conflito.
+
+### 124.5 Telas
+
+| Tela | O que mudou |
+|---|---|
+| `CheckoutPagamento` + `OfertaPix` (novo) | Pix pré-selecionado quando há desconto. Botões com selo "−X%" e preço por forma. `OfertaPix`: com Pix selecionado, mostra o comparativo valor normal (riscado) × Pix (economia) × cartão (à vista e máximo parcelado via `valorParcelado`); com cartão selecionado, vira o lembrete com o atalho "Pagar com Pix". CTA "Pagar R$ Y com Pix". Cabeçalho com o valor do Pix e o normal riscado. No QR: "Desconto Pix de R$ Z já aplicado". GA4: `add_payment_info.value` = valor da forma + `discount`; novo evento `pix_oferta_trocou`. |
+| `/reservas/[id]/pagar` | Formas com comissão e cupom do pedido. Resumo com a linha "No Pix (X% off)". Pago: "Desconto Pix (X%)" e "Total pago" pela tentativa. `purchase.value` = valor pago + `discount`. |
+| `/cobrancas/[id]` | Sem mudança de regra: avulsa nunca tem desconto. |
+| `/minhas-reservas` (`CartaoReserva`) | Prop `descontoPixPercentual` (lido uma vez na página). Botão "Pagar R$ Y no Pix" + selo "X% off no Pix · valor normal". Valor do card pago = valor da tentativa confirmada. |
+| `/minhas-reservas/[id]` (`DetalheReserva`) | Valores: linha "Desconto Pix" + "Total pago" (pago) ou "No Pix (X% off)" (aguardando). `StatusPagamento` com botão "Pagar R$ Y no Pix". Comprovante: linha "Desconto Pix (X%)". |
+| `/roteiros/[id]` (`BookingCard`) | Selo "Até X% off pagando com Pix" no cabeçalho; com a data escolhida, a linha "No Pix (X% off)" abaixo do total. |
+| `/reservas/novo` (`ConfirmarReserva`) | "Pagando com Pix após o aceite: R$ Y (X% off)", já com o cupom. |
+| Painel `/painel/agendamentos/[id]` | Prévia do aceite (`ReservaAcoes`, `descontoPixPercentual`): "Se pagar no Pix". Card Pagamento: "Cliente pagou (Pix)" ou "(R$ Y no Pix)", com a nota de que o valor do gestor não muda. |
+| Admin `/administrator/pedidos` | `PagamentoLinha.valor_desconto_pix/desconto_pix_percentual`. Indicadores: `descontosPix`; `pagos.valor` = Σ (total − desconto Pix); `comissaoLiquida` − desconto Pix (a margem herda). Grid com a linha "− desc. Pix · pagou". Exportação: "Desconto Pix (%)", "Desconto Pix (R$)", "Total cobrado no gateway" = total − desconto + juros. |
+| Admin `/administrator/pedidos/[id]` | Tentativa: "Valor cobrado (com desconto Pix)", "Valor do pedido", "Desconto Pix". Resumo: "Desconto Pix" + "Cliente pagou (Pix)". Resultado: receita = comissão − cupom − desconto Pix. Linha do tempo: "com desconto Pix de R$ …". |
+| Admin relatórios | `detalhePedidosPeriodo` lê `valor_juros` e `valor_desconto_pix` da tentativa. A exportação usa essas colunas (corrige "juros = cobrado − total") e ganhou "Desconto Pix (R$)". Demonstrativo: "Descontos (cupom + Pix)". |
+
+### 124.6 E-mails e comunicações
+
+- `emailPagamentoPendente({ …, ofertaPix })`: parágrafo `pendente.ofertaPix` + linha `rotulos.noPix`. Chamado com
+  `descontoPixDoPedido(...)` no aceite (`resposta-reserva.ts`) e no reenvio pelo admin (`reenviarEmailPedido`).
+- `emailPagamentoConfirmado`: `DadosPedidoEmail.pago` (vindo de `dadosParaEmail`/`baseEmailPedido`) → linha
+  `rotulos.descontoPix` + "Total pago" com o valor cobrado.
+- `contextoEmailCliente` ganhou `numero()`.
+- `carregarDadosPasseio` (lembretes): `pagamento.valorTotal` = valor da tentativa confirmada quando pago pelo Boatzy.
+- WhatsApp "aceita — pague até…": inalterado. O template aprovado pela Meta não tem campo para o desconto.
+
+### 124.7 i18n (pt-BR, en-US, es)
+
+`Pagamento.ofertaPix.*` (reserva.json), `MinhasReservas.pagarPix` / `ofertaPix` (minhas-reservas.json),
+`Reservar.pix.*` (roteiro.json), `EmailPagamento.rotulos.noPix` / `descontoPix` e `EmailPagamento.pendente.ofertaPix`
+(comunicacoes.json), e a FAQ `Ajuda.faq.pagamento.resposta` (institucional.json).
+
+### 124.8 Pendências
+
+- Aplicar a migration no Supabase. Validar no sandbox: Pix com desconto → webhook → `lancar_recebimento_pagamento`
+  fechando (débito = crédito) → demonstrativo e detalhe por pedido.
+- Estorno contábil (Fase 2): reverter também a conta 3.1.05.
+- Selo nos cards de busca/home: não incluído.

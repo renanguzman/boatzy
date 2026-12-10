@@ -30,6 +30,9 @@ export type PagamentoLinha = {
   gateway_cobranca_id: string | null;
   /** Juros do parcelado pagos pelo cliente (cartão Pagar.me). */
   valor_juros: number;
+  /** Desconto Pix pago pelo Boatzy, congelado na tentativa (SPEC §124). */
+  valor_desconto_pix: number;
+  desconto_pix_percentual: number;
   criado_em: string;
   recebido_em: string | null;
   credito_previsto_em: string | null;

@@ -89,8 +89,12 @@ export async function exportarPedidos(
         'Forma de pagamento': pg ? FORMA_LABEL[pg.forma_pagamento] : '',
         Gateway: pg ? GATEWAY_INFO[pg.gateway].label : '',
         Parcelas: pg?.numero_parcelas ?? '',
+        'Desconto Pix (%)': pg ? Number(pg.desconto_pix_percentual ?? 0) : '',
+        'Desconto Pix (R$)': pg ? Number(pg.valor_desconto_pix ?? 0) : '',
         'Juros do parcelado (cliente)': pg ? Number(pg.valor_juros ?? 0) : '',
-        'Total cobrado no gateway': pg ? Math.round((Number(p.valor_total) + Number(pg.valor_juros ?? 0)) * 100) / 100 : '',
+        'Total cobrado no gateway': pg
+          ? Math.round((Number(p.valor_total) - Number(pg.valor_desconto_pix ?? 0) + Number(pg.valor_juros ?? 0)) * 100) / 100
+          : '',
         Cartão: cartaoDe(pg) ?? '',
         'Status do pagamento': pg ? PAGAMENTO_STATUS[pg.status].label : '',
         'Tentativas de pagamento': p.pagamento.length,

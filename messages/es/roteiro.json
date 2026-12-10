@@ -89,6 +89,11 @@
       "reservar": "Reservar",
       "verDatas": "Ver fechas",
       "semCobranca": "Sin cargo ahora"
+    },
+    "pix": {
+      "selo": "Hasta {percentual}% off pagando con Pix",
+      "noPix": "Con Pix ({percentual}% off)",
+      "solicitacao": "Pagando con Pix tras la aceptación: {valor} ({percentual}% off)."
     }
   },
   "Disponibilidade": {

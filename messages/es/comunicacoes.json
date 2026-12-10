@@ -133,7 +133,9 @@
       "total": "Total",
       "totalPago": "Total pagado",
       "totalPedido": "Total del pedido",
-      "itens": "Ítems"
+      "itens": "Ítems",
+      "noPix": "Con Pix ({percentual}% off)",
+      "descontoPix": "Descuento Pix ({percentual}%)"
     },
     "botoes": {
       "pagarAgora": "Pagar ahora",
@@ -150,6 +152,7 @@
     "pendente": {
       "assunto": "Tu reserva fue aceptada — paga hasta el {prazo}",
       "intro": "El gestor aceptó tu solicitud de {item}. Para asegurar la fecha, completa el pago en Boatzy hasta el {prazo}.",
+      "ofertaPix": "Pagando con Pix tienes {percentual}% de descuento: pagas {valor} y ahorras {economia}.",
       "depois": "Pasado ese plazo la solicitud vence y la fecha vuelve a quedar disponible para otras personas."
     },
     "pendenteAvulsa": {

@@ -413,6 +413,25 @@
         "naoPermitido": "Tu banco no permitió esta compra con la tarjeta. Contacta a tu banco o usa otra tarjeta.",
         "generico": "El banco no aprobó el pago. Inténtalo de nuevo, usa otra tarjeta o contacta a tu banco."
       }
+    },
+    "ofertaPix": {
+      "titulo": "Paga con Pix y ahorra {valor}",
+      "vantagens": "Aprobación al instante: tu reserva se confirma en segundos.",
+      "selo": "{percentual}% OFF con Pix",
+      "seloBotao": "-{percentual}%",
+      "valorNormal": "Precio normal",
+      "noPix": "Con Pix",
+      "economia": "Ahorras {valor}",
+      "noCartao": "Con tarjeta de crédito",
+      "cartaoAVista": "{valor} al contado",
+      "cartaoParcelado": "o hasta {n} cuotas (total {valor})",
+      "lembrete": "Con Pix pagarías <b>{valor}</b> y ahorrarías {economia}.",
+      "trocarParaPix": "Pagar con Pix",
+      "gerarPixValor": "Pagar {valor} con Pix",
+      "descontoAplicado": "Descuento Pix de {valor} aplicado",
+      "descontoPixLinha": "Descuento Pix ({percentual}%)",
+      "totalPago": "Total pagado",
+      "resumoNoPix": "Con Pix ({percentual}% off)"
     }
   },
   "Cobranca": {

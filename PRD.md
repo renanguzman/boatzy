@@ -757,6 +757,64 @@ Pedido, reserva, ledger e repasses continuam únicos.
   repasse ao gestor "aguardando liquidação"; estorno contábil (Fase 2); filtro por gateway na lista de Pedidos. Aplicar a migration `20261125_pagarme_cartao.sql` e configurar as variáveis `PAGARME_*`.
 - Planejamento completo: `docs/planejamento-pagamentos-stone.md`. Detalhes técnicos: SPEC §109.
 
+#### ✅ Implementado — Desconto global no Pix (10/12/2026)
+
+O admin define um **% de desconto para quem paga com Pix**, e o site destaca essa vantagem para levar o
+cliente ao Pix (mais barato para o Boatzy que o cartão).
+
+- **Onde configurar:** Admin → Financeiro → Configurações → Formas de pagamento → linha do **Pix**: "Desconto para
+  quem paga com Pix (%)", de 0% (desligado) a 30%. Mostra um exemplo com a taxa geral e avisa quando a comissão de
+  algum gestor não cobre o desconto inteiro. Cada alteração fica na auditoria ("Desconto no Pix alterado").
+- **Decisões (10/12/2026):**
+  - (D1) **o Boatzy paga o desconto**: sai da comissão, como o cupom. O gestor recebe sempre o valor integral dos
+    itens, e o repasse não muda.
+  - (D2) **base = total do pedido já com cupom**; o desconto fica **limitado ao que sobra da comissão**
+    (comissão − cupom) e nunca deixa a cobrança abaixo de R$ 5,00.
+  - (D3) a **comissão de parceiros** é calculada sobre a comissão líquida do cupom **e** do desconto Pix.
+  - (D4) o selo do desconto aparece também nas telas públicas (roteiro e solicitação).
+  - (D5) **só no pagamento da reserva**: na **cobrança avulsa** o desconto global **não vale**, porque quem decide
+    um desconto é o próprio gestor, ajustando o total da cobrança.
+- **Quando vale:** o percentual vigente no momento em que o **Pix é gerado** fica congelado naquela cobrança. Pix já
+  pago não muda. Se o admin alterar o desconto enquanto um QR está em aberto, o cliente recebe um Pix novo com o
+  valor atual. O desconto só aparece quando o aceite gera cobrança ("Exigir pagamento no aceite" ligado) e o Pix
+  está ativo.
+- **Checkout (`/reservas/[id]/pagar`):**
+  - o Pix abre selecionado, com o selo "−X%" e o preço de cada forma nos botões;
+  - um quadro de oferta mostra o comparativo **Valor normal** (riscado) × **No Pix** (com "você economiza") ×
+    **No cartão** (à vista e o total parcelado com juros);
+  - o botão principal diz "Pagar R$ Y com Pix";
+  - quem escolhe o cartão vê um lembrete "No Pix você pagaria R$ Y…" com o atalho **Pagar com Pix**;
+  - no QR aparece "Desconto Pix de R$ Z já aplicado", e o resumo lateral tem a linha "No Pix (X% off)".
+- **Demais telas do cliente:**
+  - em Minhas reservas, o botão vira "Pagar R$ Y no Pix", com o selo "X% off no Pix · valor normal R$ …";
+  - no detalhe da reserva e no comprovante aparecem a linha "Desconto Pix (X%)" e o **Total pago**;
+  - o e-mail "pague até…" informa o valor no Pix e quanto o cliente economiza;
+  - o e-mail de pagamento confirmado e os lembretes do passeio mostram o valor efetivamente pago;
+  - a FAQ (pagamento) cita o desconto. Tudo em pt-BR, inglês e espanhol.
+- **Site público:**
+  - o card de reserva do roteiro mostra o selo "Até X% off pagando com Pix" e, com a data escolhida, a linha
+    "No Pix (X% off) R$ Y";
+  - a solicitação (`/reservas/novo`) mostra "Pagando com Pix após o aceite: R$ Y".
+- **Painel do gestor:**
+  - a prévia do aceite mostra "Se pagar no Pix" e explica que o desconto é pago pelo Boatzy;
+  - o card de pagamento mostra "Cliente pagou (Pix)" e o desconto, deixando claro que o valor do gestor não muda;
+  - Receitas e repasses continuam iguais.
+- **Admin:**
+  - Pedidos:
+    - a lista mostra "− desc. Pix · pagou R$ …";
+    - nos indicadores, "Recebido" já vem líquido do desconto Pix, e a comissão líquida e a margem o descontam;
+    - a exportação ganhou as colunas "Desconto Pix (%)", "Desconto Pix (R$)" e "Total cobrado no gateway" corrigido;
+    - o detalhe mostra o desconto na tentativa, no resumo ("Cliente pagou (Pix)") e na receita, e a linha do tempo
+      registra a cobrança gerada com o desconto.
+  - Relatórios:
+    - nova conta contábil **3.1.05 Desconto Pix concedido**;
+    - a coluna "Descontos" do demonstrativo soma cupom + Pix;
+    - o detalhe por pedido para o contador ganhou a coluna "Desconto Pix", e a receita líquida o desconta (antes, os
+      juros eram calculados como "cobrado − total" e esconderiam o desconto).
+- **Pendências:** aplicar `20261210_desconto_pix.sql` no Supabase **antes** de publicar o código. O estorno contábil
+  (Fase 2) terá de reverter também a conta 3.1.05. Selo nos cards de busca/home: não incluído, avaliar depois.
+- Detalhes técnicos: SPEC §124.
+
 #### 🔜 Próximas etapas
 
 1. **Agendador do Supabase** a cada ~10 min para expirar pedidos e reprocessar webhooks (hoje:

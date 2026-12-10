@@ -273,6 +273,11 @@ export default function AdminPedidosGrid({ pedidos, total, page, perPage, pageSi
                         {Number(p.valor_desconto) > 0 && (
                           <p className="text-[11px] text-emerald-600">−{formatCurrencyPrecise(Number(p.valor_desconto))}{cupom ? ` (${cupom})` : ''}</p>
                         )}
+                        {Number(pg?.valor_desconto_pix ?? 0) > 0 && (
+                          <p className="text-[11px] text-emerald-600">
+                            −{formatCurrencyPrecise(Number(pg!.valor_desconto_pix))} desc. Pix ({Number(pg!.desconto_pix_percentual)}%) · pagou {formatCurrencyPrecise(Number(p.valor_total) - Number(pg!.valor_desconto_pix))}
+                          </p>
+                        )}
                         {Number(pg?.valor_juros ?? 0) > 0 && (
                           <p className="text-[11px] text-slate-500">+ juros {formatCurrencyPrecise(Number(pg!.valor_juros))} (cliente)</p>
                         )}

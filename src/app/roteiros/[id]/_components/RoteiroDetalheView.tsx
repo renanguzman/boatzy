@@ -110,6 +110,7 @@ export default function RoteiroDetalheView({
   initialPessoas,
   initialModalidade,
   operadorSecao,
+  descontoPixPercentual = 0,
 }: {
   roteiro: RoteiroDetalheDados;
   avaliacoes: AvaliacaoPublica[];
@@ -124,6 +125,8 @@ export default function RoteiroDetalheView({
   initialModalidade?: 'roteiro' | 'diaria';
   /** Seção do operador, já montada pela página (a prévia do painel não passa). */
   operadorSecao?: ReactNode;
+  /** Desconto (%) do Pix configurado no admin — selo no card de reserva (SPEC §124). */
+  descontoPixPercentual?: number;
 }) {
   const t = useTranslations('Roteiro');
   const tCards = useTranslations('Cards');
@@ -528,6 +531,7 @@ export default function RoteiroDetalheView({
                 precoDiariaAtivo={roteiro.preco_diaria_ativo}
                 precoDiariaValor={roteiro.preco_diaria_valor}
                 precoDiariaMinimo={roteiro.preco_diaria_minimo}
+                descontoPixPercentual={descontoPixPercentual}
                 capacidade={capacidadeMaxima(
                   roteiro.quantidade_pessoas,
                   roteiro.embarcacao?.capacidade != null

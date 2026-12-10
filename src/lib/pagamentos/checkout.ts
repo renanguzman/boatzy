@@ -13,12 +13,13 @@ import { lerPagarmeConfig } from '@/lib/pagarme/config';
 import type { FormaPagamentoCodigo, GatewayPagamento, Json } from '@/types/supabase';
 import { cancelarCobrancasPendentes, PAGAMENTO_PAGO } from './pedidos';
 import { registrarEventoPedido } from './historico';
-import { opcoesParcelas, VALOR_MINIMO_COBRANCA, type TabelaJuros } from './valores';
+import { descontoPixDoPedido, opcoesParcelas, VALOR_MINIMO_COBRANCA, type DescontoPix, type TabelaJuros } from './valores';
 import { FUSO_HORARIO } from '@/lib/datas';
 import { validarDocumentoEstrangeiro } from './estrangeiro';
 import { mesmoTomador, validarTomador, type CampoTomador, type Tomador, type TomadorForm, type TomadorRegistro } from './tomador';
 
-export type PixParaPagar = { imagem: string; payload: string; expiraEm: string | null };
+/** QR do Pix + o valor cobrado nele (já com o desconto Pix, quando houver — SPEC §124). */
+export type PixParaPagar = { imagem: string; payload: string; expiraEm: string | null; valor: number };
 
 export type IniciarPagamentoResultado =
   | { ok: true; forma: 'pix'; pix: PixParaPagar }
@@ -47,6 +48,18 @@ export type FormaPermitida = {
   gateway: GatewayPagamento;
   /** Acréscimo (%) por nº de parcelas — só no cartão da Pagar.me (juros pagos pelo cliente). */
   juros: TabelaJuros | null;
+  /** Desconto Pix deste pedido — só no Pix do pedido da reserva; `null` quando não há (SPEC §124). */
+  desconto: DescontoPix | null;
+};
+
+/** Dados do pedido usados para montar as formas do checkout. */
+export type PedidoFormas = {
+  valor_total: number;
+  /** Ausente/`null` = pedido da reserva. Cobrança avulsa: formas e parcelas liberadas pelo gestor. */
+  avulso?: { formas_permitidas: FormaPagamentoCodigo[]; parcelas_max: number } | null;
+  /** Comissão e cupom do pedido: limitam o desconto Pix. Sem eles, não há desconto. */
+  valor_comissao?: number;
+  valor_desconto?: number;
 };
 
 /**
@@ -56,10 +69,19 @@ export type FormaPermitida = {
  */
 export function formasPermitidasDoPedido(
   formas: FormaPagamento[],
-  pedido: { valor_total: number; avulso?: { formas_permitidas: FormaPagamentoCodigo[]; parcelas_max: number } | null },
+  pedido: PedidoFormas,
   juros: TabelaJuros | null = null,
 ): FormaPermitida[] {
   const total = Number(pedido.valor_total);
+  // Desconto Pix (SPEC §124): só no pedido da reserva — na avulsa o gestor decide o desconto.
+  const descontoPix = (f: FormaPagamento): DescontoPix | null => {
+    if (f.codigo !== 'pix' || pedido.avulso || pedido.valor_comissao == null) return null;
+    const d = descontoPixDoPedido(
+      { tipo: 'reserva', valor_total: total, valor_comissao: pedido.valor_comissao, valor_desconto: pedido.valor_desconto ?? 0 },
+      Number(f.desconto_percentual ?? 0),
+    );
+    return d.valor > 0 ? d : null;
+  };
   return formas
     .filter((f) => f.ativo && (!pedido.avulso || pedido.avulso.formas_permitidas.includes(f.codigo as FormaPagamentoCodigo)))
     .map((f) => {
@@ -72,6 +94,7 @@ export function formasPermitidasDoPedido(
           : [1],
         gateway: f.gateway,
         juros: f.codigo === 'cartao_credito' && f.gateway === 'pagarme' ? (juros ?? {}) : null,
+        desconto: descontoPix(f),
       };
     });
 }
@@ -81,9 +104,7 @@ export function formasPermitidasDoPedido(
  * cujo gateway está configurado neste deploy — Asaas fora do ar mostra só o
  * cartão; Pagar.me fora, só o Pix (SPEC §109).
  */
-export async function formasDoCheckout(
-  pedido: { valor_total: number; avulso?: { formas_permitidas: FormaPagamentoCodigo[]; parcelas_max: number } | null },
-): Promise<FormaPermitida[]> {
+export async function formasDoCheckout(pedido: PedidoFormas): Promise<FormaPermitida[]> {
   const [formas, juros] = await Promise.all([getFormasPagamento(), getTabelaJuros()]);
   const configurado: Record<GatewayPagamento, boolean> = { asaas: lerAsaasConfig().ok, pagarme: lerPagarmeConfig().ok };
   return formasPermitidasDoPedido(formas, pedido, juros).filter((f) => configurado[f.gateway]);
@@ -93,6 +114,7 @@ type ReservaCheckout = { id: string; item_nome: string; data_reserva: string };
 
 export type PedidoCheckout = {
   id: string; numero: number; tipo: string; status: string; valor_total: number; expira_em: string;
+  valor_comissao: number; valor_desconto: number;
   reserva_id: string | null; reserva: ReservaCheckout;
   avulso: { titulo: string; formas_permitidas: FormaPagamentoCodigo[]; parcelas_max: number } | null;
 };
@@ -109,7 +131,7 @@ export async function carregarPedidoCheckout(
   const { data } = await supabaseAdmin
     .from('pedido')
     .select(
-      `id, numero, tipo, status, valor_total, expira_em, reserva_id,
+      `id, numero, tipo, status, valor_total, valor_comissao, valor_desconto, expira_em, reserva_id,
        reserva:reserva_id ( id, item_nome, data_reserva ),
        pedido_avulso ( titulo, formas_permitidas, parcelas_max, reserva:reserva_id ( id, item_nome, data_reserva ) )`,
     )
@@ -118,6 +140,7 @@ export async function carregarPedidoCheckout(
     .maybeSingle();
   const bruto = data as unknown as {
     id: string; numero: number; tipo: string; status: string; valor_total: number; expira_em: string | null;
+    valor_comissao: number; valor_desconto: number;
     reserva_id: string | null; reserva: ReservaCheckout | null;
     pedido_avulso: {
       titulo: string; formas_permitidas: FormaPagamentoCodigo[]; parcelas_max: number; reserva: ReservaCheckout | null;
@@ -133,6 +156,7 @@ export async function carregarPedidoCheckout(
     ok: true,
     pedido: {
       id: bruto.id, numero: bruto.numero, tipo: bruto.tipo, status: bruto.status, valor_total: Number(bruto.valor_total),
+      valor_comissao: Number(bruto.valor_comissao), valor_desconto: Number(bruto.valor_desconto),
       expira_em: bruto.expira_em, reserva_id: bruto.reserva_id, reserva,
       avulso: avulsoBruto
         ? { titulo: avulsoBruto.titulo, formas_permitidas: avulsoBruto.formas_permitidas, parcelas_max: avulsoBruto.parcelas_max }
@@ -146,14 +170,14 @@ export function caminhoPagamentoPedido(p: { id: string; tipo: string; reserva_id
   return p.tipo === 'avulso' || !p.reserva_id ? `/cobrancas/${p.id}` : `/reservas/${p.reserva_id}/pagar`;
 }
 
-async function carregarQrCode(pagamentoId: string, asaasPaymentId: string): Promise<PixParaPagar> {
+async function carregarQrCode(pagamentoId: string, asaasPaymentId: string, valor: number): Promise<PixParaPagar> {
   const qr = await obterQrCodePix(asaasPaymentId);
   const expiraEm = dataAsaasParaIso(qr.expirationDate);
   await supabaseAdmin
     .from('pagamento')
     .update({ pix_qrcode_payload: qr.payload, pix_qrcode_expira_em: expiraEm })
     .eq('id', pagamentoId);
-  return { imagem: qr.encodedImage, payload: qr.payload, expiraEm };
+  return { imagem: qr.encodedImage, payload: qr.payload, expiraEm, valor };
 }
 
 /**
@@ -175,6 +199,10 @@ async function carregarQrCode(pagamentoId: string, asaasPaymentId: string): Prom
  *   `foreignCustomer` no Asaas, documento oficial salvo em `users` e no
  *   snapshot, só cartão (o Asaas exige CPF/CNPJ para PIX). Ignorado quando o
  *   pagamento sai em nome de terceiro (que tem o próprio CPF/CNPJ).
+ * - Desconto Pix (SPEC §124): no Pix do pedido da reserva a cobrança sai com o
+ *   valor já descontado, congelado em `pagamento.valor_desconto_pix`. A cobrança
+ *   pendente só é reaproveitada se o valor ainda for o mesmo (o admin pode ter
+ *   mudado o desconto).
  */
 export async function iniciarPagamento(input: {
   pedidoId: string;
@@ -201,12 +229,17 @@ export async function iniciarPagamento(input: {
 
   // Forma e parcelas permitidas pela configuração global (Admin → Financeiro → Configurações)
   // e, na cobrança avulsa, pelo que o gestor liberou.
-  const forma = formasPermitidasDoPedido(await getFormasPagamento(), { valor_total: valorTotal, avulso })
-    .find((f) => f.codigo === input.forma);
+  const forma = formasPermitidasDoPedido(await getFormasPagamento(), {
+    valor_total: valorTotal, avulso, valor_comissao: pedido.valor_comissao, valor_desconto: pedido.valor_desconto,
+  }).find((f) => f.codigo === input.forma);
   // Cartão na Pagar.me não passa por aqui: vai pelo checkout transparente (`pagarComCartao`, SPEC §109).
   if (!forma || forma.gateway !== 'asaas') return { ok: false, error: t('formaIndisponivel') };
   const parcelas = input.forma === 'cartao_credito' ? Math.trunc(input.parcelas) || 1 : 1;
   if (!forma.opcoesParcelas.includes(parcelas)) return { ok: false, error: t('parcelasIndisponivel') };
+
+  // Valor cobrado: no Pix com desconto, o total menos o desconto (pago pelo Boatzy).
+  const desconto = input.forma === 'pix' ? forma.desconto : null;
+  const valorCobrado = desconto ? desconto.totalPix : valorTotal;
 
   // Tomador de terceiro (CPF/CNPJ) revalidado aqui; `null` = o próprio cliente.
   let terceiro: Tomador | null = null;
@@ -241,7 +274,7 @@ export async function iniciarPagamento(input: {
   // Reaproveita a cobrança pendente equivalente (mesma forma, parcelas e tomador).
   const { data: pendenteBruto } = await supabaseAdmin
     .from('pagamento')
-    .select('id, asaas_payment_id, fatura_url, pagamento_tomador ( * )')
+    .select('id, valor, asaas_payment_id, fatura_url, pagamento_tomador ( * )')
     .eq('pedido_id', pedido.id)
     .eq('status', 'pendente')
     .eq('forma_pagamento', input.forma)
@@ -253,7 +286,7 @@ export async function iniciarPagamento(input: {
     .limit(1)
     .maybeSingle();
   const pendente = pendenteBruto as unknown as {
-    id: string; asaas_payment_id: string | null; fatura_url: string | null;
+    id: string; valor: number; asaas_payment_id: string | null; fatura_url: string | null;
     pagamento_tomador: TomadorRegistro | TomadorRegistro[] | null;
   } | null;
   const tomadorPendente = Array.isArray(pendente?.pagamento_tomador)
@@ -261,15 +294,19 @@ export async function iniciarPagamento(input: {
     : (pendente?.pagamento_tomador ?? null);
 
   try {
-    if (pendente?.asaas_payment_id && mesmoTomador(tomadorPendente, terceiro, estrangeiro)) {
+    if (
+      pendente?.asaas_payment_id
+      && mesmoTomador(tomadorPendente, terceiro, estrangeiro)
+      && Math.abs(Number(pendente.valor) - valorCobrado) < 0.005
+    ) {
       await cancelarCobrancasPendentes(pedido.id, { excetoPagamentoId: pendente.id });
       if (input.forma === 'pix') {
-        return { ok: true, forma: 'pix', pix: await carregarQrCode(pendente.id, pendente.asaas_payment_id) };
+        return { ok: true, forma: 'pix', pix: await carregarQrCode(pendente.id, pendente.asaas_payment_id, valorCobrado) };
       }
       if (pendente.fatura_url) return { ok: true, forma: 'cartao_credito', faturaUrl: pendente.fatura_url };
     }
 
-    // Troca de forma/tomador (ou 1ª tentativa): remove qualquer cobrança pendente anterior.
+    // Troca de forma/tomador/valor (ou 1ª tentativa): remove qualquer cobrança pendente anterior.
     const cancelamento = await cancelarCobrancasPendentes(pedido.id);
     if (!cancelamento.ok) {
       return { ok: false, error: t('trocarForma') };
@@ -352,7 +389,9 @@ export async function iniciarPagamento(input: {
         forma_pagamento: input.forma,
         ambiente,
         numero_parcelas: parcelas,
-        valor: valorTotal,
+        valor: valorCobrado,
+        valor_desconto_pix: desconto?.valor ?? 0,
+        desconto_pix_percentual: desconto?.percentual ?? 0,
         asaas_customer_id: customer,
       })
       .select('id')
@@ -375,7 +414,7 @@ export async function iniciarPagamento(input: {
       cobranca = await criarCobranca({
         customer,
         billingType: input.forma === 'pix' ? 'PIX' : 'CREDIT_CARD',
-        valorTotal,
+        valorTotal: valorCobrado,
         parcelas,
         vencimento: dataSaoPaulo(new Date(pedido.expira_em)),
         descricao: avulso
@@ -395,7 +434,7 @@ export async function iniciarPagamento(input: {
         await supabaseAdmin.from('pagamento_transacao').insert({
           pagamento_id: pagamento.id,
           tipo: 'falha_criacao',
-          valor: valorTotal,
+          valor: valorCobrado,
           payload: {
             erro: mensagemErroAsaas(err),
             codigo: err instanceof AsaasError ? err.codigo : null,
@@ -424,7 +463,7 @@ export async function iniciarPagamento(input: {
       .eq('id', pagamento.id);
     await supabaseAdmin
       .from('pagamento_transacao')
-      .insert({ pagamento_id: pagamento.id, tipo: 'criacao', status_asaas: cobranca.status, valor: valorTotal });
+      .insert({ pagamento_id: pagamento.id, tipo: 'criacao', status_asaas: cobranca.status, valor: valorCobrado });
     await registrarEventoPedido({
       pedidoId: pedido.id,
       evento: 'cobranca_gerada',
@@ -432,12 +471,14 @@ export async function iniciarPagamento(input: {
       atorPapel: 'cliente',
       dados: {
         pagamento_id: pagamento.id, forma: input.forma, parcelas, asaas_payment_id: cobranca.id,
+        valor: valorCobrado,
+        ...(desconto ? { desconto_pix: desconto.valor, desconto_pix_percentual: desconto.percentual } : {}),
         tomador_tipo: tomador.tipo, tomador_nome: tomador.nome, tomador_documento: tomador.documento,
       },
     });
 
     if (input.forma === 'pix') {
-      return { ok: true, forma: 'pix', pix: await carregarQrCode(pagamento.id, cobranca.id) };
+      return { ok: true, forma: 'pix', pix: await carregarQrCode(pagamento.id, cobranca.id, valorCobrado) };
     }
     if (!cobranca.invoiceUrl) return { ok: false, error: t('abrirPagina') };
     return { ok: true, forma: 'cartao_credito', faturaUrl: cobranca.invoiceUrl };
@@ -449,14 +490,16 @@ export async function iniciarPagamento(input: {
 
 /**
  * QR Code do Pix pendente do pedido, para a página de pagamento já abrir com
- * ele (recarregar a página não gera outra cobrança). `null` se não houver.
+ * ele (recarregar a página não gera outra cobrança). `null` se não houver — ou
+ * se o valor dele não for mais o `valorEsperado` (desconto Pix alterado pelo
+ * admin): aí o cliente gera um Pix novo, com o valor atual (SPEC §124).
  */
-export async function retomarPixPendente(pedidoId: string): Promise<PixParaPagar | null> {
+export async function retomarPixPendente(pedidoId: string, valorEsperado?: number): Promise<PixParaPagar | null> {
   const cfg = lerAsaasConfig();
   if (!cfg.ok) return null;
   const { data: pendente } = await supabaseAdmin
     .from('pagamento')
-    .select('id, asaas_payment_id')
+    .select('id, valor, asaas_payment_id')
     .eq('pedido_id', pedidoId)
     .eq('status', 'pendente')
     .eq('forma_pagamento', 'pix')
@@ -466,8 +509,9 @@ export async function retomarPixPendente(pedidoId: string): Promise<PixParaPagar
     .limit(1)
     .maybeSingle();
   if (!pendente?.asaas_payment_id) return null;
+  if (valorEsperado != null && Math.abs(Number(pendente.valor) - valorEsperado) >= 0.005) return null;
   try {
-    return await carregarQrCode(pendente.id, pendente.asaas_payment_id);
+    return await carregarQrCode(pendente.id, pendente.asaas_payment_id, Number(pendente.valor));
   } catch (err) {
     console.error('[pagamentos/checkout] falha ao retomar QR Pix', pendente.id, mensagemErroAsaas(err));
     return null;

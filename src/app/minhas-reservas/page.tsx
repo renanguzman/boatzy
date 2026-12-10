@@ -10,6 +10,7 @@ import { supabaseAdmin } from '@/lib/supabase';
 import { concluirReservasVencidas } from '@/lib/reservas';
 import { expirarPedidosVencidosSemFalhar } from '@/lib/pagamentos/pedidos';
 import { resumoAvulsasPorReserva } from '@/lib/pagamentos/avulso';
+import { getDescontoPixPercentual } from '@/lib/financeiro/config';
 import type { ReservaStatus } from '@/types/supabase';
 import CartaoReserva, { type ReservaCartao } from './_components/CartaoReserva';
 import {
@@ -22,7 +23,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const SELECT_CARTAO = `id, owner_id, tipo, data_reserva, flexibilidade, quantidade_pessoas, item_nome, total_estimado,
   status, observacao_gestor,
-  pedido ( numero, status, expira_em, valor_total ),
+  pedido ( numero, status, expira_em, valor_total, valor_comissao, valor_desconto, pagamento ( valor, status ) ),
   roteiro ( nome, municipios ( nome, estados ( uf ) ), roteiro_imagens ( url_imagem, principal ) ),
   avaliacao ( id )`;
 
@@ -84,9 +85,11 @@ export default async function MinhasReservasPage({
   const visiveis = [...proximas, ...historico];
 
   // Cobranças avulsas em aberto e mensagens não lidas — só das reservas na tela.
-  const [avulsas, naoLidasRes] = await Promise.all([
+  const [avulsas, naoLidasRes, descontoPixPercentual] = await Promise.all([
     resumoAvulsasPorReserva(visiveis.filter((r) => r.status === 'confirmada' || r.status === 'concluida').map((r) => r.id)),
     visiveis.length ? supabaseAdmin.rpc('chat_nao_lidas_por_gestor', { p_cliente: user.id }) : Promise.resolve({ data: [] }),
+    // Desconto no Pix (SPEC §124): só importa se há reserva aguardando pagamento.
+    visiveis.some((r) => r.status === 'aguardando_pagamento') ? getDescontoPixPercentual() : Promise.resolve(0),
   ]);
   const naoLidasPorGestor = new Map<string, number>(
     ((naoLidasRes.data ?? []) as { gestor_id: string; total: number }[]).map((r) => [r.gestor_id, Number(r.total)]),
@@ -200,6 +203,7 @@ export default async function MinhasReservasPage({
                               naoLidas={naoLidasPorGestor.get(r.owner_id) ?? 0}
                               avulsa={avulsas[r.id]}
                               compacto={s.id === 'historico'}
+                              descontoPixPercentual={descontoPixPercentual}
                             />
                           ))}
                         </div>

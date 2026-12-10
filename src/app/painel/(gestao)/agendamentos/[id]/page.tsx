@@ -8,10 +8,10 @@ import {
 import { createClient } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { formatCurrency, formatCurrencyPrecise } from '@/lib/utils';
-import { getFinanceiroConfig } from '@/lib/financeiro/config';
+import { getDescontoPixPercentual, getFinanceiroConfig } from '@/lib/financeiro/config';
 import { expirarPedidosVencidosSemFalhar, PAGAMENTO_PAGO } from '@/lib/pagamentos/pedidos';
 import { documentoTomador, enderecoTomador, maskTelefoneBR, type TomadorRegistro } from '@/lib/pagamentos/tomador';
-import { multiplicadorDaReserva } from '@/lib/pagamentos/valores';
+import { descontoPixDoPedido, multiplicadorDaReserva } from '@/lib/pagamentos/valores';
 import { formatarDataHoraBR } from '@/lib/termos/formato';
 import type { PedidoStatus, ReservaStatus } from '@/types/supabase';
 import { getDatasReservadasEmbarcacao, haConflitoReservaRoteiro } from '@/lib/reservas';
@@ -71,6 +71,8 @@ type PedidoResumo = {
   pago_em: string | null;
   valor_total: number;
   valor_itens: number;
+  valor_comissao: number;
+  valor_desconto: number;
 };
 
 const PEDIDO_STATUS: Record<PedidoStatus, { label: string; badge: string }> = {
@@ -138,7 +140,7 @@ export default async function ReservaDetalhePage({ params }: { params: Promise<{
        roteiro ( nome, embarcacao_id, horario_saida, municipios ( nome, estados ( uf ) ) ),
        embarcacao ( nome ),
        reserva_adicional ( id, descricao, valor, tipo ),
-       pedido ( id, numero, status, expira_em, pago_em, valor_total, valor_itens )`,
+       pedido ( id, numero, status, expira_em, pago_em, valor_total, valor_itens, valor_comissao, valor_desconto )`,
     )
     .eq('id', id)
     .eq('owner_id', user.id)
@@ -152,10 +154,13 @@ export default async function ReservaDetalhePage({ params }: { params: Promise<{
 
   // Em nome de quem saiu o pagamento (SPEC §97): o pago ou, enquanto aguarda, a cobrança em aberto.
   let tomador: TomadorRegistro | null = null;
+  // Desconto Pix (SPEC §124): pago pelo Boatzy — o gestor vê que o valor dele não muda.
+  let pagoComDescontoPix: { valor: number; desconto: number } | null = null;
+  let ofertaPix: { totalPix: number } | null = null;
   if (pedido) {
     const { data: pg } = await supabaseAdmin
       .from('pagamento')
-      .select('pagamento_tomador ( * )')
+      .select('status, valor, valor_desconto_pix, pagamento_tomador ( * )')
       .eq('pedido_id', pedido.id)
       .in('status', [...PAGAMENTO_PAGO, 'pendente', 'em_analise', 'estornado', 'estornado_parcial', 'em_disputa', 'estorno_em_andamento'])
       .order('criado_em', { ascending: false })
@@ -163,6 +168,13 @@ export default async function ReservaDetalhePage({ params }: { params: Promise<{
       .maybeSingle();
     const linha = pg?.pagamento_tomador as unknown as TomadorRegistro | TomadorRegistro[] | null | undefined;
     tomador = (Array.isArray(linha) ? linha[0] : linha) ?? null;
+    if (pg && PAGAMENTO_PAGO.includes(pg.status) && Number(pg.valor_desconto_pix) > 0) {
+      pagoComDescontoPix = { valor: Number(pg.valor), desconto: Number(pg.valor_desconto_pix) };
+    }
+    if (pedido.status === 'aguardando_pagamento') {
+      const d = descontoPixDoPedido({ tipo: 'reserva', ...pedido }, await getDescontoPixPercentual());
+      if (d.valor > 0) ofertaPix = { totalPix: d.totalPix };
+    }
   }
 
   let exigirPagamento = false;
@@ -527,14 +539,31 @@ export default async function ReservaDetalhePage({ params }: { params: Promise<{
                   <span className="text-slate-500">Pedido</span>
                   <span className="font-medium text-slate-700">#{pedido.numero}</span>
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500">Cliente paga</span>
-                  <span className="font-medium text-slate-700">{formatCurrencyPrecise(Number(pedido.valor_total))}</span>
-                </div>
+                {pagoComDescontoPix ? (
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-500">Cliente pagou (Pix)</span>
+                    <span className="font-medium text-slate-700">{formatCurrencyPrecise(pagoComDescontoPix.valor)}</span>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-500">Cliente paga</span>
+                    <span className="font-medium text-slate-700">
+                      {formatCurrencyPrecise(Number(pedido.valor_total))}
+                      {ofertaPix && <span className="ml-1 text-xs text-slate-400">({formatCurrencyPrecise(ofertaPix.totalPix)} no Pix)</span>}
+                    </span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500">Você recebe</span>
                   <span className="font-bold text-emerald-700">{formatCurrencyPrecise(Number(pedido.valor_itens))}</span>
                 </div>
+                {(pagoComDescontoPix || ofertaPix) && (
+                  <p className="text-[11px] text-slate-400">
+                    {pagoComDescontoPix
+                      ? `Desconto Pix de ${formatCurrencyPrecise(pagoComDescontoPix.desconto)} pago pelo Boatzy — o seu valor não muda.`
+                      : 'O desconto no Pix é pago pelo Boatzy — o seu valor não muda.'}
+                  </p>
+                )}
                 {tomador && tomador.tipo !== 'proprio' && (
                   <div className="mt-1 rounded-xl border border-slate-100 bg-slate-50/70 p-3 text-xs text-slate-600 space-y-0.5">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
@@ -582,6 +611,7 @@ export default async function ReservaDetalhePage({ params }: { params: Promise<{
               totalAdicionais: Number(r.total_adicionais),
               taxaPercent: r.taxa_percent != null ? Number(r.taxa_percent) : null,
               descontoValor: Number(r.desconto_valor),
+              descontoPixPercentual: exigirPagamento && r.status === 'pendente' ? await getDescontoPixPercentual() : 0,
             }}
           />
 

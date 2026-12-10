@@ -133,7 +133,9 @@
       "total": "Total",
       "totalPago": "Total paid",
       "totalPedido": "Order total",
-      "itens": "Items"
+      "itens": "Items",
+      "noPix": "With Pix ({percentual}% off)",
+      "descontoPix": "Pix discount ({percentual}%)"
     },
     "botoes": {
       "pagarAgora": "Pay now",
@@ -150,6 +152,7 @@
     "pendente": {
       "assunto": "Your booking was accepted — pay by {prazo}",
       "intro": "The host accepted your request for {item}. To secure the date, complete the payment on Boatzy by {prazo}.",
+      "ofertaPix": "Pay with Pix and get {percentual}% off: you pay {valor} and save {economia}.",
       "depois": "After that deadline the request expires and the date becomes available to other people again."
     },
     "pendenteAvulsa": {

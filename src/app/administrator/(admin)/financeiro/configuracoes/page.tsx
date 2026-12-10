@@ -16,6 +16,7 @@ import CobrancaAvulsaCard from './_components/CobrancaAvulsaCard';
 const ACAO_LABEL: Record<string, string> = {
   'forma_pagamento.atualizar': 'Forma de pagamento alterada',
   'forma_pagamento.juros': 'Juros do parcelamento alterados',
+  'forma_pagamento.desconto': 'Desconto no Pix alterado',
   'financeiro_config.atualizar': 'Cobrança e prazos alterados',
   'financeiro_config.cobranca_avulsa': 'Regras da cobrança avulsa alteradas',
   'financeiro_config.comissao_parceiro': 'Comissão padrão de parceiros alterada',
@@ -37,7 +38,7 @@ export default async function AdminFinanceiroConfiguracoesPage() {
   }
 
   const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }); // AAAA-MM-DD
-  const [taxaGeral, { count: gestoresComTaxaPropria }, { data: alteracoes }] = await Promise.all([
+  const [taxaGeral, { count: gestoresComTaxaPropria }, { data: alteracoes }, { data: taxasProprias }] = await Promise.all([
     getTaxaGeral(),
     supabaseAdmin
       .from('usuario_taxa')
@@ -49,6 +50,12 @@ export default async function AdminFinanceiroConfiguracoesPage() {
       .select('id, acao, entidade_id, criado_em, admin_id')
       .order('criado_em', { ascending: false })
       .limit(5),
+    // Taxas específicas em vigor: o desconto no Pix fica limitado à comissão de cada pedido (SPEC §124).
+    supabaseAdmin
+      .from('usuario_taxa')
+      .select('taxa_percent')
+      .eq('ativo', true)
+      .or(`data_validade.is.null,data_validade.gte.${hoje}`),
   ]);
 
   return (
@@ -77,7 +84,13 @@ export default async function AdminFinanceiroConfiguracoesPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-          <FormasPagamentoCard formas={formas} juros={juros} pagarmeConfigurada={lerPagarmeConfig().ok} />
+          <FormasPagamentoCard
+            formas={formas}
+            juros={juros}
+            pagarmeConfigurada={lerPagarmeConfig().ok}
+            taxaGeral={taxaGeral?.taxaPercent ?? null}
+            taxasProprias={(taxasProprias ?? []).map((t) => Number(t.taxa_percent))}
+          />
 
           <div className="space-y-6">
             <PrazosCard

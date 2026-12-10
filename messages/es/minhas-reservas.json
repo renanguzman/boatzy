@@ -43,6 +43,8 @@
     "pagamentoPendente": "Pago pendiente · Pedido #{numero}",
     "pagueAte": "Paga antes del {data} para asegurar la fecha.",
     "pagar": "Pagar {valor}",
+    "pagarPix": "Pagar {valor} con Pix",
+    "ofertaPix": "{percentual}% off con Pix · precio normal {valor}",
     "pagamentoConfirmado": "Pago confirmado · Pedido #{numero}",
     "respostaGestor": "Respuesta del dueño",
     "respondidaEm": "Respondida el {data}",

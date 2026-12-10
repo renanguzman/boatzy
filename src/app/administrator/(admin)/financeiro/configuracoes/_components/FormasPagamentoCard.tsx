@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { CreditCard, QrCode, Loader2, Check } from 'lucide-react';
 import type { FormaPagamentoCodigo, GatewayPagamento } from '@/types/supabase';
 import { salvarFormaPagamento, salvarTabelaJuros } from '../actions';
+import { calcularDescontoPix, DESCONTO_PIX_MAXIMO } from '@/lib/pagamentos/valores';
 
 type Forma = {
   codigo: FormaPagamentoCodigo;
@@ -13,7 +14,11 @@ type Forma = {
   parcelas_max: number;
   valor_minimo_parcela: number | null;
   gateway: GatewayPagamento;
+  desconto_percentual: number;
 };
+
+/** Contexto para o aviso do desconto no Pix: taxas de comissão em vigor (SPEC §124). */
+type TaxasContexto = { taxaGeral: number | null; taxasProprias: number[] };
 
 const GATEWAY_LABEL: Record<GatewayPagamento, string> = { asaas: 'Asaas', pagarme: 'Stone / Pagar.me' };
 
@@ -34,9 +39,14 @@ function Toggle({ ativo, onChange, disabled }: { ativo: boolean; onChange: (v: b
   );
 }
 
-function LinhaForma({ forma, juros, pagarmeConfigurada }: { forma: Forma; juros: Record<number, number>; pagarmeConfigurada: boolean }) {
+function LinhaForma({ forma, juros, pagarmeConfigurada, taxas }: {
+  forma: Forma; juros: Record<number, number>; pagarmeConfigurada: boolean; taxas: TaxasContexto;
+}) {
   const router = useRouter();
   const ehCartao = forma.codigo === 'cartao_credito';
+  const ehPix = forma.codigo === 'pix';
+  const descontoInicial = Number(forma.desconto_percentual ?? 0) > 0 ? String(forma.desconto_percentual).replace('.', ',') : '';
+  const [desconto, setDesconto] = useState(descontoInicial);
   const [ativo, setAtivo] = useState(forma.ativo);
   const [parcelas, setParcelas] = useState(forma.parcelas_max);
   const [gateway, setGateway] = useState<GatewayPagamento>(forma.gateway);
@@ -48,12 +58,16 @@ function LinhaForma({ forma, juros, pagarmeConfigurada }: { forma: Forma; juros:
     ativo !== forma.ativo ||
     gateway !== forma.gateway ||
     parcelas !== forma.parcelas_max ||
-    minimo !== (forma.valor_minimo_parcela != null ? String(forma.valor_minimo_parcela) : '');
+    minimo !== (forma.valor_minimo_parcela != null ? String(forma.valor_minimo_parcela) : '') ||
+    (ehPix && desconto !== descontoInicial);
 
   async function handleSalvar() {
     setSalvando(true);
     setMensagem(null);
-    const r = await salvarFormaPagamento({ codigo: forma.codigo, ativo, parcelasMax: parcelas, valorMinimoParcela: minimo, gateway });
+    const r = await salvarFormaPagamento({
+      codigo: forma.codigo, ativo, parcelasMax: parcelas, valorMinimoParcela: minimo, gateway,
+      ...(ehPix ? { descontoPercentual: desconto } : {}),
+    });
     setSalvando(false);
     if (r.ok) {
       setMensagem({ ok: true, texto: 'Salvo.' });
@@ -133,6 +147,8 @@ function LinhaForma({ forma, juros, pagarmeConfigurada }: { forma: Forma; juros:
         </div>
       )}
 
+      {ehPix && <DescontoPix valor={desconto} onChange={setDesconto} disabled={salvando} taxas={taxas} />}
+
       {ehCartao && forma.gateway === 'pagarme' && <TabelaJuros juros={juros} parcelasMax={forma.parcelas_max} />}
 
       {(alterado || mensagem) && (
@@ -154,6 +170,65 @@ function LinhaForma({ forma, juros, pagarmeConfigurada }: { forma: Forma; juros:
         </div>
       )}
     </li>
+  );
+}
+
+/**
+ * Desconto (%) para quem paga com Pix — pago pelo Boatzy, sai da comissão (como o
+ * cupom) e vale só no pedido da reserva (SPEC §124). Mostra um exemplo e avisa quando
+ * a comissão de algum gestor não cobre o desconto inteiro.
+ */
+function DescontoPix({ valor, onChange, disabled, taxas }: {
+  valor: string; onChange: (v: string) => void; disabled: boolean; taxas: TaxasContexto;
+}) {
+  const percentual = Number(valor.replace(',', '.')) || 0;
+  const moeda = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+  // Exemplo com a taxa geral: R$ 1.000 em itens do gestor.
+  const taxa = taxas.taxaGeral ?? 0;
+  const itens = 1000;
+  const comissao = Math.round(itens * (taxa / 100));
+  const exemplo = calcularDescontoPix({ valorTotal: itens + comissao, percentual, comissaoDisponivel: comissao });
+
+  // O desconto inteiro cabe na comissão quando d ≤ t / (1 + t) (sem cupom).
+  const cabe = (t: number) => percentual <= (t / (100 + t)) * 100 + 1e-9;
+  const limitadosGeral = taxas.taxaGeral != null && percentual > 0 && !cabe(taxas.taxaGeral);
+  const limitadosProprios = percentual > 0 ? taxas.taxasProprias.filter((t) => !cabe(t)).length : 0;
+
+  return (
+    <div className="mt-4 ml-12 rounded-xl border border-emerald-100 bg-emerald-50/50 p-4">
+      <label className="block max-w-xs">
+        <span className="text-xs font-semibold text-slate-600">Desconto para quem paga com Pix (%)</span>
+        <input
+          inputMode="decimal"
+          placeholder="0 = sem desconto"
+          value={valor}
+          onChange={(e) => onChange(e.target.value)}
+          disabled={disabled}
+          className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0B2447]/20"
+        />
+      </label>
+      <p className="mt-2 text-[11px] text-slate-500">
+        De 0% a {DESCONTO_PIX_MAXIMO}%. Pago pelo Boatzy: sai da comissão (como o cupom), o gestor recebe o valor integral.
+        Calculado sobre o total já com cupom e limitado ao que sobra da comissão. Vale para os Pix gerados a partir da alteração,
+        só no pagamento da reserva (na cobrança avulsa quem decide o desconto é o gestor). O checkout e as páginas dos passeios
+        destacam a vantagem.
+      </p>
+      {percentual > 0 && taxas.taxaGeral != null && (
+        <p className="mt-2 text-[11px] text-slate-600">
+          Exemplo com a taxa geral ({taxa.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%): passeio de {moeda(itens)} →
+          cliente paga <b>{moeda(itens + comissao)}</b> no cartão e <b>{moeda(exemplo.totalPix)}</b> no Pix
+          (desconto de {moeda(exemplo.valor)}; comissão do Boatzy cai de {moeda(comissao)} para {moeda(comissao - exemplo.valor)}).
+        </p>
+      )}
+      {(limitadosGeral || limitadosProprios > 0) && (
+        <p className="mt-2 text-[11px] text-amber-700 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2">
+          {limitadosGeral && 'A taxa geral não cobre o desconto inteiro: '}
+          {limitadosProprios > 0 && `${limitadosProprios} gestor(es) com taxa específica não cobrem o desconto inteiro: `}
+          nesses pedidos o desconto fica limitado ao valor da comissão (o cliente vê o valor real no checkout).
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -224,22 +299,25 @@ function TabelaJuros({ juros, parcelasMax }: { juros: Record<number, number>; pa
   );
 }
 
-export default function FormasPagamentoCard({ formas, juros, pagarmeConfigurada }: {
+export default function FormasPagamentoCard({ formas, juros, pagarmeConfigurada, taxaGeral, taxasProprias }: {
   formas: Forma[];
   juros: Record<number, number>;
   pagarmeConfigurada: boolean;
+  taxaGeral: number | null;
+  taxasProprias: number[];
 }) {
   return (
     <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
       <p className="text-xs font-semibold text-slate-400 tracking-wide uppercase">Formas de pagamento</p>
-      <p className="text-sm text-slate-500 mt-1 mb-5">Quais formas o cliente pode usar e o parcelamento do cartão.</p>
+      <p className="text-sm text-slate-500 mt-1 mb-5">Quais formas o cliente pode usar, o desconto no Pix e o parcelamento do cartão.</p>
       <ul className="divide-y divide-slate-100">
         {formas.map((f) => (
           <LinhaForma
-            key={`${f.codigo}-${f.ativo}-${f.parcelas_max}-${f.valor_minimo_parcela}-${f.gateway}`}
+            key={`${f.codigo}-${f.ativo}-${f.parcelas_max}-${f.valor_minimo_parcela}-${f.gateway}-${f.desconto_percentual}`}
             forma={f}
             juros={juros}
             pagarmeConfigurada={pagarmeConfigurada}
+            taxas={{ taxaGeral, taxasProprias }}
           />
         ))}
       </ul>

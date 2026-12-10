@@ -7,7 +7,7 @@ import { useTranslations } from 'next-intl';
 import { CheckCircle2, Loader2, Tag, X, AlertCircle, Clock, ShieldCheck } from 'lucide-react';
 import { criarReserva, validarCupom, type IndicacaoReserva as IndicacaoValor, type ModalidadeReserva } from '../actions';
 import { useFormatos, type Formatos } from '@/i18n/formatos';
-import { valoresParaCliente } from '@/lib/pagamentos/valores';
+import { calcularDescontoPix, calcularValoresPedido, valoresParaCliente } from '@/lib/pagamentos/valores';
 import { rastrear } from '@/lib/analytics';
 import TermoAceite from '@/components/termos/TermoAceite';
 import VerificarCelular from '@/components/auth/VerificarCelular';
@@ -38,6 +38,8 @@ type Props = {
   termo: TermoParaAceite | null;
   /** Celular da conta e se já foi verificado por WhatsApp; `exigido` falso quando o WhatsApp não está configurado. */
   celular: { exigido: boolean; atual: string | null; verificado: boolean };
+  /** Desconto (%) do Pix configurado no admin — prévia do valor no Pix (SPEC §124). 0 = sem desconto. */
+  descontoPixPercentual?: number;
 };
 
 type CupomAplicado = {
@@ -63,7 +65,7 @@ function formatContagem(ms: number): string {
 
 export default function ConfirmarReserva({
   roteiroId, data, flex, pessoas, modalidade, diarias,
-  precoUnitario, multiplicador, taxaPercent, termo, celular,
+  precoUnitario, multiplicador, taxaPercent, termo, celular, descontoPixPercentual = 0,
 }: Props) {
   const router = useRouter();
   const t = useTranslations('ConfirmarReserva');
@@ -258,6 +260,18 @@ export default function ConfirmarReserva({
       })
     : null;
 
+  // Prévia do desconto no Pix (SPEC §124): mesma conta do checkout, com o cupom já aplicado.
+  const descontoPix = precoUnitario != null && descontoPixPercentual > 0
+    ? (() => {
+        const v = calcularValoresPedido({
+          precoUnitario, multiplicador, totalAdicionais, taxaPercent, descontoCupom: cupomAplicado?.descontoValor ?? 0,
+        });
+        return calcularDescontoPix({
+          valorTotal: v.valorTotal, percentual: descontoPixPercentual, comissaoDisponivel: v.valorComissao - v.valorDesconto,
+        });
+      })()
+    : null;
+
   return (
     <>
       {/* Valores + cupom */}
@@ -358,6 +372,14 @@ export default function ConfirmarReserva({
                 <span className="text-base font-bold text-marinho">{t('totalEstimado')}</span>
                 <span className="text-xl font-bold text-marinho">{f.moeda(valores.total)}</span>
               </div>
+              {descontoPix && descontoPix.valor > 0 && (
+                <p className="mt-2 rounded-lg bg-turquesa/10 px-3 py-2 text-xs font-semibold text-turquesa-escuro">
+                  {tReservar('pix.solicitacao', {
+                    valor: f.moedaCentavos(descontoPix.totalPix),
+                    percentual: f.numero(descontoPix.percentual, { maximumFractionDigits: 2 }),
+                  })}
+                </p>
+              )}
             </div>
           ) : (
             <p className="text-sm text-slate-500">

@@ -89,6 +89,11 @@
       "reservar": "Book",
       "verDatas": "See dates",
       "semCobranca": "No charge now"
+    },
+    "pix": {
+      "selo": "Up to {percentual}% off when you pay with Pix",
+      "noPix": "With Pix ({percentual}% off)",
+      "solicitacao": "Paying with Pix after approval: {valor} ({percentual}% off)."
     }
   },
   "Disponibilidade": {

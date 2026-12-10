@@ -206,17 +206,20 @@ export async function detalhePedidosPeriodo(f: FiltrosRelatorio) {
     reservas.length ? supabaseAdmin.from('reserva').select('id, item_nome').in('id', reservas) : Promise.resolve({ data: [] as { id: string; item_nome: string }[] }),
     usuarios.length ? supabaseAdmin.from('users').select('id, email').in('id', usuarios) : Promise.resolve({ data: [] as { id: string; email: string | null }[] }),
     pagamentos.length
-      ? supabaseAdmin.from('pagamento').select('id, gateway').in('id', pagamentos)
-      : Promise.resolve({ data: [] as { id: string; gateway: 'asaas' | 'pagarme' }[] }),
+      ? supabaseAdmin.from('pagamento').select('id, gateway, valor_juros, valor_desconto_pix').in('id', pagamentos)
+      : Promise.resolve({ data: [] as { id: string; gateway: 'asaas' | 'pagarme'; valor_juros: number; valor_desconto_pix: number }[] }),
   ]);
-  const gatewayDe = new Map((pgs ?? []).map((p) => [p.id, p.gateway]));
+  const pagamentoDe = new Map((pgs ?? []).map((p) => [p.id, p]));
   const item = new Map((rs ?? []).map((r) => [r.id, r.item_nome]));
   const email = new Map((us ?? []).map((u) => [u.id, u.email ?? '']));
   return linhas
     .sort((a, b) => a.numero - b.numero)
     .map((l) => ({
       ...l,
-      gateway: (l.pagamento_id && gatewayDe.get(l.pagamento_id)) || 'asaas',
+      gateway: (l.pagamento_id && pagamentoDe.get(l.pagamento_id)?.gateway) || 'asaas',
+      // Juros do cartão (receita) e desconto Pix (pago pelo Boatzy) da tentativa paga — SPEC §109/§124.
+      valor_juros: Number((l.pagamento_id && pagamentoDe.get(l.pagamento_id)?.valor_juros) || 0),
+      valor_desconto_pix: Number((l.pagamento_id && pagamentoDe.get(l.pagamento_id)?.valor_desconto_pix) || 0),
       gestor_nome: nomes.get(l.gestor_id)?.nome ?? '—',
       gestor_documento: nomes.get(l.gestor_id)?.documento ?? null,
       cliente_nome: nomes.get(l.cliente_id)?.nome ?? '—',

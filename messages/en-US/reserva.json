@@ -413,6 +413,25 @@
         "naoPermitido": "Your bank did not allow this purchase on this card. Contact your bank or use another card.",
         "generico": "The bank did not approve the payment. Try again, use another card or contact your bank."
       }
+    },
+    "ofertaPix": {
+      "titulo": "Pay with Pix and save {valor}",
+      "vantagens": "Instant approval: your booking is confirmed in seconds.",
+      "selo": "{percentual}% OFF with Pix",
+      "seloBotao": "-{percentual}%",
+      "valorNormal": "Regular price",
+      "noPix": "With Pix",
+      "economia": "You save {valor}",
+      "noCartao": "With credit card",
+      "cartaoAVista": "{valor} in full",
+      "cartaoParcelado": "or up to {n} installments (total {valor})",
+      "lembrete": "With Pix you would pay <b>{valor}</b> and save {economia}.",
+      "trocarParaPix": "Pay with Pix",
+      "gerarPixValor": "Pay {valor} with Pix",
+      "descontoAplicado": "Pix discount of {valor} applied",
+      "descontoPixLinha": "Pix discount ({percentual}%)",
+      "totalPago": "Total paid",
+      "resumoNoPix": "With Pix ({percentual}% off)"
     }
   },
   "Cobranca": {

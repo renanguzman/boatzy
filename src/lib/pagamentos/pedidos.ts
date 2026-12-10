@@ -101,6 +101,10 @@ export type DadosEmailPedido = {
   expira_em: string | null;
   valor_total: number;
   valor_itens: number;
+  valor_comissao: number;
+  valor_desconto: number;
+  /** Tentativa confirmada: valor cobrado e desconto Pix (SPEC §124). */
+  pago: { valor: number; descontoPix: number; percentual: number } | null;
   /** Reserva do pedido — no avulso, a reserva de origem da cobrança. */
   reserva_id: string;
   reserva: ReservaEmail | null;
@@ -114,7 +118,8 @@ export async function dadosParaEmail(pedidoId: string): Promise<DadosEmailPedido
   const { data } = await supabaseAdmin
     .from('pedido')
     .select(
-      `id, numero, status, tipo, expira_em, valor_total, valor_itens,
+      `id, numero, status, tipo, expira_em, valor_total, valor_itens, valor_comissao, valor_desconto,
+       pagamento ( valor, status, valor_desconto_pix, desconto_pix_percentual ),
        reserva:reserva_id ( id, item_nome, data_reserva ),
        pedido_avulso ( titulo, reserva:reserva_id ( id, item_nome, data_reserva ) ),
        cliente:users!pedido_cliente_id_fkey ( name, email ),
@@ -122,9 +127,10 @@ export async function dadosParaEmail(pedidoId: string): Promise<DadosEmailPedido
     )
     .eq('id', pedidoId)
     .single();
-  const d = data as unknown as (Omit<DadosEmailPedido, 'reserva_id' | 'avulso'> & {
+  const d = data as unknown as (Omit<DadosEmailPedido, 'reserva_id' | 'avulso' | 'pago'> & {
     id: string;
     pedido_avulso: { titulo: string; reserva: ReservaEmail | null } | null;
+    pagamento: { valor: number; status: string; valor_desconto_pix: number; desconto_pix_percentual: number }[] | null;
   }) | null;
   if (!d) return null;
   const pa = Array.isArray(d.pedido_avulso) ? (d.pedido_avulso[0] ?? null) : d.pedido_avulso;
@@ -136,6 +142,14 @@ export async function dadosParaEmail(pedidoId: string): Promise<DadosEmailPedido
     expira_em: d.expira_em,
     valor_total: d.valor_total,
     valor_itens: d.valor_itens,
+    valor_comissao: d.valor_comissao,
+    valor_desconto: d.valor_desconto,
+    pago: (() => {
+      const pg = (d.pagamento ?? []).find((p) => (PAGAMENTO_PAGO as string[]).includes(p.status));
+      return pg
+        ? { valor: Number(pg.valor), descontoPix: Number(pg.valor_desconto_pix ?? 0), percentual: Number(pg.desconto_pix_percentual ?? 0) }
+        : null;
+    })(),
     reserva_id: reserva?.id ?? '',
     reserva,
     avulso: d.tipo === 'avulso' && pa ? { pedidoId: d.id, titulo: pa.titulo } : null,
@@ -154,6 +168,7 @@ export function baseEmailPedido(d: DadosEmailPedido): DadosPedidoEmail | null {
     dataReserva: d.reserva.data_reserva,
     valorTotal: Number(d.valor_total),
     avulso: d.avulso,
+    pago: d.pago,
   };
 }
 

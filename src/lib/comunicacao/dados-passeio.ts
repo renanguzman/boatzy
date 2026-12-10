@@ -53,7 +53,11 @@ type Linha = {
   cliente: { name: string | null; email: string | null; phone: string | null; idioma: string | null } | null;
   reserva_adicional: { descricao: string; tipo: string }[];
   reserva_atendente: { equipe_membro: { nome_completo: string; telefone: string | null; is_gestor: boolean } | null }[];
-  pedido: Um<{ status: PedidoStatus; pago_em: string | null; valor_total: number; valor_itens: number }>;
+  pedido: Um<{
+    status: PedidoStatus; pago_em: string | null; valor_total: number; valor_itens: number;
+    /** Tentativas — o valor pago (com desconto Pix) vem da confirmada (SPEC §124). */
+    pagamento: { valor: number; status: string }[] | null;
+  }>;
 };
 
 export type DadosPasseio = {
@@ -104,7 +108,7 @@ export async function carregarDadosPasseio(reservaIds: string[]): Promise<DadosP
        cliente:users!reserva_cliente_id_fkey ( name, email, phone, idioma ),
        reserva_adicional ( descricao, tipo ),
        reserva_atendente ( equipe_membro ( nome_completo, telefone, is_gestor ) ),
-       pedido ( status, pago_em, valor_total, valor_itens )`,
+       pedido ( status, pago_em, valor_total, valor_itens, pagamento ( valor, status ) )`,
     )
     .in('id', reservaIds);
   if (error) throw new Error(`carregarDadosPasseio: ${error.message}`);
@@ -176,7 +180,12 @@ export async function carregarDadosPasseio(reservaIds: string[]): Promise<DadosP
       },
       pagamento: {
         pagoBoatzy,
-        valorTotal: pedido ? Number(pedido.valor_total) : l.total_estimado != null ? Number(l.total_estimado) : null,
+        // Pago pelo Boatzy: o valor cobrado (com o desconto Pix, se houve — SPEC §124).
+        valorTotal: pedido
+          ? Number((pagoBoatzy
+            ? (pedido.pagamento ?? []).find((pg) => pg.status === 'confirmado' || pg.status === 'recebido')?.valor
+            : undefined) ?? pedido.valor_total)
+          : l.total_estimado != null ? Number(l.total_estimado) : null,
         valorGestor: pagoBoatzy && pedido ? Number(pedido.valor_itens) : null,
       },
       confirmadaEm: (pagoBoatzy ? pedido?.pago_em : null) ?? l.aceita_em ?? l.respondido_em,

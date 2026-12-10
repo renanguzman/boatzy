@@ -87,7 +87,7 @@ export async function exportarDemonstrativo(querystring: string): Promise<Result
       Pedidos: l.pedidos,
       'Bruto pago pelos clientes (R$)': l.bruto,
       'Tarifas dos gateways (R$)': l.tarifa,
-      'Descontos/cupons (R$)': l.desconto,
+      'Descontos — cupons + Pix (R$)': l.desconto,
       'Comissão Boatzy (R$)': l.comissao,
       'Devido ao gestor (R$)': l.devido,
       'Repassado (R$)': l.repassado,
@@ -108,10 +108,13 @@ export async function exportarDetalhePedidos(querystring: string): Promise<Resul
     ok: true,
     linhas: pedidos.map((p) => {
       const tarifa = p.valor_tarifa != null ? Number(p.valor_tarifa) : '';
-      // Juros do parcelado (cartão Stone/Pagar.me) = cobrado − total do pedido; são receita do Boatzy (SPEC §109).
-      const juros = Math.max(0, Math.round((Number(p.pagamento_valor) - Number(p.valor_total)) * 100) / 100);
+      // Juros do parcelado (cartão Stone/Pagar.me) são receita do Boatzy (SPEC §109); o desconto Pix
+      // é pago pelo Boatzy e sai da comissão (SPEC §124). Lidos das colunas da tentativa — a diferença
+      // "cobrado − total" misturaria os dois.
+      const juros = Number(p.valor_juros);
+      const descontoPix = Number(p.valor_desconto_pix);
       const receitaLiquida = p.valor_tarifa != null
-        ? Math.round((Number(p.valor_comissao) - Number(p.valor_desconto) + juros - Number(p.valor_tarifa)) * 100) / 100
+        ? Math.round((Number(p.valor_comissao) - Number(p.valor_desconto) - descontoPix + juros - Number(p.valor_tarifa)) * 100) / 100
         : '';
       return {
         Pedido: p.numero,
@@ -133,6 +136,7 @@ export async function exportarDetalhePedidos(querystring: string): Promise<Resul
         'Valor do gestor (R$)': Number(p.valor_itens),
         'Comissão Boatzy (R$)': Number(p.valor_comissao),
         'Desconto/cupom (R$)': Number(p.valor_desconto),
+        'Desconto Pix (R$)': descontoPix,
         'Receita líquida Boatzy (R$)': receitaLiquida,
         'Situação do repasse': SITUACAO_ADMIN[p.situacao].label,
         'Liberado em': p.liberado_em ? formatarData(p.liberado_em) : '',

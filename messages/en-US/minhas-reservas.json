@@ -43,6 +43,8 @@
     "pagamentoPendente": "Payment pending · Order #{numero}",
     "pagueAte": "Pay by {data} to secure the date.",
     "pagar": "Pay {valor}",
+    "pagarPix": "Pay {valor} with Pix",
+    "ofertaPix": "{percentual}% off with Pix · regular price {valor}",
     "pagamentoConfirmado": "Payment confirmed · Order #{numero}",
     "respostaGestor": "Owner's reply",
     "respondidaEm": "Replied on {data}",

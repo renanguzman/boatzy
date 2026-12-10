@@ -70,12 +70,22 @@ export default async function AdminPedidosPage({ searchParams }: { searchParams:
         <Indicador
           label="Recebido (GMV)"
           valor={brl(k.pagos.valor)}
-          sub={k.juros > 0 ? `total dos pedidos pagos · + ${brl(k.juros)} de juros do parcelado` : 'total pago pelos clientes'}
+          sub={[
+            'total pago pelos clientes',
+            k.descontosPix > 0 ? `já com − ${brl(k.descontosPix)} de desconto Pix` : null,
+            k.juros > 0 ? `+ ${brl(k.juros)} de juros do parcelado` : null,
+          ].filter(Boolean).join(' · ')}
           icon={TrendingUp}
           cor="text-emerald-500"
         />
         <Indicador label="Dos gestores" valor={brl(k.aRepassar)} sub="valor dos itens dos pagos" icon={Landmark} cor="text-sky-500" />
-        <Indicador label="Comissão líquida" valor={brl(k.comissaoLiquida)} sub="comissão − descontos" icon={Percent} cor="text-[#0B3D91]" />
+        <Indicador
+          label="Comissão líquida"
+          valor={brl(k.comissaoLiquida)}
+          sub={k.descontosPix > 0 ? `comissão − cupons − desconto Pix (${brl(k.descontosPix)})` : 'comissão − descontos'}
+          icon={Percent}
+          cor="text-[#0B3D91]"
+        />
         <Indicador
           label="Tarifas dos gateways"
           valor={brl(k.tarifas)}

@@ -15,7 +15,8 @@ import Footer from '@/components/layout/Footer';
 import { supabaseAdmin } from '@/lib/supabase';
 import { concluirReservasVencidas } from '@/lib/reservas';
 import { expirarPedidosVencidosSemFalhar, PAGAMENTO_PAGO } from '@/lib/pagamentos/pedidos';
-import { multiplicadorDaReserva, valoresParaCliente } from '@/lib/pagamentos/valores';
+import { descontoPixDoPedido, multiplicadorDaReserva, valoresParaCliente, type DescontoPix } from '@/lib/pagamentos/valores';
+import { getDescontoPixPercentual } from '@/lib/financeiro/config';
 import { protocoloAceite } from '@/lib/termos/formato';
 import { horarioRetorno } from '@/lib/duracao';
 import { ordenarImagens } from '@/lib/galeria';
@@ -122,6 +123,9 @@ type PagamentoDetalhe = {
   gateway: GatewayPagamento;
   gateway_cobranca_id: string | null;
   valor_juros: number;
+  /** Desconto Pix congelado na tentativa (SPEC §124). */
+  valor_desconto_pix: number;
+  desconto_pix_percentual: number;
   pix_transacao_id: string | null;
   criado_em: string;
   pagamento_cartao: CartaoRecibo | CartaoRecibo[] | null;
@@ -290,7 +294,7 @@ export default async function DetalheReserva({ reservaId: id, clienteId }: { res
           .from('pagamento')
           .select(
             `id, forma_pagamento, numero_parcelas, valor, status, confirmado_em, recebido_em, numero_fatura,
-             comprovante_url, fatura_url, asaas_payment_id, gateway, gateway_cobranca_id, valor_juros, pix_transacao_id, criado_em,
+             comprovante_url, fatura_url, asaas_payment_id, gateway, gateway_cobranca_id, valor_juros, valor_desconto_pix, desconto_pix_percentual, pix_transacao_id, criado_em,
              pagamento_cartao ( bandeira, ultimos_digitos, codigo_autorizacao ),
              pagamento_estorno ( valor, status, solicitado_em, concluido_em ),
              pagamento_tomador ( * )`,
@@ -316,6 +320,12 @@ export default async function DetalheReserva({ reservaId: id, clienteId }: { res
 
   const pagamentos = (pagamentosData ?? []) as unknown as PagamentoDetalhe[];
   const pagamento = pagamentos.find((p) => PAGAMENTO_COM_COMPROVANTE.includes(p.status)) ?? null;
+  // Desconto no Pix (SPEC §124): pago → o congelado na tentativa; aguardando → o vigente (para destacar).
+  const descontoPixPago = pagamento && Number(pagamento.valor_desconto_pix) > 0 ? pagamento : null;
+  const descontoPixAberto = pedido?.status === 'aguardando_pagamento'
+    ? descontoPixDoPedido({ tipo: 'reserva', ...pedido }, await getDescontoPixPercentual())
+    : null;
+  const descontoPix = descontoPixAberto && descontoPixAberto.valor > 0 ? descontoPixAberto : null;
   const cartao = pagamento ? um(pagamento.pagamento_cartao) : null;
   // Em nome de quem saiu o pagamento (SPEC §97). Sem linha = pagamento anterior, no nome do próprio cliente.
   const tomador = pagamento ? um(pagamento.pagamento_tomador) : null;
@@ -610,10 +620,22 @@ export default async function DetalheReserva({ reservaId: id, clienteId }: { res
                       <span>-{f.moedaCentavos(desconto)}</span>
                     </div>
                   )}
+                  {descontoPixPago && (
+                    <div className="flex justify-between text-turquesa-escuro">
+                      <span>{tPag('ofertaPix.descontoPixLinha', { percentual: f.numero(Number(descontoPixPago.desconto_pix_percentual), { maximumFractionDigits: 2 }) })}</span>
+                      <span>-{f.moedaCentavos(Number(descontoPixPago.valor_desconto_pix))}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between border-t border-slate-100 pt-2 text-base font-bold text-marinho">
-                    <span>{pedido ? t('total') : t('totalEstimado')}</span>
-                    <span>{f.moedaCentavos(total)}</span>
+                    <span>{descontoPixPago ? tPag('ofertaPix.totalPago') : pedido ? t('total') : t('totalEstimado')}</span>
+                    <span>{f.moedaCentavos(descontoPixPago ? Number(descontoPixPago.valor) : total)}</span>
                   </div>
+                  {descontoPix && (
+                    <div className="flex justify-between rounded-lg bg-turquesa/10 px-2.5 py-1.5 -mx-1 font-bold text-turquesa-escuro">
+                      <span>{tPag('ofertaPix.resumoNoPix', { percentual: f.numero(descontoPix.percentual, { maximumFractionDigits: 2 }) })}</span>
+                      <span>{f.moedaCentavos(descontoPix.totalPix)}</span>
+                    </div>
+                  )}
                   <p className="text-[11px] text-slate-400">{pedido ? t('taxasIncluidasPedido', { numero: pedido.numero }) : t('taxasIncluidas')}</p>
                 </div>
               )}
@@ -622,7 +644,7 @@ export default async function DetalheReserva({ reservaId: id, clienteId }: { res
             {/* Pagamento */}
             <section className="rounded-2xl border border-slate-200 bg-white shadow-sm p-5">
               <h2 className="text-base font-bold text-marinho">{t('pagamento')}</h2>
-              <StatusPagamento r={r} pedido={pedido} pagamento={pagamento} />
+              <StatusPagamento r={r} pedido={pedido} pagamento={pagamento} descontoPix={descontoPix} />
             </section>
 
             {/* Cobranças avulsas do proprietário (SPEC §34.16) */}
@@ -764,6 +786,12 @@ export default async function DetalheReserva({ reservaId: id, clienteId }: { res
                       <span>-{f.moedaCentavos(Number(pedido.valor_desconto))}</span>
                     </div>
                   )}
+                  {Number(pagamento.valor_desconto_pix) > 0 && (
+                    <div className="flex justify-between text-turquesa-escuro">
+                      <span>{tPag('ofertaPix.descontoPixLinha', { percentual: f.numero(Number(pagamento.desconto_pix_percentual), { maximumFractionDigits: 2 }) })}</span>
+                      <span>-{f.moedaCentavos(Number(pagamento.valor_desconto_pix))}</span>
+                    </div>
+                  )}
                   {Number(pagamento.valor_juros) > 0 && (
                     <Linha rotulo={t('comprovante.jurosParcelamento', { n: pagamento.numero_parcelas })} valor={Number(pagamento.valor_juros)} />
                   )}
@@ -896,11 +924,13 @@ function SeloPedido({ status }: { status: PedidoStatus }) {
 
 /** Situação do pagamento com a próxima ação para o cliente. */
 function StatusPagamento({
-  r, pedido, pagamento,
+  r, pedido, pagamento, descontoPix,
 }: {
   r: ReservaDetalhe;
   pedido: PedidoDetalhe | null;
   pagamento: PagamentoDetalhe | null;
+  /** Desconto no Pix vigente para este pedido (SPEC §124). */
+  descontoPix: DescontoPix | null;
 }) {
   const caixa = 'mt-3 rounded-xl border p-3.5 text-sm';
   const t = useTranslations('DetalheReserva.statusPagamento');
@@ -936,8 +966,18 @@ function StatusPagamento({
             href={`/reservas/${r.id}/pagar`}
             className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl bg-marinho hover:bg-marinho-escuro px-4 py-2.5 text-sm font-semibold text-white transition-colors"
           >
-            {tMR('pagar', { valor: f.moedaCentavos(Number(pedido.valor_total)) })}
+            {descontoPix
+              ? tMR('pagarPix', { valor: f.moedaCentavos(descontoPix.totalPix) })
+              : tMR('pagar', { valor: f.moedaCentavos(Number(pedido.valor_total)) })}
           </Link>
+          {descontoPix && (
+            <p className="mt-2 text-center text-[11px] font-semibold text-turquesa-escuro">
+              {tMR('ofertaPix', {
+                percentual: f.numero(descontoPix.percentual, { maximumFractionDigits: 2 }),
+                valor: f.moedaCentavos(Number(pedido.valor_total)),
+              })}
+            </p>
+          )}
         </div>
       );
     case 'pago':

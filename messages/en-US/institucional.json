@@ -140,7 +140,7 @@
       },
       "pagamento": {
         "pergunta": "How does payment for bookings work?",
-        "resposta": "Requesting is free. When the owner accepts, you pay through Boatzy with <b>Pix</b> (QR code or copy and paste) or a <b>credit card</b>, within the stated deadline. Payments are processed by Asaas, our payment partner: for cards, you enter your details in Asaas's secure environment and Boatzy never receives or stores your card number. Boatzy holds the amount and releases it to the owner after the trip. The prices shown on the site are the total you pay, with no extra charges at checkout."
+        "resposta": "Requesting is free. When the owner accepts, you pay through Boatzy with <b>Pix</b> (QR code or copy and paste) or a <b>credit card</b>, within the stated deadline. Payments are processed by Asaas, our payment partner: for cards, you enter your details in Asaas's secure environment and Boatzy never receives or stores your card number. Boatzy holds the amount and releases it to the owner after the trip. The prices shown on the site are the total you pay, with no extra charges at checkout. When there is a <b>Pix discount</b>, it appears on the trip page and at payment, already calculated."
       },
       "criarConta": {
         "pergunta": "Do I need an account to book a trip?",

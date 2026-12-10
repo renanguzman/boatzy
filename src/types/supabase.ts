@@ -2466,6 +2466,8 @@ export type Database = {
           ordem: number;
           parcelas_max: number;
           valor_minimo_parcela: number | null;
+          /** Desconto (%) para esta forma — só Pix; 0 = desligado (SPEC §124). */
+          desconto_percentual: number;
           criado_em: string;
           atualizado_em: string;
         };
@@ -2478,6 +2480,7 @@ export type Database = {
           ordem?: number;
           parcelas_max?: number;
           valor_minimo_parcela?: number | null;
+          desconto_percentual?: number;
           criado_em?: string;
           atualizado_em?: string;
         };
@@ -2490,6 +2493,7 @@ export type Database = {
           ordem?: number;
           parcelas_max?: number;
           valor_minimo_parcela?: number | null;
+          desconto_percentual?: number;
           criado_em?: string;
           atualizado_em?: string;
         };
@@ -2956,6 +2960,9 @@ export type Database = {
           gateway_customer_id: string | null;
           status_gateway: string | null;
           valor_juros: number;
+          /** Desconto Pix congelado na tentativa (valor = total − desconto Pix + juros) — SPEC §124. */
+          valor_desconto_pix: number;
+          desconto_pix_percentual: number;
           ultimo_payload: Json | null;
           criado_em: string;
           atualizado_em: string;
@@ -2989,6 +2996,8 @@ export type Database = {
           gateway_customer_id?: string | null;
           status_gateway?: string | null;
           valor_juros?: number;
+          valor_desconto_pix?: number;
+          desconto_pix_percentual?: number;
           ultimo_payload?: Json | null;
           criado_em?: string;
           atualizado_em?: string;
@@ -3022,6 +3031,8 @@ export type Database = {
           gateway_customer_id?: string | null;
           status_gateway?: string | null;
           valor_juros?: number;
+          valor_desconto_pix?: number;
+          desconto_pix_percentual?: number;
           ultimo_payload?: Json | null;
           criado_em?: string;
           atualizado_em?: string;

@@ -7,6 +7,7 @@ import { checkRoleInDb } from '@/lib/roles';
 import { registrarAuditoria } from '@/lib/financeiro/auditoria';
 import type { FormaPagamentoCodigo, GatewayPagamento, ParceiroComissaoTipo } from '@/types/supabase';
 import { lerPagarmeConfig } from '@/lib/pagarme/config';
+import { DESCONTO_PIX_MAXIMO } from '@/lib/pagamentos/valores';
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -37,6 +38,8 @@ export type FormaPagamentoPayload = {
   valorMinimoParcela: string; // '' = sem mínimo
   /** Só no cartão: Pagar.me (padrão) ou Asaas (rollback) — SPEC §109. O Pix fica sempre no Asaas. */
   gateway?: GatewayPagamento;
+  /** Só no Pix: desconto (%) para quem paga com Pix, 0 = desligado — SPEC §124. '' = 0. */
+  descontoPercentual?: string;
 };
 
 /**
@@ -66,6 +69,16 @@ export async function salvarFormaPagamento(payload: FormaPagamentoPayload): Prom
     return { ok: false, error: 'O valor mínimo por parcela deve ser maior que zero (ou vazio).' };
   }
 
+  // Desconto do Pix (SPEC §124): pago pelo Boatzy, limitado à comissão de cada pedido.
+  const ehPix = payload.codigo === 'pix';
+  const descontoPercentual = ehPix ? (paraNumero(payload.descontoPercentual ?? '') ?? 0) : 0;
+  if (descontoPercentual < 0 || descontoPercentual > DESCONTO_PIX_MAXIMO) {
+    return { ok: false, error: `O desconto no Pix deve ser de 0% a ${DESCONTO_PIX_MAXIMO}%.` };
+  }
+  if (Math.round(descontoPercentual * 100) !== descontoPercentual * 100) {
+    return { ok: false, error: 'Use no máximo duas casas decimais no desconto.' };
+  }
+
   const gateway: GatewayPagamento = ehCartao && payload.gateway === 'pagarme' ? 'pagarme' : ehCartao && payload.gateway === 'asaas' ? 'asaas' : antes.gateway;
   if (gateway === 'pagarme' && antes.gateway !== 'pagarme' && !lerPagarmeConfig().ok) {
     return { ok: false, error: 'A Pagar.me não está configurada neste ambiente (variáveis PAGARME_*). Configure antes de ligar o cartão nela.' };
@@ -82,7 +95,10 @@ export async function salvarFormaPagamento(payload: FormaPagamentoPayload): Prom
 
   const { data: depois, error } = await supabaseAdmin
     .from('forma_pagamento')
-    .update({ ativo: payload.ativo, parcelas_max: parcelasMax, valor_minimo_parcela: valorMinimo, gateway })
+    .update({
+      ativo: payload.ativo, parcelas_max: parcelasMax, valor_minimo_parcela: valorMinimo, gateway,
+      ...(ehPix ? { desconto_percentual: descontoPercentual } : {}),
+    })
     .eq('codigo', payload.codigo)
     .select('*')
     .single();
@@ -90,7 +106,9 @@ export async function salvarFormaPagamento(payload: FormaPagamentoPayload): Prom
 
   await registrarAuditoria({
     adminId: auth.userId,
-    acao: 'forma_pagamento.atualizar',
+    acao: ehPix && Number(antes.desconto_percentual ?? 0) !== descontoPercentual
+      ? 'forma_pagamento.desconto'
+      : 'forma_pagamento.atualizar',
     entidade: 'forma_pagamento',
     entidadeId: payload.codigo,
     antes,
@@ -98,6 +116,8 @@ export async function salvarFormaPagamento(payload: FormaPagamentoPayload): Prom
   });
 
   revalidatePath(CAMINHO);
+  // O selo "% off no Pix" aparece no site (roteiros, solicitação, checkout).
+  if (ehPix) revalidatePath('/', 'layout');
   return { ok: true };
 }
 

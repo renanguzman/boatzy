@@ -140,7 +140,7 @@
       },
       "pagamento": {
         "pergunta": "¿Cómo funciona el pago de las reservas?",
-        "resposta": "La solicitud es gratuita. Cuando el propietario acepta, pagas por Boatzy con <b>Pix</b> (código QR o copiar y pegar) o <b>tarjeta de crédito</b>, dentro del plazo indicado. El pago lo procesa Asaas, nuestro socio de pagos: con tarjeta, ingresas los datos en el entorno seguro de Asaas y Boatzy no recibe ni guarda el número de la tarjeta. Boatzy retiene el monto y lo transfiere al propietario después del paseo. Los valores que ves en el sitio ya son el total que pagas, sin cargos extra al finalizar."
+        "resposta": "La solicitud es gratuita. Cuando el propietario acepta, pagas por Boatzy con <b>Pix</b> (código QR o copiar y pegar) o <b>tarjeta de crédito</b>, dentro del plazo indicado. El pago lo procesa Asaas, nuestro socio de pagos: con tarjeta, ingresas los datos en el entorno seguro de Asaas y Boatzy no recibe ni guarda el número de la tarjeta. Boatzy retiene el monto y lo transfiere al propietario después del paseo. Los valores que ves en el sitio ya son el total que pagas, sin cargos extra al finalizar. Cuando hay <b>descuento por Pix</b>, aparece en el paseo y al momento del pago, ya calculado."
       },
       "criarConta": {
         "pergunta": "¿Necesito crear una cuenta para reservar un paseo?",

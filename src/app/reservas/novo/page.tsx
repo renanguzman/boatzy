@@ -7,6 +7,7 @@ import Footer from '@/components/layout/Footer';
 import { createClient } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { getTaxaEfetiva } from '@/lib/taxas';
+import { getDescontoPixPercentual } from '@/lib/financeiro/config';
 import { buscarPrevisaoTempo } from '@/lib/weather';
 import { getMotivoPeriodoIndisponivel, somarDiasISO } from '@/lib/reservas';
 import { capacidadeMaxima } from '@/lib/capacidade';
@@ -210,7 +211,11 @@ export default async function NovaReservaPage({
   }
 
   // Taxa de serviço efetiva do gestor dono do roteiro (específica ou geral — ver SPEC §14).
-  const taxaPercent = await getTaxaEfetiva(ownerId);
+  const [taxaPercent, descontoPixPercentual] = await Promise.all([
+    getTaxaEfetiva(ownerId),
+    // Prévia do valor no Pix (SPEC §124).
+    getDescontoPixPercentual(),
+  ]);
 
   // Previsão do tempo para a data escolhida (Open-Meteo) — só um complemento
   // informativo; sem coordenada, a seção simplesmente não é exibida.
@@ -316,6 +321,7 @@ export default async function NovaReservaPage({
           taxaPercent={taxaPercent}
           termo={termo}
           celular={{ exigido: whatsappConfigurado(), ...celular }}
+          descontoPixPercentual={descontoPixPercentual}
         />
         </SelecaoOpcionaisProvider>
       </main>

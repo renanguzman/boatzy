@@ -49,14 +49,21 @@ export type DadosPedidoEmail = {
   valorTotal: number;
   /** Cobrança avulsa do gestor (SPEC §34.16) — muda textos e links. */
   avulso?: { pedidoId: string; titulo: string } | null;
+  /** Pagamento confirmado: valor cobrado e desconto Pix congelado (SPEC §124). */
+  pago?: { valor: number; descontoPix: number; percentual: number } | null;
 };
+
+/** Desconto Pix vigente para o pedido — oferta no e-mail "pague até…" (SPEC §124). */
+export type OfertaPixEmail = { percentual: number; valor: number; totalPix: number };
 
 const urlCobranca = (pedidoId: string) => `${baseUrl()}/cobrancas/${pedidoId}`;
 /** Rótulo do nº: "Pedido #1001" ou "Cobrança #1002". */
 const rotuloNumero = (input: DadosPedidoEmail): [string, string] => [input.avulso ? 'Cobrança' : 'Pedido', `#${input.pedidoNumero}`];
 
 /** Cliente: o gestor aceitou — pague até o prazo. */
-export async function emailPagamentoPendente(input: DadosPedidoEmail & { para: string; nome: string; expiraEm: string }) {
+export async function emailPagamentoPendente(
+  input: DadosPedidoEmail & { para: string; nome: string; expiraEm: string; ofertaPix?: OfertaPixEmail | null },
+) {
   const c = await cliente(input.reservaId);
   const { t } = c;
   const prazo = c.dataHora(input.expiraEm);
@@ -84,8 +91,25 @@ export async function emailPagamentoPendente(input: DadosPedidoEmail & { para: s
     montarHtml({
       ...c.base,
       nome: input.nome,
-      paragrafos: [html(t('pendente.intro', { item: n(input.itemNome), prazo: n(prazo) })), html(t('pendente.depois'))],
-      linhas: [num, [t('rotulos.dataPasseio'), c.data(input.dataReserva)], [t('rotulos.total'), c.moeda(input.valorTotal)]],
+      paragrafos: [
+        html(t('pendente.intro', { item: n(input.itemNome), prazo: n(prazo) })),
+        ...(input.ofertaPix && input.ofertaPix.valor > 0
+          ? [html(t('pendente.ofertaPix', {
+            percentual: n(c.numero(input.ofertaPix.percentual)),
+            valor: n(c.moeda(input.ofertaPix.totalPix)),
+            economia: n(c.moeda(input.ofertaPix.valor)),
+          }))]
+          : []),
+        html(t('pendente.depois')),
+      ],
+      linhas: [
+        num,
+        [t('rotulos.dataPasseio'), c.data(input.dataReserva)],
+        [t('rotulos.total'), c.moeda(input.valorTotal)],
+        ...(input.ofertaPix && input.ofertaPix.valor > 0
+          ? [[t('rotulos.noPix', { percentual: c.numero(input.ofertaPix.percentual) }), c.moeda(input.ofertaPix.totalPix)] as [string, string]]
+          : []),
+      ],
       botao: { texto: t('botoes.pagarAgora'), url: `${baseUrl()}/reservas/${input.reservaId}/pagar` },
       rodape: t('rodape.solicitou'),
     }),
@@ -99,7 +123,16 @@ export async function emailPagamentoConfirmado(input: DadosPedidoEmail & { para:
   const c = await cliente(input.reservaId);
   const { t } = c;
   const num = [input.avulso ? t('rotulos.cobranca') : t('rotulos.pedido'), `#${input.pedidoNumero}`] as [string, string];
-  const linhas: [string, string][] = [num, [t('rotulos.dataPasseio'), c.data(input.dataReserva)], [t('rotulos.totalPago'), c.moeda(input.valorTotal)]];
+  // Valor efetivamente pago (com o desconto Pix, quando houve — SPEC §124).
+  const pago = input.pago;
+  const linhas: [string, string][] = [
+    num,
+    [t('rotulos.dataPasseio'), c.data(input.dataReserva)],
+    ...(pago && pago.descontoPix > 0
+      ? [[t('rotulos.descontoPix', { percentual: c.numero(pago.percentual) }), `-${c.moeda(pago.descontoPix)}`] as [string, string]]
+      : []),
+    [t('rotulos.totalPago'), c.moeda(pago?.valor ?? input.valorTotal)],
+  ];
   if (input.avulso) {
     await enviar(
       input.para,

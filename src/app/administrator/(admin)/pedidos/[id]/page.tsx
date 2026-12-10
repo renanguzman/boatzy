@@ -168,7 +168,9 @@ function montarLinhaDoTempo(d: DetalhePedido): ItemTempo[] {
         em: t.ocorrido_em,
         titulo: `${TRANSACAO_LABEL[t.tipo] ?? t.tipo} — tentativa ${i + 1} (${FORMA_LABEL[pg.forma_pagamento]}${pg.numero_parcelas > 1 ? ` ${pg.numero_parcelas}x` : ''})`,
         detalhe: [
-          t.valor != null ? brl(t.valor) : null, t.status_asaas ?? t.status_gateway, pg.asaas_payment_id ?? pg.gateway_cobranca_id,
+          t.valor != null ? brl(t.valor) : null,
+          t.tipo === 'criacao' && Number(pg.valor_desconto_pix) > 0 ? `com desconto Pix de ${brl(pg.valor_desconto_pix)}` : null,
+          t.status_asaas ?? t.status_gateway, pg.asaas_payment_id ?? pg.gateway_cobranca_id,
           GATEWAY_INFO[pg.gateway].label,
         ].filter(Boolean).join(' · '),
         origem: t.tipo === 'criacao' || t.tipo === 'falha_criacao' ? 'cliente' : 'gateway',
@@ -276,7 +278,15 @@ function PagamentoCard({ pg, indice }: { pg: PagamentoDetalhe; indice: number })
 
       <div className="p-4 space-y-5">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <Campo label={Number(pg.valor_juros) > 0 ? 'Valor cobrado (com juros)' : 'Valor cobrado'}>{brl(pg.valor)}</Campo>
+          <Campo label={Number(pg.valor_juros) > 0 ? 'Valor cobrado (com juros)' : Number(pg.valor_desconto_pix) > 0 ? 'Valor cobrado (com desconto Pix)' : 'Valor cobrado'}>{brl(pg.valor)}</Campo>
+          {Number(pg.valor_desconto_pix) > 0 && (
+            <>
+              <Campo label="Valor do pedido">{brl(Number(pg.valor) + Number(pg.valor_desconto_pix))}</Campo>
+              <Campo label={`Desconto Pix (${Number(pg.desconto_pix_percentual).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%, pago pelo Boatzy)`}>
+                {brl(Number(pg.valor_desconto_pix))}
+              </Campo>
+            </>
+          )}
           {Number(pg.valor_juros) > 0 && (
             <>
               <Campo label="Valor do pedido">{brl(Number(pg.valor) - Number(pg.valor_juros))}</Campo>
@@ -475,8 +485,10 @@ export default async function AdminPedidoDetalhePage({ params }: { params: Promi
   const gwPago = pagamentoRef ? GATEWAY_INFO[pagamentoRef.gateway].label : null;
   const pagoNaPagarme = pagamentoPago?.gateway === 'pagarme';
   const juros = Number(pagamentoPago?.valor_juros ?? 0);
+  // Desconto Pix (SPEC §124): pago pelo Boatzy, sai da comissão como o cupom.
+  const descontoPix = Number(pagamentoPago?.valor_desconto_pix ?? 0);
   const tarifa = pagamentoPago?.valor_tarifa != null ? Number(pagamentoPago.valor_tarifa) : null;
-  const receitaBoatzy = Number(p.valor_comissao) - Number(p.valor_desconto);
+  const receitaBoatzy = Number(p.valor_comissao) - Number(p.valor_desconto) - descontoPix;
   const margem = tarifa != null ? receitaBoatzy + juros - tarifa : null;
   const aguardandoLiquidacao = !!pagamentoPago && pagamentoPago.valor_liquido == null;
   const gateways = [...new Set(d.pagamentos.map((pg) => pg.gateway))];
@@ -603,6 +615,16 @@ export default async function AdminPedidoDetalhePage({ params }: { params: Promi
                 <Linha label={`Taxa de serviço (${Number(p.comissao_percentual).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%)`} valor={brl(p.valor_comissao)} />
                 {Number(p.valor_desconto) > 0 && <Linha label="Desconto (cupom)" valor={`−${brl(p.valor_desconto)}`} cor="text-emerald-600" />}
                 <Linha label="Total do pedido" valor={brl(p.valor_total)} destaque />
+                {descontoPix > 0 && pagamentoPago && (
+                  <>
+                    <Linha
+                      label={`Desconto Pix (${Number(pagamentoPago.desconto_pix_percentual).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%, pago pelo Boatzy)`}
+                      valor={`−${brl(descontoPix)}`}
+                      cor="text-emerald-600"
+                    />
+                    <Linha label="Cliente pagou (Pix)" valor={brl(pagamentoPago.valor)} destaque />
+                  </>
+                )}
                 {juros > 0 && pagamentoPago && (
                   <>
                     <Linha label={`Juros do parcelado (${pagamentoPago.numero_parcelas}x, pagos pelo cliente)`} valor={`+${brl(juros)}`} />
@@ -628,7 +650,10 @@ export default async function AdminPedidoDetalhePage({ params }: { params: Promi
                   cor="text-amber-600"
                 />
                 <Linha label="Repasse ao gestor" valor={brl(p.valor_itens)} cor="text-sky-700" />
-                <Linha label="Receita Boatzy (comissão − desconto)" valor={brl(receitaBoatzy)} />
+                <Linha
+                  label={descontoPix > 0 ? 'Receita Boatzy (comissão − cupom − desconto Pix)' : 'Receita Boatzy (comissão − desconto)'}
+                  valor={brl(receitaBoatzy)}
+                />
                 {juros > 0 && <Linha label="Juros do parcelado (receita)" valor={`+${brl(juros)}`} />}
                 <Linha
                   label={juros > 0 ? 'Margem Boatzy (+ juros − tarifa)' : 'Margem Boatzy (− tarifa)'}

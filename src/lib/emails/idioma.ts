@@ -51,6 +51,8 @@ export async function contextoEmailCliente(namespace: 'EmailPagamento' | 'EmailR
     lang: idioma,
     saudacao: SAUDACAO[idioma],
     moeda: (v: number) => formatCurrencyPrecise(v, idioma),
+    /** Número no idioma do cliente (ex.: percentual "2,5"). */
+    numero: (v: number) => v.toLocaleString(idioma, { maximumFractionDigits: 2 }),
     data: (iso: string, opts?: Intl.DateTimeFormatOptions) => formatarData(iso, opts, idioma),
     dataHora: (iso: string) => formatarDataHora(iso, {}, idioma),
   };

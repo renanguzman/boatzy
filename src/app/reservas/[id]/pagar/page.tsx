@@ -87,11 +87,15 @@ export default async function PagarReservaPage({
   const cupom = pedido?.pedido_desconto.find((d) => d.cupom_codigo)?.cupom_codigo ?? null;
 
   // Pagamento concluído (comprovante + cartão mascarado).
-  let pago: { comprovante: string | null; forma: FormaPagamentoCodigo; cartao: string | null; emNomeDe: string | null } | null = null;
+  let pago: {
+    comprovante: string | null; forma: FormaPagamentoCodigo; cartao: string | null; emNomeDe: string | null;
+    /** Valor cobrado e desconto Pix congelado na tentativa (SPEC §124). */
+    valor: number; descontoPix: number; descontoPixPercentual: number;
+  } | null = null;
   if (pedido && pedido.status !== 'aguardando_pagamento') {
     const { data: pg } = await supabaseAdmin
       .from('pagamento')
-      .select('forma_pagamento, comprovante_url, fatura_url, pagamento_cartao ( bandeira, ultimos_digitos ), pagamento_tomador ( tipo, nome, documento )')
+      .select('forma_pagamento, valor, valor_desconto_pix, desconto_pix_percentual, comprovante_url, fatura_url, pagamento_cartao ( bandeira, ultimos_digitos ), pagamento_tomador ( tipo, nome, documento )')
       .eq('pedido_id', pedido.id)
       .in('status', [...PAGAMENTO_PAGO, 'estornado', 'estornado_parcial', 'em_disputa'])
       .order('criado_em', { ascending: false })
@@ -106,6 +110,9 @@ export default async function PagarReservaPage({
         forma: pg.forma_pagamento,
         cartao: c ? t('cartaoFinal', { bandeira: c.bandeira, digitos: c.ultimos_digitos }) : null,
         emNomeDe: tom && tom.tipo !== 'proprio' ? `${tom.nome} · ${documentoTomador(tom.documento)}` : null,
+        valor: Number(pg.valor),
+        descontoPix: Number(pg.valor_desconto_pix ?? 0),
+        descontoPixPercentual: Number(pg.desconto_pix_percentual ?? 0),
       };
     }
   }
@@ -121,7 +128,11 @@ export default async function PagarReservaPage({
   let pixInicial: Pix | null = null;
   if (pedido?.status === 'aguardando_pagamento') {
     const [todas, { data: usuario }, { data: pendente }] = await Promise.all([
-      formasDoCheckout({ valor_total: Number(pedido.valor_total) }),
+      formasDoCheckout({
+        valor_total: Number(pedido.valor_total),
+        valor_comissao: Number(pedido.valor_comissao),
+        valor_desconto: Number(pedido.valor_desconto),
+      }),
       supabaseAdmin.from('users').select('name, phone, cpf_cnpj, documento_estrangeiro, pais_documento').eq('id', user.id).single(),
       supabaseAdmin
         .from('pagamento')
@@ -143,8 +154,12 @@ export default async function PagarReservaPage({
       : null;
     tomadorInicial = tomadorParaForm(tomadorPendente);
     formaInicial = pendente && formas.some((forma) => forma.codigo === pendente.forma_pagamento) ? pendente.forma_pagamento : null;
-    if (formaInicial === 'pix' && sp.retorno !== '1') pixInicial = await retomarPixPendente(pedido.id);
+    // QR antigo só se o valor ainda bate com o desconto Pix atual (o admin pode ter mudado).
+    const valorPix = formas.find((forma) => forma.codigo === 'pix')?.desconto?.totalPix ?? Number(pedido.valor_total);
+    if (formaInicial === 'pix' && sp.retorno !== '1') pixInicial = await retomarPixPendente(pedido.id, valorPix);
   }
+  // Desconto Pix disponível neste pedido (resumo ao lado do checkout).
+  const descontoPix = formas.find((forma) => forma.codigo === 'pix')?.desconto ?? null;
 
   const cfg = lerAsaasConfig();
   const cfgPagarme = lerPagarmeConfig();
@@ -199,9 +214,27 @@ export default async function PagarReservaPage({
                     <span>-{f.moedaCentavos(Number(pedido.valor_desconto))}</span>
                   </div>
                 )}
-                <div className="flex justify-between border-t border-slate-100 pt-2 font-bold text-marinho">
-                  <span>{t('total')}</span><span>{f.moedaCentavos(Number(pedido.valor_total))}</span>
-                </div>
+                {pago && pago.descontoPix > 0 ? (
+                  <>
+                    <div className="flex justify-between text-turquesa-escuro">
+                      <span>{t('ofertaPix.descontoPixLinha', { percentual: f.numero(pago.descontoPixPercentual, { maximumFractionDigits: 2 }) })}</span>
+                      <span>-{f.moedaCentavos(pago.descontoPix)}</span>
+                    </div>
+                    <div className="flex justify-between border-t border-slate-100 pt-2 font-bold text-marinho">
+                      <span>{t('ofertaPix.totalPago')}</span><span>{f.moedaCentavos(pago.valor)}</span>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex justify-between border-t border-slate-100 pt-2 font-bold text-marinho">
+                    <span>{t('total')}</span><span>{f.moedaCentavos(Number(pedido.valor_total))}</span>
+                  </div>
+                )}
+                {pedido.status === 'aguardando_pagamento' && descontoPix && (
+                  <div className="flex justify-between rounded-lg bg-turquesa/10 px-2.5 py-1.5 -mx-1 font-bold text-turquesa-escuro">
+                    <span>{t('ofertaPix.resumoNoPix', { percentual: f.numero(descontoPix.percentual, { maximumFractionDigits: 2 }) })}</span>
+                    <span>{f.moedaCentavos(descontoPix.totalPix)}</span>
+                  </div>
+                )}
                 <p className="text-[11px] text-slate-400">{t('pedido', { numero: pedido.numero })}</p>
               </div>
             )}
@@ -250,14 +283,15 @@ export default async function PagarReservaPage({
                     params={{
                       transaction_id: String(pedido.numero),
                       currency: 'BRL',
-                      value: Number(pedido.valor_total),
+                      value: pago?.valor ?? Number(pedido.valor_total),
                       payment_type: pago?.forma,
                       coupon: cupom ?? undefined,
+                      ...(pago && pago.descontoPix > 0 ? { discount: pago.descontoPix } : {}),
                       items: [{
                         item_id: reserva.id,
                         item_name: reserva.roteiro?.nome ?? reserva.item_nome,
                         item_category: reserva.tipo,
-                        price: Number(pedido.valor_total),
+                        price: pago?.valor ?? Number(pedido.valor_total),
                         quantity: 1,
                       }],
                     }}
