@@ -1,10 +1,27 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Lightbulb, X, Check } from 'lucide-react';
 
 const STORAGE_KEY = 'boatzy:catalogo-orientacao-oculta';
+
+// A preferência só muda por esta tela (ou outra aba): nada a assinar além do evento `storage`.
+function assinar(cb: () => void) {
+  window.addEventListener('storage', cb);
+  return () => window.removeEventListener('storage', cb);
+}
+
+/** "Não mostrar novamente" marcado. Storage bloqueado conta como oculta (não insiste). */
+function lerOculta(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEY) === '1';
+  } catch {
+    return true;
+  }
+}
+
+const semAssinatura = () => () => {};
 
 const EXEMPLOS = [
   {
@@ -23,20 +40,13 @@ const EXEMPLOS = [
  * O botão "Dicas de cadastro" reabre a qualquer momento.
  */
 export default function OrientacaoCatalogo() {
-  const [aberto, setAberto] = useState(false);
+  // No servidor (e na hidratação) conta como oculta e não montado: o modal só aparece no navegador.
+  const oculta = useSyncExternalStore(assinar, lerOculta, () => true);
+  const montado = useSyncExternalStore(semAssinatura, () => true, () => false);
+  // null = ainda não mexeu: abre sozinho na primeira visita (sem a preferência gravada).
+  const [abertoManual, setAberto] = useState<boolean | null>(null);
+  const aberto = abertoManual ?? !oculta;
   const [naoMostrar, setNaoMostrar] = useState(false);
-  const [montado, setMontado] = useState(false);
-
-  useEffect(() => {
-    setMontado(true);
-    let oculta = true;
-    try {
-      oculta = localStorage.getItem(STORAGE_KEY) === '1';
-    } catch {
-      /* storage bloqueado: não insiste */
-    }
-    if (!oculta) setAberto(true);
-  }, []);
 
   const fechar = useCallback(() => {
     setAberto(false);

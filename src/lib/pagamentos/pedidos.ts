@@ -11,6 +11,7 @@ import {
 } from './emails';
 import { registrarEventoPedido } from './historico';
 import { whatsappPagamentoConfirmadoGestor } from '@/lib/whatsapp/reserva';
+import { gravarArrependimento } from '@/lib/cancelamento/server';
 
 /**
  * Ciclo de vida do pedido (SPEC §34.11):
@@ -179,9 +180,10 @@ export function baseEmailPedido(d: DadosEmailPedido): DadosPedidoEmail | null {
  * Devolve false se o pedido não estava aguardando pagamento.
  */
 export async function confirmarPedidoPago(pedidoId: string): Promise<boolean> {
+  const pagoEm = new Date();
   const { data: pedido } = await supabaseAdmin
     .from('pedido')
-    .update({ status: 'pago', pago_em: new Date().toISOString() })
+    .update({ status: 'pago', pago_em: pagoEm.toISOString() })
     .eq('id', pedidoId)
     .eq('status', 'aguardando_pagamento')
     .select('id, reserva_id, tipo')
@@ -196,6 +198,8 @@ export async function confirmarPedidoPago(pedidoId: string): Promise<boolean> {
       .eq('id', pedido.reserva_id)
       .eq('status', 'aguardando_pagamento');
     if (error) console.error('[pagamentos/pedidos] falha ao confirmar reserva', pedido.reserva_id, error.message);
+    // Arrependimento da política de cancelamento: 100% até 24h após o pagamento (SPEC §125).
+    else await gravarArrependimento(pedido.reserva_id, pagoEm);
   }
 
   await cancelarCobrancasPendentes(pedidoId);

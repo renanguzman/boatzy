@@ -6,6 +6,7 @@ import { getFinanceiroConfig } from '@/lib/financeiro/config';
 import { multiplicadorDaReserva } from '@/lib/pagamentos/valores';
 import type { ReservaModalidadePreco, ReservaTipo } from '@/types/supabase';
 import { baseUrl, enviarEmail, esc, montarEmailHtml, type BlocoEmail } from './layout';
+import { politicaEmailDaReserva } from './politica-reserva';
 
 /**
  * E-mail ao gestor (dono da embarcação/roteiro) quando chega uma nova
@@ -49,6 +50,8 @@ export type DadosNovaSolicitacao = {
   gestorNome: string;
   /** Prazo do cliente para pagar após o aceite (horas), se a cobrança estiver ligada. */
   horasPrazoPagamento: number | null;
+  /** Política de cancelamento congelada na solicitação, com o que fica com o gestor por faixa (SPEC §125.6). */
+  politica?: { bloco: BlocoEmail; nota: string } | null;
 };
 
 /** Monta assunto e HTML (puro — sem I/O). */
@@ -103,6 +106,7 @@ export function montarEmailNovaSolicitacao(d: DadosNovaSolicitacao): { assunto: 
     if (d.totalEstimado != null) valores.push(['Total estimado do cliente', brl(d.totalEstimado)]);
     blocos.push({ titulo: 'Valores', linhas: valores, destacarUltima: d.totalEstimado != null });
   }
+  if (d.politica) blocos.push(d.politica.bloco);
 
   const paragrafos = [
     `<strong>${esc(d.clienteNome)}</strong> enviou uma solicitação de reserva para <strong>${esc(d.itemNome)}</strong> em <strong>${esc(formatarData(d.dataReserva))}</strong>. Confira os detalhes:`,
@@ -120,6 +124,7 @@ export function montarEmailNovaSolicitacao(d: DadosNovaSolicitacao): { assunto: 
     nome: d.gestorNome,
     paragrafos,
     blocos,
+    aposBlocos: d.politica ? [d.politica.nota] : undefined,
     botao: { texto: 'Ver solicitação no painel', url: `${baseUrl()}/painel/agendamentos/${d.reservaId}` },
     aposBotao: 'Para tirar dúvidas, converse com o cliente pelo chat do painel do Boatzy.',
     rodape: `Você recebe este e-mail porque é o gestor de ${d.itemNome} no Boatzy.`,
@@ -214,6 +219,7 @@ export async function notificarGestorNovaSolicitacao(reservaId: string): Promise
       clienteNome: r.cliente?.name ?? 'Um cliente',
       gestorNome: gestor.name,
       horasPrazoPagamento,
+      politica: await politicaEmailDaReserva(r.id, 'pt-BR', { gestor: true }),
     });
 
     await enviarEmail(gestor.email, assunto, html, 'nova solicitação de reserva', { reservaId, papel: 'gestor', tipo: 'reserva_solicitada' });

@@ -185,6 +185,8 @@
     "informeDiarias": "Indica la cantidad de días.",
     "minimoDiarias": "Este paseo requiere como mínimo {count, plural, one {# día} other {# días}}.",
     "aceiteTermos": "Lee y acepta los términos de la reserva para continuar.",
+    "aceitePolitica": "Acepta la política de cancelación para enviar la solicitud.",
+    "politicaMudou": "La política de cancelación de este paseo cambió. Revisa las nuevas condiciones y acéptala de nuevo.",
     "falhaCriar": "No se pudo crear la reserva.",
     "falhaAdicionais": "No se pudieron registrar los extras de la reserva.",
     "cupom": {

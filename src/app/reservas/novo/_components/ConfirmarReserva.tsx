@@ -13,6 +13,8 @@ import TermoAceite from '@/components/termos/TermoAceite';
 import VerificarCelular from '@/components/auth/VerificarCelular';
 import { useSelecaoOpcionais } from './OpcionaisCheckout';
 import IndicacaoReserva from './IndicacaoReserva';
+import AceitePoliticaCancelamento from './AceitePoliticaCancelamento';
+import { prazosNaData, type PoliticaPasseioPublica } from '@/lib/cancelamento/publico';
 import type { AceiteTermoCliente, TermoParaAceite } from '@/lib/termos/tipos';
 import type { CupomTipoDesconto } from '@/types/supabase';
 
@@ -40,6 +42,8 @@ type Props = {
   celular: { exigido: boolean; atual: string | null; verificado: boolean };
   /** Desconto (%) do Pix configurado no admin — prévia do valor no Pix (SPEC §124). 0 = sem desconto. */
   descontoPixPercentual?: number;
+  /** Política de cancelamento do passeio — resumo na data e aceite obrigatório (D14). null = sem política. */
+  politicaCancelamento?: PoliticaPasseioPublica | null;
 };
 
 type CupomAplicado = {
@@ -66,12 +70,14 @@ function formatContagem(ms: number): string {
 export default function ConfirmarReserva({
   roteiroId, data, flex, pessoas, modalidade, diarias,
   precoUnitario, multiplicador, taxaPercent, termo, celular, descontoPixPercentual = 0,
+  politicaCancelamento = null,
 }: Props) {
   const router = useRouter();
   const t = useTranslations('ConfirmarReserva');
   const tReservar = useTranslations('Reservar');
   const f = useFormatos();
   const tComum = useTranslations('Comum');
+  const tCancelamento = useTranslations('Cancelamento');
   // Opcionais: escolhidos no roteiro e ajustáveis aqui (OpcionaisCheckout) — mesmo estado.
   const { selecionados: adicionaisIds, totalAdicionais, setTravado } = useSelecaoOpcionais();
   const [loading, setLoading] = useState(false);
@@ -83,6 +89,10 @@ export default function ConfirmarReserva({
   useEffect(() => {
     setTravado(loading || enviada);
   }, [loading, enviada, setTravado]);
+
+  // Política de cancelamento na data (mesmas datas que a reserva grava) e o aceite dela (D14).
+  const politicaNaData = politicaCancelamento ? prazosNaData(politicaCancelamento, data) : null;
+  const [politicaAceita, setPoliticaAceita] = useState(false);
 
   // Aceite do termo da reserva (feito no modal do TermoAceite).
   const [aceiteTermo, setAceiteTermo] = useState<AceiteTermoCliente | null>(null);
@@ -190,6 +200,7 @@ export default function ConfirmarReserva({
       cupomCodigo: cupomAplicado?.codigo,
       indicacao: indicacao ?? undefined,
       aceiteTermo: aceiteTermo ?? undefined,
+      aceitePolitica: politicaNaData && politicaAceita ? { versaoId: politicaNaData.politica.versaoId } : undefined,
     });
     setLoading(false);
     if (result.ok) {
@@ -203,6 +214,11 @@ export default function ConfirmarReserva({
         pessoas,
         cupom: cupomAplicado?.codigo,
       });
+    } else if (result.aceiteCodigo === 'politica_ausente' || result.aceiteCodigo === 'politica_mudou') {
+      // Política mudou (ou não foi aceita): recarrega para mostrar a vigente e pede o aceite de novo.
+      setError(result.error);
+      setPoliticaAceita(false);
+      if (result.aceiteCodigo === 'politica_mudou') router.refresh();
     } else if (result.aceiteCodigo) {
       // Problema no aceite: exige nova leitura. Se o termo mudou (ou foi
       // publicado agora), recarrega a página para exibir a versão vigente.
@@ -219,6 +235,7 @@ export default function ConfirmarReserva({
   }
 
   const aguardandoAceite = !!termo && !aceiteTermo;
+  const aguardandoPolitica = !!politicaNaData && !politicaAceita;
   const aguardandoCelular = celular.exigido && !celularOk;
 
   if (enviada) {
@@ -392,6 +409,16 @@ export default function ConfirmarReserva({
       {/* Indicação (opcional) — seção separada, logo abaixo dos valores e do cupom */}
       <IndicacaoReserva onChange={setIndicacao} disabled={loading} />
 
+      {politicaNaData && (
+        <AceitePoliticaCancelamento
+          naData={politicaNaData}
+          horarioSaida={politicaCancelamento?.horarioSaida ?? null}
+          aceita={politicaAceita}
+          onChange={(v) => { setPoliticaAceita(v); setError(null); }}
+          disabled={loading}
+        />
+      )}
+
       {termo && (
         <div className="mt-6">
           <TermoAceite
@@ -419,7 +446,7 @@ export default function ConfirmarReserva({
         )}
         <button
           onClick={handleConfirm}
-          disabled={loading || aguardandoAceite || aguardandoCelular}
+          disabled={loading || aguardandoAceite || aguardandoPolitica || aguardandoCelular}
           className="w-full bg-marinho hover:bg-marinho-escuro disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold py-3.5 rounded-xl transition-all flex items-center justify-center gap-2"
         >
           {loading ? (
@@ -431,6 +458,11 @@ export default function ConfirmarReserva({
             t('confirmar')
           )}
         </button>
+        {aguardandoPolitica && (
+          <p className="mt-2 text-xs font-medium text-slate-500 text-center">
+            {tCancelamento('aceite.pendente')}
+          </p>
+        )}
         {aguardandoAceite && (
           <p className="mt-2 text-xs font-medium text-slate-500 text-center">
             {t('leiaTermos')}

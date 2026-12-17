@@ -9,6 +9,8 @@ import GuestPicker from '@/components/home/search/GuestPicker';
 import { useFormatos } from '@/i18n/formatos';
 import { useCart } from './CartContext';
 import { useDataReserva } from './DataReservaContext';
+import { LinhaCancelamentoGratis } from './PoliticaCancelamento';
+import type { PoliticaPasseioPublica } from '@/lib/cancelamento/publico';
 import OpcionaisRoteiro from './OpcionaisRoteiro';
 import RoteiroAcoes from './RoteiroAcoes';
 import ContatoDono from './ContatoDono';
@@ -60,6 +62,8 @@ type Props = {
   capacidade?: number | null;
   /** Desconto (%) do Pix configurado no admin — selo e valor no Pix (SPEC §124). 0 = sem desconto. */
   descontoPixPercentual?: number;
+  /** Política de cancelamento do passeio — "Cancelamento grátis até…" depois de escolher a data. */
+  politicaCancelamento?: PoliticaPasseioPublica | null;
 };
 
 /** Topo da coluna fixa quando o card cabe na tela (abaixo do header) — o antigo `top-24`. */
@@ -86,6 +90,7 @@ export default function BookingCard({
   precoDiariaMinimo = 1,
   capacidade = null,
   descontoPixPercentual = 0,
+  politicaCancelamento = null,
 }: Props) {
   const t = useTranslations('Reservar');
   const tDisp = useTranslations('Disponibilidade');
@@ -526,6 +531,11 @@ export default function BookingCard({
         <p className="mt-2.5 text-center text-xs font-medium text-turquesa-escuro">
           {t('semCobranca')}
         </p>
+
+        {/* Política de cancelamento na data escolhida (SPEC §125.6) */}
+        {politicaCancelamento && dateISO && (
+          <LinhaCancelamentoGratis politica={politicaCancelamento} dataISO={dateISO} />
+        )}
 
         {/* Trust badges — só o que o produto garante (repasse 48h após o passeio, anúncio aprovado) */}
         <div className="mt-4 space-y-2">

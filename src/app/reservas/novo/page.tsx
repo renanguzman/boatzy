@@ -12,6 +12,7 @@ import { buscarPrevisaoTempo } from '@/lib/weather';
 import { getMotivoPeriodoIndisponivel, somarDiasISO } from '@/lib/reservas';
 import { capacidadeMaxima } from '@/lib/capacidade';
 import { obterTermoParaAceite } from '@/lib/termos/aceite';
+import { politicaPublicaDoRoteiro } from '@/lib/cancelamento/server';
 import { getPrecoRoteiroNaData } from '@/lib/precos-roteiro-actions';
 import ConfirmarReserva from './_components/ConfirmarReserva';
 import { whatsappConfigurado } from '@/lib/whatsapp/cliente';
@@ -219,10 +220,12 @@ export default async function NovaReservaPage({
 
   // Previsão do tempo para a data escolhida (Open-Meteo) — só um complemento
   // informativo; sem coordenada, a seção simplesmente não é exibida.
-  const [previsaoTempo, termo] = await Promise.all([
+  const [previsaoTempo, termo, politicaCancelamento] = await Promise.all([
     lat != null && lng != null ? buscarPrevisaoTempo(lat, lng, data) : Promise.resolve(null),
     // Termo que o cliente precisa aceitar para enviar a solicitação (null = sem versão vigente).
     obterTermoParaAceite('reserva_cliente', user.id),
+    // Política de cancelamento da data — resumo e aceite obrigatório (SPEC §125.6, D14).
+    politicaPublicaDoRoteiro(alvoId, f.idioma),
   ]);
 
   return (
@@ -322,6 +325,7 @@ export default async function NovaReservaPage({
           termo={termo}
           celular={{ exigido: whatsappConfigurado(), ...celular }}
           descontoPixPercentual={descontoPixPercentual}
+          politicaCancelamento={politicaCancelamento}
         />
         </SelecaoOpcionaisProvider>
       </main>

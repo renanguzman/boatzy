@@ -6,6 +6,10 @@ import {
   User, Users, Wallet, Handshake,
 } from 'lucide-react';
 import { supabaseAdmin } from '@/lib/supabase';
+import { getTranslations } from 'next-intl/server';
+import { COLUNAS_POLITICA_RESERVA, politicaDaReserva, type LinhaPoliticaReserva } from '@/lib/cancelamento/server';
+import { rotulosFaixas } from '@/lib/cancelamento/publico';
+import { textoAntecedencia } from '@/lib/cancelamento/descricao';
 import { formatCurrencyPrecise } from '@/lib/utils';
 import { formatarDataHoraBR } from '@/lib/termos/formato';
 import { formatarData } from '@/lib/datas';
@@ -138,7 +142,7 @@ export default async function AdminReservaDetalhePage({ params }: { params: Prom
       `id, tipo, status, item_nome, roteiro_id, embarcacao_id, data_reserva, data_fim_reserva, flexibilidade,
        quantidade_pessoas, quantidade_diarias, modalidade_preco, preco_base, total_adicionais, taxa_servico, taxa_percent,
        total_estimado, cupom_codigo, desconto_valor, indicacao_origem, indicacao_outro, parceiro_id, parceiro_codigo, observacao_gestor, pagamento_exigido, solicitado_em, respondido_em,
-       aceita_em, cancelada_em, expirada_em,
+       aceita_em, cancelada_em, expirada_em, ${COLUNAS_POLITICA_RESERVA},
        roteiro ( nome, origem, destino, horario_saida, duracao_horas, logradouro, logradouro_numero, complemento, bairro, cep,
                  municipios ( nome, estados ( uf ) ), roteiro_parada ( nome, ordem ) ),
        embarcacao ( nome ),
@@ -154,6 +158,22 @@ export default async function AdminReservaDetalhePage({ params }: { params: Prom
     .maybeSingle();
   if (!data) notFound();
   const r = data as unknown as Reserva;
+
+  // Política de cancelamento congelada na solicitação + prova do aceite (SPEC §125.6). IP e navegador
+  // em leitura à parte: sem a migration 20261218 aplicada, a página segue sem eles.
+  const [politica, { data: provaAceite }] = await Promise.all([
+    politicaDaReserva(data as unknown as LinhaPoliticaReserva & { id: string }, 'pt-BR'),
+    supabaseAdmin.from('reserva').select('politica_aceite_ip, politica_aceite_user_agent').eq('id', id).maybeSingle(),
+  ]);
+  const tCanc = politica ? await getTranslations({ locale: 'pt-BR', namespace: 'Cancelamento' }) : null;
+  const periodosPolitica = politica && tCanc
+    ? rotulosFaixas(
+        politica.prazos.faixas,
+        (chave, vars) => tCanc(`faixa.${chave}`, vars),
+        (iso) => formatarDataHoraBR(iso),
+        (h) => textoAntecedencia(h),
+      )
+    : [];
 
   const [{ data: avulsas }, { data: aceite }] = await Promise.all([
     supabaseAdmin
@@ -262,6 +282,32 @@ export default async function AdminReservaDetalhePage({ params }: { params: Prom
               <Campo label="ID da reserva"><CopiarValor valor={r.id} curto /></Campo>
             </div>
           </Card>
+
+          {politica && (
+            <Card titulo="Política de cancelamento" icon={ShieldCheck}>
+              <p className="text-sm font-semibold text-slate-700">
+                {politica.nome}
+                {politica.periodoPico && <span className="ml-2 text-xs font-medium text-amber-700">Data de pico ({politica.periodoPico})</span>}
+              </p>
+              <ul className="mt-3 space-y-1.5 text-sm">
+                {politica.prazos.faixas.map((f, i) => (
+                  <li key={i} className="flex justify-between gap-4">
+                    <span className="text-slate-500">{periodosPolitica[i]}</span>
+                    <span className="font-semibold text-slate-700 whitespace-nowrap">{f.percentual.toLocaleString('pt-BR')}% de reembolso</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-4">
+                <Campo label="Início considerado">{dh(politica.inicio)}</Campo>
+                <Campo label="Arrependimento até">{politica.arrependimentoAte ? dh(politica.arrependimentoAte) : '—'}</Campo>
+                <Campo label="Aceita em">{politica.aceitaEm ? dh(politica.aceitaEm) : '—'}</Campo>
+                {provaAceite?.politica_aceite_ip && <Campo label="IP do aceite">{String(provaAceite.politica_aceite_ip)}</Campo>}
+                {provaAceite?.politica_aceite_user_agent && (
+                  <div className="col-span-2"><Campo label="Navegador do aceite"><span className="text-xs">{provaAceite.politica_aceite_user_agent}</span></Campo></div>
+                )}
+              </div>
+            </Card>
+          )}
 
           <ComunicacoesReserva
             reservaId={r.id}

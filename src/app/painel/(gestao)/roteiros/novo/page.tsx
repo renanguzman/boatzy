@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import NovoRoteiroForm from './_components/NovoRoteiroForm';
+import { dadosCancelamentoRoteiro } from '@/lib/cancelamento/server';
 import { getTaxaEfetiva } from '@/lib/taxas';
 
 export default async function NovoRoteiroPage({
@@ -14,7 +15,7 @@ export default async function NovoRoteiroPage({
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect('/painel/login');
 
-  const [{ data: estados }, { data: embarcacoes }, { data: catalogo }, taxaPercent, { data: outrosRoteiros }] = await Promise.all([
+  const [{ data: estados }, { data: embarcacoes }, { data: catalogo }, taxaPercent, { data: outrosRoteiros }, cancelamento] = await Promise.all([
     supabaseAdmin.from('estados').select('id, uf, nome').order('nome'),
     supabaseAdmin
       .from('embarcacao')
@@ -32,6 +33,7 @@ export default async function NovoRoteiroPage({
       .order('descricao'),
     getTaxaEfetiva(user.id),
     supabaseAdmin.from('roteiro').select('id, nome').eq('owner_id', user.id).order('nome'),
+    dadosCancelamentoRoteiro(user.id, null),
   ]);
 
   return (
@@ -45,6 +47,7 @@ export default async function NovoRoteiroPage({
 
       <NovoRoteiroForm
         usuarioId={user.id}
+        cancelamento={cancelamento}
         estados={estados ?? []}
         embarcacoes={embarcacoes ?? []}
         embarcacaoInicialId={embarcacaoInicialId}

@@ -1,6 +1,9 @@
 import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
+import type { Idioma } from '@/i18n/config';
+import { COLUNAS_POLITICA_RESERVA, politicasDasReservas, type LinhaPoliticaReserva } from '@/lib/cancelamento/server';
+import { gratisAteReserva } from '@/lib/cancelamento/publico';
 import Link from 'next/link';
 import { Compass, ChevronDown, Star } from 'lucide-react';
 import Header from '@/components/layout/Header';
@@ -22,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const SELECT_CARTAO = `id, owner_id, tipo, data_reserva, flexibilidade, quantidade_pessoas, item_nome, total_estimado,
-  status, observacao_gestor,
+  status, observacao_gestor, ${COLUNAS_POLITICA_RESERVA},
   pedido ( numero, status, expira_em, valor_total, valor_comissao, valor_desconto, pagamento ( valor, status ) ),
   roteiro ( nome, municipios ( nome, estados ( uf ) ), roteiro_imagens ( url_imagem, principal ) ),
   avaliacao ( id )`;
@@ -91,6 +94,18 @@ export default async function MinhasReservasPage({
     // Desconto no Pix (SPEC §124): só importa se há reserva aguardando pagamento.
     visiveis.some((r) => r.status === 'aguardando_pagamento') ? getDescontoPixPercentual() : Promise.resolve(0),
   ]);
+  // Cancelamento grátis ainda possível nas próximas (política congelada — SPEC §125.6).
+  const politicas = await politicasDasReservas(
+    proximas as unknown as (LinhaPoliticaReserva & { id: string })[],
+    (await getLocale()) as Idioma,
+  );
+  const agora = new Date();
+  const gratisPorReserva = new Map(
+    [...politicas].flatMap(([id, p]) => {
+      const g = gratisAteReserva(p, agora);
+      return g ? [[id, g] as const] : [];
+    }),
+  );
   const naoLidasPorGestor = new Map<string, number>(
     ((naoLidasRes.data ?? []) as { gestor_id: string; total: number }[]).map((r) => [r.gestor_id, Number(r.total)]),
   );
@@ -204,6 +219,7 @@ export default async function MinhasReservasPage({
                               avulsa={avulsas[r.id]}
                               compacto={s.id === 'historico'}
                               descontoPixPercentual={descontoPixPercentual}
+                              cancelamentoGratis={gratisPorReserva.get(r.id) ?? null}
                             />
                           ))}
                         </div>

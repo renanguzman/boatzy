@@ -19,11 +19,12 @@ export const ETAPAS_EMBARCACAO: EtapaDef[] = [
   { id: 'localizacao',     label: 'Localização',     desc: 'Onde ela fica' },
   { id: 'fotos',           label: 'Fotos',           desc: 'Galeria e títulos' },
   { id: 'documentacao',    label: 'Documentos',      desc: 'TIE e seguro DPEM' },
+  { id: 'cancelamento',    label: 'Cancelamento',    desc: 'Política de cancelamento' },
   { id: 'revisao',         label: 'Revisão',         desc: 'Conferir e salvar' },
 ];
 
 export const ETAPA_EMB = {
-  informacoes: 0, detalhes: 1, localizacao: 2, fotos: 3, documentacao: 4, revisao: 5,
+  informacoes: 0, detalhes: 1, localizacao: 2, fotos: 3, documentacao: 4, cancelamento: 5, revisao: 6,
 } as const;
 
 /** Documento da etapa Documentos como a Revisão o resume: a enviar (rascunho) ou o ativo salvo. */
@@ -69,6 +70,8 @@ export function revisaoEmbarcacao(args: {
   imagens: GaleriaItem[];
   /** Etapa Documentos; null/ausente = não se aplica (edição pelo admin). */
   documentacao?: { inscricao: DocRevisao | null; dpem: DocRevisao | null } | null;
+  /** Etapa Cancelamento: resumo da política escolhida (ausente = sem políticas cadastradas). */
+  politica?: { resumo: string; aviso: string | null } | null;
   ir: (etapa: number) => void;
 }): { itens: ItemRevisao[]; card: EmbarcacaoCardData } {
   const { form, ir } = args;
@@ -141,6 +144,15 @@ export function revisaoEmbarcacao(args: {
         dpem ? textoDoc(dpem) : 'sem seguro DPEM',
       ].join(' · '),
       onEditar: () => ir(ETAPA_EMB.documentacao),
+    });
+  }
+
+  if (args.politica) {
+    itens.push({
+      label: 'Política de cancelamento',
+      status: args.politica.aviso ? 'aviso' : 'ok',
+      resumo: args.politica.aviso ? `${args.politica.resumo} — ${args.politica.aviso}` : args.politica.resumo,
+      onEditar: () => ir(ETAPA_EMB.cancelamento),
     });
   }
 

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Info, ClipboardCheck, Ruler, MapPin, ImageIcon, Sparkles,
-  Loader2, AlertCircle, CheckCircle, ShieldCheck, Waves, ScrollText, FileCheck2, PenLine,
+  Loader2, AlertCircle, CheckCircle, ShieldCheck, Waves, ScrollText, FileCheck2, PenLine, CalendarX2,
 } from 'lucide-react';
 import GaleriaImagensEditor, { itensDeImagensSalvas, type GaleriaItem } from '@/components/painel/GaleriaImagensEditor';
 import { enviarFotosNovas, mensagemFalhaEnvio, MENSAGEM_SEM_FOTOS } from '@/lib/galeria-upload';
@@ -16,8 +16,12 @@ import {
   atualizarAcessorios,
   excluirImagem,
   atualizarImagens,
+  atualizarPoliticaCancelamento,
   type AtualizarEmbarcacaoPayload,
 } from '../actions';
+import SeletorPolitica, {
+  avisoEscolha, resumoPolitica, type DadosCancelamentoForm, type ValorPolitica,
+} from '@/components/painel/cancelamento/SeletorPolitica';
 import {
   salvarImagem,
   getMunicipiosByEstado,
@@ -107,6 +111,8 @@ type Props = {
   hrefDocumentacao?: string;
   /** Usuário logado — chave do rascunho automático neste aparelho (SPEC §107). Sem ele, desligado. */
   usuarioId?: string;
+  /** Etapa Cancelamento (SPEC §125). null/ausente = sem políticas cadastradas (etapa só informa). */
+  cancelamento?: DadosCancelamentoForm | null;
 };
 
 // ─── Helpers de UI ────────────────────────────────────────────────────────────
@@ -160,6 +166,7 @@ export default function EditarEmbarcacaoForm({
   documentacao,
   hrefDocumentacao,
   usuarioId,
+  cancelamento,
 }: Props) {
   const router = useRouter();
   const [, startTransition] = useTransition();
@@ -234,6 +241,21 @@ export default function EditarEmbarcacaoForm({
   // ── Documentos da embarcação (novos/renovados — gravados ao salvar) ─────────
   const [documentos, setDocumentos] = useState<RascunhosEmbarcacao>(RASCUNHOS_VAZIOS);
 
+  // ── Política de cancelamento (SPEC §125) — um pedido pendente aparece como a escolha ─
+  const [politica, setPolitica] = useState<ValorPolitica | null>(() => {
+    const id = cancelamento?.solicitada?.id ?? cancelamento?.atual.politicaId;
+    return id ? { herdar: false, politicaId: id, picoId: cancelamento?.atual.picoId ?? null } : null;
+  });
+  // A conferência do comprimento só vale para o comprimento que foi conferido.
+  const comprimentoMudou =
+    form.comprimento !== (embarcacao.comprimento != null ? String(embarcacao.comprimento) : '') ||
+    form.comprimento_unidade !== (embarcacao.comprimento_unidade ?? 'm');
+  const comprimentoPolitica = {
+    comprimento: form.comprimento ? Number(form.comprimento) : null,
+    comprimento_unidade: form.comprimento_unidade,
+    comprimento_conferido_em: comprimentoMudou ? null : cancelamento?.conferidoEm ?? null,
+  };
+
   // ── Feedback ───────────────────────────────────────────────────────────────
   const [feedback,   setFeedback]   = useState<{ type: 'error' | 'success'; msg: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -252,7 +274,7 @@ export default function EditarEmbarcacaoForm({
     conferirServidor: true,
     ...rascunhoDaEmbarcacao({
       form, regras, equipamentos: equipamentosSelecionados, acessorios: acessoriosSelecionados,
-      comodidades: comodidadesSelecionadas, imagens, documentos,
+      comodidades: comodidadesSelecionadas, imagens, documentos, politica,
     }),
     etapa: { atual: etapas.atual, visitadas: etapas.visitadas },
     aplicar: (dados, arquivos, etapa) => {
@@ -267,6 +289,7 @@ export default function EditarEmbarcacaoForm({
       setComodidadesSelecionadas(r.comodidades);
       setImagens(r.imagens);
       setDocumentos(r.documentos);
+      if (r.politica && cancelamento) setPolitica(r.politica);
       setCepError(null);
       setFeedback(null);
       const estadoId = r.form.estado_id;
@@ -282,6 +305,12 @@ export default function EditarEmbarcacaoForm({
       ? {
           inscricao: docRevisao(documentos.inscricao, documentacao.atuais.inscricao),
           dpem: docRevisao(documentos.dpem, documentacao.atuais.dpem),
+        }
+      : null,
+    politica: cancelamento && politica
+      ? {
+          resumo: resumoPolitica(cancelamento.politicas, politica, null, cancelamento.solicitada?.id),
+          aviso: avisoEscolha(cancelamento.politicas, politica, comprimentoPolitica, 'embarcacao', cancelamento.atual.politicaId),
         }
       : null,
     ir: etapas.ir,
@@ -547,6 +576,19 @@ export default function EditarEmbarcacaoForm({
     // 4. Atualizar comodidades
     await atualizarComodidades(embarcacao.id, comodidadesSelecionadas);
 
+    // 4b. Política de cancelamento (depois do comprimento: mudar o comprimento derruba a conferência)
+    let politicaSolicitada = false;
+    if (cancelamento && politica?.politicaId) {
+      const r = await atualizarPoliticaCancelamento(embarcacao.id, { politicaId: politica.politicaId, picoId: politica.picoId });
+      if (!r.ok) {
+        setFeedback({ type: 'error', msg: `Os dados foram salvos, mas a política de cancelamento não: ${r.error}` });
+        etapas.ir(ETAPA_EMB.cancelamento);
+        setSubmitting(false);
+        return;
+      }
+      politicaSolicitada = r.solicitada;
+    }
+
     // 3. Excluir as imagens salvas que saíram da galeria
     const idsMantidos = new Set(imagens.map(i => i.id).filter(Boolean));
     for (const img of embarcacao.embarcacao_imagens.filter(i => !idsMantidos.has(i.id))) {
@@ -598,9 +640,10 @@ export default function EditarEmbarcacaoForm({
     void rascunho.limpar();
     setFeedback({
       type: 'success',
-      msg: enviandoParaAnalise
+      msg: (enviandoParaAnalise
         ? 'Alterações salvas e enviadas para análise. A embarcação volta ao site após a aprovação.'
-        : 'Embarcação atualizada com sucesso!',
+        : 'Embarcação atualizada com sucesso!')
+        + (politicaSolicitada ? ' A política de cancelamento escolhida vale depois que a equipe Boatzy conferir o comprimento.' : ''),
     });
     setTimeout(() => router.replace(voltarHref), 1200);
   }
@@ -936,7 +979,34 @@ export default function EditarEmbarcacaoForm({
         )}
       </div>
 
-      {/* ── 8. Revisão ───────────────────────────────────────────────────── */}
+      {/* ── 8. Política de cancelamento (SPEC §125) ───────────────────────── */}
+      <div hidden={etapas.atual !== ETAPA_EMB.cancelamento} className="space-y-6">
+        <SectionCard icon={CalendarX2} title="Política de cancelamento">
+          {cancelamento && politica ? (
+            <>
+              <p className="mb-4 text-sm text-slate-600">
+                Define quanto o cliente recebe de volta se cancelar. Todos os passeios desta embarcação seguem esta
+                política, a menos que você escolha outra no próprio passeio.
+              </p>
+              <SeletorPolitica
+                politicas={cancelamento.politicas}
+                periodos={cancelamento.periodos}
+                modo="embarcacao"
+                valor={politica}
+                onChange={setPolitica}
+                embarcacao={comprimentoPolitica}
+                politicaAtualId={cancelamento.atual.politicaId}
+                solicitada={cancelamento.solicitada}
+                passeiosQueHerdam={cancelamento.passeiosQueHerdam}
+              />
+            </>
+          ) : (
+            <p className="text-sm text-slate-600">As políticas de cancelamento ainda não estão disponíveis.</p>
+          )}
+        </SectionCard>
+      </div>
+
+      {/* ── 9. Revisão ───────────────────────────────────────────────────── */}
       <div hidden={etapas.atual !== ETAPA_EMB.revisao} className="space-y-6">
         <SectionCard icon={ClipboardCheck} title="Revisão">
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 sm:gap-6">

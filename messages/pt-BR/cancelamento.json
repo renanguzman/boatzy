@@ -1,0 +1,85 @@
+{
+  "Cancelamento": {
+    "titulo": "Política de cancelamento",
+    "nomePolitica": "Política {nome}",
+    "topo": "<b>Cancelamento {nome}:</b> reembolso integral até {prazo} antes do passeio",
+    "topoSemIntegral": "<b>Cancelamento {nome}:</b> veja as condições de reembolso",
+    "verPolitica": "Ver política",
+    "gratis": "Cancelamento grátis",
+    "gratisAte": "Cancelamento grátis até {quando}",
+    "gratisSempre": "Cancelamento grátis a qualquer momento",
+    "gratisEncerrado": "O prazo de cancelamento grátis para esta data já passou",
+    "semGratis": "Esta política não tem cancelamento grátis",
+    "dataHora": "{data}, {hora}",
+    "pico": "Data de pico ({periodo}): vale a política {nome}.",
+    "picoAviso": "Nas datas de pico, este passeio usa a política {nome}.",
+    "periodosPico": "Datas de pico: {lista}.",
+    "periodo": "{nome} ({inicio} a {fim})",
+    "faixa": {
+      "ate": "Até {quando}",
+      "entre": "De {de} a {ate}",
+      "depois": "Depois de {quando}",
+      "qualquer": "A qualquer momento",
+      "relAte": "Até {prazo} antes",
+      "relEntre": "De {de} a {ate} antes",
+      "relMenos": "Com menos de {prazo} de antecedência",
+      "integral": "Reembolso integral",
+      "parcial": "{percentual}% do valor pago",
+      "nenhum": "Sem reembolso",
+      "naoComparecimento": "inclui não comparecimento"
+    },
+    "escolhaData": "Escolha a data para ver os prazos com dia e hora.",
+    "contadoSaida": "Os prazos contam a partir do horário de saída ({hora}).",
+    "contadoMeiaNoite": "Os prazos contam a partir das 00h do dia do passeio.",
+    "regras": {
+      "titulo": "Vale em qualquer política",
+      "clima": "Mau tempo ou proibição da autoridade marítima: você escolhe entre reembolso integral e remarcação.",
+      "dono": "Se o dono cancelar o passeio, você recebe 100% do valor pago.",
+      "naoComparecimento": "Não comparecimento: tolerância de 30 minutos após o horário de saída. Depois disso, vale a última faixa da política.",
+      "opcionais": "Opcional pago e não fornecido: devolvido integralmente."
+    },
+    "politicaCompleta": "Ler a política completa",
+    "comoCancelar": "Para cancelar uma reserva já paga, fale com o suporte do Boatzy pela <contato>página de contato</contato>. O reembolso segue a política aceita na reserva.",
+    "aceite": {
+      "titulo": "Política de cancelamento desta reserva",
+      "checkbox": "Li e aceito a política de cancelamento {nome} desta reserva.",
+      "pendente": "Aceite a política de cancelamento para enviar."
+    },
+    "reserva": {
+      "titulo": "Política de cancelamento",
+      "arrependimentoAte": "Arrependimento: cancele até {quando} e receba 100% do valor pago.",
+      "agora": "Se cancelar agora: {resultado}.",
+      "picoAplicado": "Reserva em data de pico ({periodo}).",
+      "aceitaEm": "Aceita em {data}."
+    },
+    "card": {
+      "gratisAte": "Cancelamento grátis até {data}"
+    },
+    "pagina": {
+      "metaTitulo": "Política de cancelamento — Boatzy",
+      "metaDescricao": "Como funciona o cancelamento de passeios no Boatzy: políticas Flexível, Moderada e Rígida, prazos contados do horário de saída, arrependimento após o pagamento e regras para mau tempo.",
+      "titulo": "Política de cancelamento",
+      "intro": "Cada passeio no Boatzy tem uma política de cancelamento, escolhida pelo dono da embarcação entre as políticas abaixo. Ela aparece no anúncio, na caixa de reserva e antes do pagamento — e fica gravada na sua reserva: se o dono ou o Boatzy mudarem a política depois, a sua reserva continua com a que você aceitou.",
+      "comoFunciona": {
+        "titulo": "Como os prazos são contados",
+        "p1": "Os prazos contam a partir do horário de saída do passeio, no horário de Brasília. Depois que você escolhe a data, o anúncio mostra o dia e a hora exatos de cada faixa — são as mesmas datas usadas no cálculo do reembolso.",
+        "p2": "O percentual é aplicado sobre o valor que você pagou."
+      },
+      "politicas": {
+        "titulo": "As políticas",
+        "arrependimento": "Arrependimento",
+        "pico": "Pode ser usada em datas de pico, quando o dono escolhe."
+      },
+      "pico": {
+        "titulo": "Datas de pico",
+        "p1": "Em datas de grande procura (como Réveillon e Carnaval), o dono pode aplicar uma política diferente. Quando isso acontece, o anúncio avisa assim que você escolhe a data."
+      },
+      "cancelar": {
+        "titulo": "Como cancelar",
+        "p1": "Antes do pagamento, você cancela a solicitação em <reservas>Minhas Reservas</reservas>, sem custo.",
+        "p2": "Para cancelar uma reserva já paga, fale com o suporte pela <contato>página de contato</contato>. O reembolso segue a política gravada na reserva e volta pelo mesmo meio de pagamento."
+      },
+      "juridico": "Texto completo"
+    }
+  }
+}

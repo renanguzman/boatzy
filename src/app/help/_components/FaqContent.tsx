@@ -10,6 +10,7 @@ const FAQ: { id: IdPergunta; categoria: IdCategoria }[] = [
   { id: 'reservar', categoria: 'reservas' },
   { id: 'confirmacao', categoria: 'reservas' },
   { id: 'cancelar', categoria: 'reservas' },
+  { id: 'politicaCancelamento', categoria: 'reservas' },
   { id: 'status', categoria: 'reservas' },
   { id: 'cupom', categoria: 'reservas' },
   { id: 'pagamento', categoria: 'pagamentos' },
@@ -45,6 +46,8 @@ const LINKS = {
   termos: '/terms',
   privacidade: '/privacy',
   vendas: '/vendas',
+  politica: '/politica-de-cancelamento',
+  contato: '/contact',
 } as const;
 
 const linkClass = 'text-marinho underline hover:no-underline';

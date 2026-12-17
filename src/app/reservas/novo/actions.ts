@@ -23,6 +23,7 @@ import type { ParceiroComissaoTipo } from '@/types/supabase';
 /** Modelos aceitos em novas solicitações ('pessoa' existe no banco só para reservas antigas). */
 export type ModalidadeReserva = Exclude<ReservaModalidadePreco, 'pessoa'>;
 import { obterTermoParaAceite, validarAceite, gravarAceite, type AceitePreparado } from '@/lib/termos/aceite';
+import { evidenciasAceitePolitica, snapshotPoliticaReserva } from '@/lib/cancelamento/server';
 import type { AceiteErroCodigo, AceiteTermoCliente } from '@/lib/termos/tipos';
 import { hojeISO, dataMaximaReservaISO } from '@/lib/datas';
 
@@ -54,11 +55,21 @@ export type CriarReservaInput = {
   diarias?: number;
   /** Aceite do termo `reserva_cliente` feito na tela — obrigatório quando há versão vigente. */
   aceiteTermo?: AceiteTermoCliente;
+  /**
+   * Aceite da política de cancelamento (D14): a versão que a tela mostrou. Obrigatório quando o
+   * passeio tem política; se a versão mudou, o envio é recusado para o cliente rever.
+   */
+  aceitePolitica?: { versaoId: string };
 };
 
 export type CriarReservaResult =
   | { ok: true; reservaId: string; aceite: { evidenciaHash: string; aceitoEm: string } | null }
-  | { ok: false; error: string; aceiteCodigo?: AceiteErroCodigo | 'aceite_ausente'; celularNaoVerificado?: true };
+  | {
+      ok: false;
+      error: string;
+      aceiteCodigo?: AceiteErroCodigo | 'aceite_ausente' | 'politica_ausente' | 'politica_mudou';
+      celularNaoVerificado?: true;
+    };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -609,6 +620,21 @@ export async function criarReserva(input: CriarReservaInput): Promise<CriarReser
     aceitePreparado = validacao;
   }
 
+  // Política de cancelamento congelada na solicitação (SPEC §125): versão aplicada (do passeio ou
+  // da embarcação, ou a de pico na data), datas-limite já calculadas e versão do texto jurídico.
+  // Mudanças posteriores na política não alteram esta reserva. O aceite é obrigatório e precisa ser
+  // da mesma versão (D14). Sem política (nenhuma cadastrada), segue sem gravar.
+  const politica = await snapshotPoliticaReserva(alvo.roteiroId, input.data);
+  if (politica) {
+    if (!input.aceitePolitica?.versaoId) {
+      return { ok: false, error: t('ErrosReserva.aceitePolitica'), aceiteCodigo: 'politica_ausente' };
+    }
+    if (input.aceitePolitica.versaoId !== politica.politica_versao_id) {
+      return { ok: false, error: t('ErrosReserva.politicaMudou'), aceiteCodigo: 'politica_mudou' };
+    }
+  }
+  const aceitePolitica = politica ? await evidenciasAceitePolitica() : null;
+
   // Cupom (opcional) — última validação antes de gravar; nunca confia na
   // pré-visualização feita pelo cliente em validarCupom.
   let cupomAplicado: { id: string; codigo: string } | null = null;
@@ -675,6 +701,8 @@ export async function criarReserva(input: CriarReservaInput): Promise<CriarReser
       parceiro_codigo: indicacao?.parceiroCodigo ?? null,
       parceiro_comissao_tipo: indicacao?.comissaoTipo ?? null,
       parceiro_comissao_valor: indicacao?.comissaoValor ?? null,
+      ...(politica ?? {}),
+      ...(aceitePolitica ?? {}),
       status: 'pendente',
     })
     .select('id')

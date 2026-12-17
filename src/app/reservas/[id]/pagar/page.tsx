@@ -16,6 +16,8 @@ import type { FormaPagamentoCodigo, PedidoStatus } from '@/types/supabase';
 import CheckoutPagamento, { type FormaCheckout, type Pix } from '@/components/pagamento/CheckoutPagamento';
 import { documentoTomador, tomadorParaForm, type TomadorForm, type TomadorRegistro } from '@/lib/pagamentos/tomador';
 import { getFormatos } from '@/i18n/formatos-servidor';
+import { COLUNAS_POLITICA_RESERVA, politicaDaReserva, type LinhaPoliticaReserva } from '@/lib/cancelamento/server';
+import ResumoPoliticaReserva from '@/components/cancelamento/ResumoPoliticaReserva';
 import EventoAnalytics from '@/components/analytics/EventoAnalytics';
 
 type PedidoPagar = {
@@ -68,7 +70,7 @@ export default async function PagarReservaPage({
   const { data } = await supabaseAdmin
     .from('reserva')
     .select(
-      `id, tipo, item_nome, data_reserva, data_fim_reserva, quantidade_pessoas,
+      `id, tipo, item_nome, data_reserva, data_fim_reserva, quantidade_pessoas, ${COLUNAS_POLITICA_RESERVA},
        roteiro ( nome, municipios ( nome, estados ( uf ) ) ),
        pedido ( id, numero, status, expira_em, pago_em, valor_itens, valor_comissao,
                 valor_desconto, valor_total, pedido_desconto ( cupom_codigo, valor ) )`,
@@ -79,6 +81,8 @@ export default async function PagarReservaPage({
   if (!data) notFound();
 
   const reserva = data as unknown as ReservaPagar;
+  // Política de cancelamento congelada na solicitação (SPEC §125.6).
+  const politica = await politicaDaReserva(data as unknown as LinhaPoliticaReserva & { id: string }, f.idioma);
   const pedido = Array.isArray(reserva.pedido) ? (reserva.pedido[0] ?? null) : reserva.pedido;
   const TipoIcon = reserva.tipo === 'embarcacao' ? Ship : MapPin;
   const localidade = reserva.roteiro?.municipios
@@ -182,7 +186,8 @@ export default async function PagarReservaPage({
 
         <div className="mt-6 grid grid-cols-1 md:grid-cols-5 gap-5">
           {/* Resumo */}
-          <section className="md:col-span-2 rounded-2xl border border-slate-200 bg-white shadow-sm p-5 h-fit">
+          <div className="md:col-span-2 space-y-5 h-fit">
+          <section className="rounded-2xl border border-slate-200 bg-white shadow-sm p-5">
             <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
               <TipoIcon className="h-3 w-3" /> {t(`tipo.${reserva.tipo}`)}
             </div>
@@ -239,6 +244,15 @@ export default async function PagarReservaPage({
               </div>
             )}
           </section>
+          {politica && (
+            <ResumoPoliticaReserva
+              politica={politica}
+              mostrarAgora={pedido?.status === 'pago'}
+              mostrarComoCancelar={pedido?.status === 'pago'}
+              className="shadow-sm"
+            />
+          )}
+          </div>
 
           {/* Ação */}
           <div className="md:col-span-3">

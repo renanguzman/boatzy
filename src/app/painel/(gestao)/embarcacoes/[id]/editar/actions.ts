@@ -9,6 +9,7 @@ import { isComprimentoUnidade, type ComprimentoUnidade } from '@/lib/comprimento
 import { normalizarTituloImagem } from '@/lib/galeria';
 import { verificarEdicaoSensivel } from '@/lib/publicacao/server';
 import { normalizarRegras } from '@/lib/embarcacao-regras';
+import { aplicarPoliticaEmbarcacao, type EscolhaPolitica } from '@/lib/cancelamento/server';
 
 // ─── Tipos ───────────────────────────────────────────────────────────────────
 
@@ -111,6 +112,24 @@ export async function atualizarEmbarcacao(
   if (error) return { ok: false, error: error.message };
   await verificarEdicao(embarcacaoId, result);
   return { ok: true };
+}
+
+// ─── Action: política de cancelamento (SPEC §125) ─────────────────────────────
+
+/**
+ * Política da embarcação (e de pico). Chamar depois de `atualizarEmbarcacao`: o comprimento já está
+ * gravado. Política com comprimento mínimo ainda não conferido vira pedido para a equipe (D12).
+ * Não muda o status de publicação — vale só para reservas novas.
+ */
+export async function atualizarPoliticaCancelamento(
+  embarcacaoId: string,
+  escolha: EscolhaPolitica,
+): Promise<{ ok: true; solicitada: boolean } | { ok: false; error: string }> {
+  const result = await getAuthorizedUser(embarcacaoId);
+  if ('error' in result && result.error) return { ok: false, error: result.error };
+  const r = await aplicarPoliticaEmbarcacao(embarcacaoId, escolha);
+  if (!r.ok) return r;
+  return { ok: true, solicitada: r.solicitada };
 }
 
 // ─── Action: excluir imagem ───────────────────────────────────────────────────

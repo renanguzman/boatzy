@@ -128,7 +128,11 @@
       },
       "cancelar": {
         "pergunta": "Can I cancel a booking after requesting it?",
-        "resposta": "Yes. In <reservas>My bookings</reservas> you'll find the \"Cancel booking\" button, available while it's <b>Awaiting confirmation</b> or <b>Awaiting payment</b> (nothing is charged). To cancel a booking that's already paid, talk to the owner through the chat — the deadline and refund policy will be published in the Terms of Use."
+        "resposta": "Yes. In <reservas>My bookings</reservas> you'll find the \"Cancel booking\" button, available while it's <b>Awaiting confirmation</b> or <b>Awaiting payment</b> (nothing is charged). To cancel a booking that's already paid, contact support through the <contato>contact page</contato>: the refund follows the <politica>cancellation policy</politica> accepted in the booking, with the deadlines shown in My bookings."
+      },
+      "politicaCancelamento": {
+        "pergunta": "How does the cancellation policy work?",
+        "resposta": "Every trip has a cancellation policy (for example, Flexible, Moderate or Strict), chosen by the owner and shown on the listing, with refund deadlines counted from the departure time. When you request the booking, you accept the policy, which is saved in it: later changes don't affect your booking. With bad weather or a ban by the maritime authority, you choose between a full refund and rescheduling; if the owner cancels, you get 100%. See the details in the <politica>cancellation policy</politica>."
       },
       "status": {
         "pergunta": "What do the booking statuses mean?",

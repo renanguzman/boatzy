@@ -138,6 +138,11 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/politica-de-cancelamento" className="text-sm text-slate-300 hover:text-white transition-colors">
+                  {t('politicaCancelamento')}
+                </Link>
+              </li>
+              <li>
                 <Link href="/privacy" className="text-sm text-slate-300 hover:text-white transition-colors">
                   {t('privacidade')}
                 </Link>

@@ -185,6 +185,8 @@
     "informeDiarias": "Informe a quantidade de diárias.",
     "minimoDiarias": "Este roteiro exige no mínimo {count, plural, one {# diária} other {# diárias}}.",
     "aceiteTermos": "Leia e aceite os termos da reserva para continuar.",
+    "aceitePolitica": "Aceite a política de cancelamento para enviar a solicitação.",
+    "politicaMudou": "A política de cancelamento deste passeio mudou. Revise as novas condições e aceite de novo.",
     "falhaCriar": "Não foi possível criar a reserva.",
     "falhaAdicionais": "Não foi possível registrar os adicionais da reserva.",
     "cupom": {

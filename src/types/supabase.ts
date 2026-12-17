@@ -23,7 +23,8 @@ export type NotificacaoTipo =
   | 'perfil_operador_ajustes' // só gestor: perfil devolvido ou retirado do ar, com recado da equipe (SPEC §100)
   | 'repasse_realizado' // só gestor: o Boatzy registrou um repasse a ele (SPEC §101)
   | 'equipe_convite' // pessoa adicionada à equipe de um gestor com acesso ao painel (SPEC §122)
-  | 'equipe_resposta'; // só gestor: membro da equipe respondeu uma solicitação ou o convite (SPEC §122)
+  | 'equipe_resposta' // só gestor: membro da equipe respondeu uma solicitação ou o convite (SPEC §122)
+  | 'politica_cancelamento'; // só gestor: política de cancelamento alterada, substituída ou conferência do comprimento (SPEC §125)
 /** Repasse ao gestor (SPEC §101). */
 export type RepasseStatus = 'pago' | 'cancelado';
 export type RepasseMetodo = 'pix' | 'ted' | 'doc' | 'outro';
@@ -189,6 +190,17 @@ export type Database = {
           /** Regra de comissão do parceiro vigente na solicitação (snapshot) — SPEC §116. */
           parceiro_comissao_tipo: ParceiroComissaoTipo | null;
           parceiro_comissao_valor: number | null;
+          /** Política de cancelamento congelada na solicitação — SPEC §125. */
+          politica_versao_id: string | null;
+          politica_prazos: Json | null;
+          inicio_passeio_em: string | null;
+          periodo_pico_nome: string | null;
+          /** Até quando o arrependimento devolve 100% (gravado no pagamento). */
+          arrependimento_ate: string | null;
+          politica_termo_id: string | null;
+          politica_aceita_em: string | null;
+          politica_aceite_ip: string | null;
+          politica_aceite_user_agent: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -231,6 +243,15 @@ export type Database = {
           parceiro_codigo?: string | null;
           parceiro_comissao_tipo?: ParceiroComissaoTipo | null;
           parceiro_comissao_valor?: number | null;
+          politica_versao_id?: string | null;
+          politica_prazos?: Json | null;
+          inicio_passeio_em?: string | null;
+          periodo_pico_nome?: string | null;
+          arrependimento_ate?: string | null;
+          politica_termo_id?: string | null;
+          politica_aceita_em?: string | null;
+          politica_aceite_ip?: string | null;
+          politica_aceite_user_agent?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -273,6 +294,15 @@ export type Database = {
           parceiro_codigo?: string | null;
           parceiro_comissao_tipo?: ParceiroComissaoTipo | null;
           parceiro_comissao_valor?: number | null;
+          politica_versao_id?: string | null;
+          politica_prazos?: Json | null;
+          inicio_passeio_em?: string | null;
+          periodo_pico_nome?: string | null;
+          arrependimento_ate?: string | null;
+          politica_termo_id?: string | null;
+          politica_aceita_em?: string | null;
+          politica_aceite_ip?: string | null;
+          politica_aceite_user_agent?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -997,6 +1027,15 @@ export type Database = {
           primeira_aprovacao_em: string | null;
           revisao: number;
           snapshot_aprovado: Record<string, unknown> | null;
+          /** Política de cancelamento em vigor, herdada pelos passeios sem política própria (SPEC §125). */
+          politica_cancelamento_id: string;
+          /** Política usada nas datas de pico (liberada em pico); null = desligado. */
+          politica_pico_id: string | null;
+          /** Política pedida que aguarda a conferência do comprimento pelo admin. */
+          politica_solicitada_id: string | null;
+          politica_solicitada_em: string | null;
+          comprimento_conferido_em: string | null;
+          comprimento_conferido_por: string | null;
         };
         Insert: {
           id?: string;
@@ -1026,6 +1065,10 @@ export type Database = {
           created_at?: string;
           updated_at?: string;
           data_criacao?: string;
+          politica_cancelamento_id?: string;
+          politica_pico_id?: string | null;
+          politica_solicitada_id?: string | null;
+          politica_solicitada_em?: string | null;
         };
         Update: {
           id?: string;
@@ -1054,6 +1097,12 @@ export type Database = {
           disponibilidade_dias_semana?: number[] | null;
           updated_at?: string;
           data_criacao?: string;
+          politica_cancelamento_id?: string;
+          politica_pico_id?: string | null;
+          politica_solicitada_id?: string | null;
+          politica_solicitada_em?: string | null;
+          comprimento_conferido_em?: string | null;
+          comprimento_conferido_por?: string | null;
         };
         Relationships: [];
       };
@@ -1258,6 +1307,10 @@ export type Database = {
           primeira_aprovacao_em: string | null;
           revisao: number;
           snapshot_aprovado: Record<string, unknown> | null;
+          /** Política própria do passeio; null = usa a da embarcação (SPEC §125). */
+          politica_cancelamento_id: string | null;
+          /** Pico da política própria (só com política própria). */
+          politica_pico_id: string | null;
         };
         Insert: {
           id?: string;
@@ -1292,6 +1345,8 @@ export type Database = {
           janela_reserva_meses?: number;
           horario_saida?: string | null;
           ativo?: boolean;
+          politica_cancelamento_id?: string | null;
+          politica_pico_id?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -1328,6 +1383,8 @@ export type Database = {
           janela_reserva_meses?: number;
           horario_saida?: string | null;
           ativo?: boolean;
+          politica_cancelamento_id?: string | null;
+          politica_pico_id?: string | null;
           updated_at?: string;
         };
         Relationships: [];
@@ -2500,6 +2557,123 @@ export type Database = {
         Relationships: [];
       };
       // Acréscimo (%) por nº de parcelas — juros do cartão pagos pelo cliente (SPEC §109).
+      /** Política de cancelamento (admin) — SPEC §125. Regras/textos na versão vigente. */
+      politica_cancelamento: {
+        Row: {
+          id: string;
+          codigo: string;
+          nome: string;
+          nome_en: string | null;
+          nome_es: string | null;
+          ordem: number;
+          ativa: boolean;
+          padrao: boolean;
+          comprimento_minimo_pes: number | null;
+          liberada_em_pico: boolean;
+          versao_vigente_id: string | null;
+          criado_por: string | null;
+          criado_em: string;
+          atualizado_por: string | null;
+          atualizado_em: string;
+        };
+        Insert: {
+          id?: string;
+          codigo: string;
+          nome: string;
+          nome_en?: string | null;
+          nome_es?: string | null;
+          ordem?: number;
+          ativa?: boolean;
+          padrao?: boolean;
+          comprimento_minimo_pes?: number | null;
+          liberada_em_pico?: boolean;
+          versao_vigente_id?: string | null;
+          criado_por?: string | null;
+          atualizado_por?: string | null;
+        };
+        Update: {
+          nome?: string;
+          nome_en?: string | null;
+          nome_es?: string | null;
+          ordem?: number;
+          ativa?: boolean;
+          padrao?: boolean;
+          comprimento_minimo_pes?: number | null;
+          liberada_em_pico?: boolean;
+          versao_vigente_id?: string | null;
+          atualizado_por?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'politica_versao_vigente_fkey';
+            columns: ['versao_vigente_id'];
+            isOneToOne: false;
+            referencedRelation: 'politica_cancelamento_versao';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      /** Versão (imutável) da regra e dos textos de uma política de cancelamento — SPEC §125. */
+      politica_cancelamento_versao: {
+        Row: {
+          id: string;
+          politica_id: string;
+          numero: number;
+          nome: string;
+          faixas: Json;
+          arrependimento_horas: number;
+          arrependimento_antecedencia_horas: number;
+          permite_credito: boolean | null;
+          descricao_regra: string;
+          descricao_usuario: string;
+          descricao_usuario_en: string | null;
+          descricao_usuario_es: string | null;
+          publicada_em: string;
+          publicada_por: string | null;
+        };
+        Insert: Record<string, never>;
+        Update: Record<string, never>;
+        Relationships: [
+          {
+            foreignKeyName: 'politica_cancelamento_versao_politica_id_fkey';
+            columns: ['politica_id'];
+            isOneToOne: false;
+            referencedRelation: 'politica_cancelamento';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      /** Calendário de pico (admin) — SPEC §125. */
+      periodo_pico: {
+        Row: {
+          id: string;
+          nome: string;
+          data_inicio: string;
+          data_fim: string;
+          ativo: boolean;
+          criado_por: string | null;
+          criado_em: string;
+          atualizado_por: string | null;
+          atualizado_em: string;
+        };
+        Insert: {
+          id?: string;
+          nome: string;
+          data_inicio: string;
+          data_fim: string;
+          ativo?: boolean;
+          criado_por?: string | null;
+          atualizado_por?: string | null;
+        };
+        Update: {
+          nome?: string;
+          data_inicio?: string;
+          data_fim?: string;
+          ativo?: boolean;
+          atualizado_por?: string | null;
+        };
+        Relationships: [];
+      };
       forma_pagamento_juros: {
         Row: {
           parcelas: number;
@@ -4081,6 +4255,16 @@ export type Database = {
         Returns: number;
       };
       /** Cobrança avulsa: pedido + pedido_avulso + itens + evento + aviso ao cliente (SPEC §34.16). */
+      /** Cria/edita uma política de cancelamento; versão nova quando regra/textos mudam (SPEC §125). */
+      salvar_politica_cancelamento: {
+        Args: { p_id: string | null; p_politica: Json; p_regras: Json; p_admin: string };
+        Returns: { id: string; versao_id: string; numero: number; nova_versao: boolean };
+      };
+      /** Desativa uma política em uso, movendo embarcações/passeios para a substituta (SPEC §125). */
+      desativar_politica_cancelamento: {
+        Args: { p_id: string; p_substituta: string; p_admin: string };
+        Returns: string[];
+      };
       criar_pedido_avulso: {
         Args: {
           p_reserva_id: string;

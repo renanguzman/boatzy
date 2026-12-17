@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import { cache } from 'react';
 import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
+import { politicaPublicaDoRoteiro } from '@/lib/cancelamento/server';
+import type { Idioma } from '@/i18n/config';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import EventoAnalytics from '@/components/analytics/EventoAnalytics';
@@ -132,13 +134,15 @@ export default async function RoteiroDetalhePage({
   // um mês além da janela para os dias seguintes de uma reserva Por Diária.
   const hoje = hojeISO();
   const dataMaxima = dataMaximaReservaISO(roteiro.janela_reserva_meses, hoje);
-  const [linhasCalendario, taxaPercent, operador, descontoPixPercentual] = await Promise.all([
+  const [linhasCalendario, taxaPercent, operador, descontoPixPercentual, politicaCancelamento] = await Promise.all([
     getCalendarioRoteiro(roteiro.id, hoje, somarDiasISO(dataMaxima, DIAS_APOS_JANELA)),
     getTaxaEfetiva(roteiro.owner_id),
     // Perfil do operador: só a versão aprovada (SPEC §99); sem ela, a seção não aparece.
     getOperadorPublico(roteiro.owner_id),
     // Desconto no Pix (SPEC §124): selo no card de reserva.
     getDescontoPixPercentual(),
+    // Política de cancelamento no idioma do visitante (SPEC §125.6).
+    getLocale().then((idioma) => politicaPublicaDoRoteiro(roteiro.id, idioma as Idioma)),
   ]);
   const calendario: CalendarioCliente = {
     dias: diasParaCliente(linhasCalendario, taxaPercent),
@@ -259,6 +263,7 @@ export default async function RoteiroDetalhePage({
         initialModalidade={modalidadeInicial}
         initialPessoas={sp.pessoas ? parseInt(sp.pessoas) : undefined}
         descontoPixPercentual={descontoPixPercentual}
+        politicaCancelamento={politicaCancelamento}
         operadorSecao={operador ? (
           <div className="mt-10 lg:mt-14">
             <OperadorSecaoSite operador={operador} ehDono={ehDono} roteiro={{ id: roteiro.id, nome: roteiro.nome }} />

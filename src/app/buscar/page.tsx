@@ -1,5 +1,8 @@
 import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
+import type { Idioma } from '@/i18n/config';
+import { politicasPublicasDosRoteiros } from '@/lib/cancelamento/server';
+import { cancelamentoGratisDisponivel } from '@/lib/cancelamento/publico';
 import { metadadosPagina } from '@/lib/seo';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
@@ -301,6 +304,17 @@ export default async function BuscarPage({ searchParams }: { searchParams: Promi
   const avaliacoesResumoEmbarcacao = modoListaEmbarcacoes
     ? await getAvaliacoesResumoPorEmbarcacao(ids)
     : new Map<string, { media: number; total: number }>();
+
+  // Selo "Cancelamento grátis" (SPEC §125.6): com data na busca, só se o prazo de 100% ainda não
+  // passou para a data do card (a do preço, com flex); sem data, se a política tem faixa de 100%.
+  const cancelamentoPorRoteiro = new Map<string, { ate: string | null }>();
+  if (!modoListaEmbarcacoes && ids.length > 0) {
+    const politicas = await politicasPublicasDosRoteiros(ids, (await getLocale()) as Idioma);
+    for (const [id, p] of politicas) {
+      const g = cancelamentoGratisDisponivel(p, params.data ? precoNaDataPorId.get(id)?.data ?? params.data : null);
+      if (g.disponivel) cancelamentoPorRoteiro.set(id, { ate: g.ate });
+    }
+  }
 
   let favoritosRoteiroSet = new Set<string>();
   let favoritosEmbarcacaoSet = new Set<string>();
@@ -680,6 +694,7 @@ export default async function BuscarPage({ searchParams }: { searchParams: Promi
                         precoNaData={precoNaDataPorId.get(r.id) ?? null}
                         initialFavorito={favoritosRoteiroSet.has(r.id)}
                         avaliacaoResumo={avaliacoesResumoRoteiro.get(r.id) ?? null}
+                        cancelamentoGratis={cancelamentoPorRoteiro.get(r.id) ?? null}
                       />
                     ))}
                   </div>

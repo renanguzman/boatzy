@@ -11,6 +11,8 @@ import { checkRoleInDb } from '@/lib/roles';
 import { duracaoParaHoras, duracaoTexto, type DuracaoUnidade } from '@/lib/duracao';
 import type { PrecoRegraTipo } from '@/types/supabase';
 import { normalizarTituloImagem } from '@/lib/galeria';
+import { horarioSaidaValido } from '@/lib/cancelamento/regras';
+import { validarPoliticaRoteiro, type EscolhaPolitica } from '@/lib/cancelamento/server';
 import { ehUrlDoStorage, ehUuid, prepararImagensNovas, type ImagemNovaPayload } from '@/lib/upload-imagem-server';
 import { verificarEdicaoSensivel } from '@/lib/publicacao/server';
 
@@ -58,8 +60,13 @@ export type CriarRoteiroPayload = {
   disponibilidade_dias_semana: number[];
   /** Até quantos meses à frente o cliente pode reservar (3, 6, 9 ou 12). */
   janela_reserva_meses: number;
-  /** Horário de saída no formato HH:MM (24h). Vazio = não informado. */
+  /** Horário de saída no formato HH:MM (24h). Obrigatório: os prazos de cancelamento contam dele (D13). */
   horario_saida: string;
+  /**
+   * Política de cancelamento própria do passeio (SPEC §125): null = usa a da embarcação;
+   * ausente = não mexe (sem políticas cadastradas).
+   */
+  politica?: EscolhaPolitica | null;
 };
 
 export type CriarRegraRoteiroPayload = {
@@ -104,6 +111,8 @@ export async function criarRoteiro(
   if (payload.preco_diaria_ativo && !payload.preco_diaria_valor) {
     return { ok: false, error: 'Informe o valor da diária no modelo "Por Diária".' };
   }
+  const horarioSaida = horarioSaidaValido(payload.horario_saida);
+  if (!horarioSaida) return { ok: false, error: 'Informe o horário de saída do passeio — os prazos de cancelamento contam a partir dele.' };
 
   if (!ehUuid(payload.id)) return { ok: false, error: 'Cadastro inválido. Recarregue a página e tente novamente.' };
   const imagens = prepararImagensNovas(payload.imagens);
@@ -111,6 +120,14 @@ export async function criarRoteiro(
 
   const autorizado = await checkRoleInDb(user.id, ['gestor', 'admin']);
   if (!autorizado) return { ok: false, error: 'Acesso não autorizado.' };
+
+  // Política de cancelamento própria (opcional): validada contra a embarcação escolhida.
+  let politicaValores = {};
+  if (payload.politica !== undefined) {
+    const v = await validarPoliticaRoteiro(payload.embarcacao_id || null, payload.politica);
+    if (!v.ok) return { ok: false, error: v.error };
+    politicaValores = v.valores;
+  }
 
   // O rótulo exibido é derivado do par (valor, unidade) — nunca digitado à mão,
   // para que texto e número nunca divirjam.
@@ -146,7 +163,8 @@ export async function criarRoteiro(
       disponibilidade_dias_semana:
         payload.disponibilidade_dias_semana.length > 0 ? payload.disponibilidade_dias_semana : null,
       janela_reserva_meses: janelaValida(payload.janela_reserva_meses),
-      horario_saida:      payload.horario_saida.trim() || null,
+      horario_saida:      horarioSaida,
+      ...politicaValores,
     })
     .select('id')
     .single();

@@ -6,6 +6,7 @@
  */
 import auth from './auth.json';
 import busca from './busca.json';
+import cancelamento from './cancelamento.json';
 import cards from './cards.json';
 import chat from './chat.json';
 import comum from './comum.json';
@@ -29,6 +30,7 @@ import vendas from './vendas.json';
 const mensagens = {
   ...auth,
   ...busca,
+  ...cancelamento,
   ...cards,
   ...chat,
   ...comum,

@@ -1,0 +1,85 @@
+{
+  "Cancelamento": {
+    "titulo": "Cancellation policy",
+    "nomePolitica": "{nome} policy",
+    "topo": "<b>{nome} cancellation:</b> full refund up to {prazo} before the trip",
+    "topoSemIntegral": "<b>{nome} cancellation:</b> see the refund conditions",
+    "verPolitica": "See policy",
+    "gratis": "Free cancellation",
+    "gratisAte": "Free cancellation until {quando}",
+    "gratisSempre": "Free cancellation at any time",
+    "gratisEncerrado": "The free cancellation deadline for this date has passed",
+    "semGratis": "This policy has no free cancellation",
+    "dataHora": "{data}, {hora}",
+    "pico": "Peak date ({periodo}): the {nome} policy applies.",
+    "picoAviso": "On peak dates, this trip uses the {nome} policy.",
+    "periodosPico": "Peak dates: {lista}.",
+    "periodo": "{nome} ({inicio} to {fim})",
+    "faixa": {
+      "ate": "Until {quando}",
+      "entre": "From {de} to {ate}",
+      "depois": "After {quando}",
+      "qualquer": "At any time",
+      "relAte": "Up to {prazo} before",
+      "relEntre": "From {de} to {ate} before",
+      "relMenos": "With less than {prazo} notice",
+      "integral": "Full refund",
+      "parcial": "{percentual}% of the amount paid",
+      "nenhum": "No refund",
+      "naoComparecimento": "includes no-show"
+    },
+    "escolhaData": "Choose a date to see the deadlines with day and time.",
+    "contadoSaida": "Deadlines count from the departure time ({hora}).",
+    "contadoMeiaNoite": "Deadlines count from midnight on the day of the trip.",
+    "regras": {
+      "titulo": "Applies to every policy",
+      "clima": "Bad weather or a ban by the maritime authority: you choose between a full refund and rescheduling.",
+      "dono": "If the owner cancels the trip, you get 100% of the amount paid.",
+      "naoComparecimento": "No-show: 30-minute tolerance after the departure time. After that, the policy's last tier applies.",
+      "opcionais": "Paid extra not provided: fully refunded."
+    },
+    "politicaCompleta": "Read the full policy",
+    "comoCancelar": "To cancel a booking that's already paid, contact Boatzy support through the <contato>contact page</contato>. The refund follows the policy accepted in the booking.",
+    "aceite": {
+      "titulo": "Cancellation policy for this booking",
+      "checkbox": "I have read and accept the {nome} cancellation policy for this booking.",
+      "pendente": "Accept the cancellation policy to send."
+    },
+    "reserva": {
+      "titulo": "Cancellation policy",
+      "arrependimentoAte": "Change of mind: cancel until {quando} and get 100% of the amount paid.",
+      "agora": "If you cancel now: {resultado}.",
+      "picoAplicado": "Booking on a peak date ({periodo}).",
+      "aceitaEm": "Accepted on {data}."
+    },
+    "card": {
+      "gratisAte": "Free cancellation until {data}"
+    },
+    "pagina": {
+      "metaTitulo": "Cancellation policy — Boatzy",
+      "metaDescricao": "How trip cancellation works on Boatzy: Flexible, Moderate and Strict policies, deadlines counted from the departure time, change of mind after payment and bad-weather rules.",
+      "titulo": "Cancellation policy",
+      "intro": "Every trip on Boatzy has a cancellation policy, chosen by the boat owner from the policies below. It's shown on the listing, in the booking box and before payment — and it's saved in your booking: if the owner or Boatzy change the policy later, your booking keeps the one you accepted.",
+      "comoFunciona": {
+        "titulo": "How deadlines are counted",
+        "p1": "Deadlines count from the trip's departure time, in Brasília time. Once you choose the date, the listing shows the exact day and time of each tier — the same dates used to calculate the refund.",
+        "p2": "The percentage applies to the amount you paid."
+      },
+      "politicas": {
+        "titulo": "The policies",
+        "arrependimento": "Change of mind",
+        "pico": "Can be used on peak dates, when the owner chooses."
+      },
+      "pico": {
+        "titulo": "Peak dates",
+        "p1": "On high-demand dates (such as New Year's Eve and Carnival), the owner can apply a different policy. When that happens, the listing tells you as soon as you choose the date."
+      },
+      "cancelar": {
+        "titulo": "How to cancel",
+        "p1": "Before payment, you cancel the request in <reservas>My bookings</reservas>, free of charge.",
+        "p2": "To cancel a booking that's already paid, contact support through the <contato>contact page</contato>. The refund follows the policy saved in the booking and goes back through the same payment method."
+      },
+      "juridico": "Full text"
+    }
+  }
+}

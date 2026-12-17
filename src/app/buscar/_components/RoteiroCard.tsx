@@ -5,7 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { MapPin, Users, Clock, Ship, Star, Sparkles } from 'lucide-react';
+import { MapPin, Users, Clock, Ship, Star, Sparkles, ShieldCheck } from 'lucide-react';
 import { alternarFavorito } from '@/lib/favoritos-actions';
 import { useFormatos } from '@/i18n/formatos';
 import { useCatalogo } from '@/i18n/CatalogoProvider';
@@ -41,6 +41,7 @@ export default function RoteiroCard({
   initialFavorito = false,
   avaliacaoResumo = null,
   precoNaData = null,
+  cancelamentoGratis = null,
 }: {
   roteiro: RoteiroCardData;
   /** Querystring (sem '?') com os filtros da busca (data/flex/pessoas) para pré-preencher o detalhe. */
@@ -54,9 +55,15 @@ export default function RoteiroCard({
   initialFavorito?: boolean;
   /** Média/total de avaliações do roteiro; null = sem avaliações (exibe o badge "Novo"). */
   avaliacaoResumo?: AvaliacaoResumoCard | null;
+  /**
+   * Selo "Cancelamento grátis" (SPEC §125.6) — `ate` é o prazo na data da busca (null = sem data).
+   * null = não mostra (sem cancelamento grátis, prazo passado ou fora da busca).
+   */
+  cancelamentoGratis?: { ate: string | null } | null;
 }) {
   const router = useRouter();
   const t = useTranslations('Cards');
+  const tCancelamento = useTranslations('Cancelamento');
   const f = useFormatos();
   const { traduzir } = useCatalogo();
   const [, startTransition] = useTransition();
@@ -182,6 +189,15 @@ export default function RoteiroCard({
         <h3 className="text-sm font-semibold text-marinho leading-snug line-clamp-2 group-hover:text-turquesa-escuro transition-colors mb-3">
           {roteiro.nome}
         </h3>
+
+        {cancelamentoGratis && (
+          <p className="-mt-1.5 mb-3 flex items-center gap-1 text-[11px] font-semibold text-turquesa-escuro">
+            <ShieldCheck className="h-3 w-3 shrink-0" />
+            {cancelamentoGratis.ate
+              ? tCancelamento('card.gratisAte', { data: f.data(cancelamentoGratis.ate, { day: '2-digit', month: '2-digit' }) })
+              : tCancelamento('gratis')}
+          </p>
+        )}
 
         {/* Price row */}
         <div className="flex items-end justify-between pt-3 border-t border-slate-50">

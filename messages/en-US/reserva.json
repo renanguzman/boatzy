@@ -185,6 +185,8 @@
     "informeDiarias": "Enter the number of days.",
     "minimoDiarias": "This trip requires at least {count, plural, one {# day} other {# days}}.",
     "aceiteTermos": "Read and accept the booking terms to continue.",
+    "aceitePolitica": "Accept the cancellation policy to send the request.",
+    "politicaMudou": "This trip's cancellation policy has changed. Review the new conditions and accept again.",
     "falhaCriar": "We couldn't create the booking.",
     "falhaAdicionais": "We couldn't record the booking add-ons.",
     "cupom": {

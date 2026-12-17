@@ -4,6 +4,7 @@ import { galeriaDoRascunho, galeriaParaRascunho, type ImagemRascunho } from '@/l
 import { janelaValida, type JanelaReservaMeses } from '@/lib/disponibilidade';
 import type { RegraFormulario } from '@/lib/precos-calendario';
 import type { ItemSelecionado } from './CatalogoSelector';
+import type { ValorPolitica } from '@/components/painel/cancelamento/SeletorPolitica';
 
 /**
  * Rascunho automático do cadastro/edição de roteiro (SPEC §107.5) — o que entra no
@@ -14,7 +15,8 @@ import type { ItemSelecionado } from './CatalogoSelector';
  * só pelo nome, e o barco só pela diferença dos fechamentos em relação ao banco.
  */
 
-export const VERSAO_RASCUNHO_ROTEIRO = 1;
+// 2: etapa Cancelamento (política) — muda também os índices das etapas.
+export const VERSAO_RASCUNHO_ROTEIRO = 2;
 
 export type RegraNovaRascunho = RegraFormulario & { localId: string };
 
@@ -36,6 +38,8 @@ export type DadosRascunhoRoteiro<F> = {
   fechamentosBarco: FechamentosRascunho | null;
   itensCatalogo: ItemSelecionado[];
   imagens: ImagemRascunho[];
+  /** Etapa Cancelamento (null = sem políticas cadastradas). */
+  politica: ValorPolitica | null;
   /** Cadastro novo: id gerado no 1º envio (pasta das fotos que já subiram). */
   novoId: string | null;
 };
@@ -54,6 +58,7 @@ type EstadoRoteiro<F> = {
   agendaBarco: { embarcacaoId: string; base: string[]; fechamentos: string[] };
   itensCatalogo: ItemSelecionado[];
   imagens: GaleriaItem[];
+  politica?: ValorPolitica | null;
   novoId?: string | null;
 };
 
@@ -82,6 +87,7 @@ export function rascunhoDoRoteiro<F extends { nome: string; embarcacao_id: strin
     fechamentosBarco,
     itensCatalogo: e.itensCatalogo,
     imagens: galeriaParaRascunho(e.imagens, arquivos),
+    politica: e.politica ?? null,
     novoId: e.novoId ?? null,
   };
   return { dados, arquivos, resumo: { titulo: e.form.nome.trim(), fotos: e.imagens.length } };
@@ -119,6 +125,7 @@ export function roteiroDoRascunho<F extends { embarcacao_id: string }>(
     fechamentosBarco: embarcacaoOk ? d.fechamentosBarco ?? null : null,
     itensCatalogo: (d.itensCatalogo ?? []).filter(i => catalogo.has(i.catalogoId)),
     imagens: galeria.itens,
+    politica: d.politica ?? null,
     novoId: d.novoId ?? null,
     perdidos: galeria.perdidas,
   };

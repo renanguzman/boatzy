@@ -36,6 +36,13 @@ export const TERMOS_IDENTIFICADORES = {
     descricao: 'Política de Privacidade (LGPD), exibida publicamente em /privacy.',
     publicoAlvo: 'todos',
   },
+  politica_cancelamento: {
+    label: 'Política de cancelamento',
+    descricao:
+      'Texto completo da política de cancelamento (regras gerais, arrependimento, Garantia Clima, não comparecimento). '
+      + 'A versão vigente fica registrada em cada reserva e será exibida em /politica-de-cancelamento.',
+    publicoAlvo: 'todos',
+  },
 } as const satisfies Record<string, TermoIdentificadorInfo>;
 
 export type TermoIdentificador = keyof typeof TERMOS_IDENTIFICADORES;

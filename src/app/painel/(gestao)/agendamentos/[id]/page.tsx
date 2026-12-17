@@ -17,6 +17,8 @@ import type { PedidoStatus, ReservaStatus } from '@/types/supabase';
 import { getDatasReservadasEmbarcacao, haConflitoReservaRoteiro } from '@/lib/reservas';
 import { getAtendenteOptions, getAtendentesDaReserva, resolveEmbarcacaoIdDaReserva } from '@/lib/equipe';
 import ReservaAcoes from './_components/ReservaAcoes';
+import PoliticaReservaGestor from '@/components/painel/cancelamento/PoliticaReservaGestor';
+import { COLUNAS_POLITICA_RESERVA, politicaDaReserva, type LinhaPoliticaReserva } from '@/lib/cancelamento/server';
 import AdicionarAoCalendario from './_components/AdicionarAoCalendario';
 import CobrancasAvulsas from './_components/CobrancasAvulsas';
 import ComunicacoesReserva from '@/components/comunicacao/ComunicacoesReserva';
@@ -136,6 +138,7 @@ export default async function ReservaDetalhePage({ params }: { params: Promise<{
        quantidade_diarias, flexibilidade, quantidade_pessoas, item_nome,
        preco_base, total_adicionais, taxa_servico, taxa_percent, total_estimado, cupom_codigo, desconto_valor,
        status, observacao_gestor, solicitado_em, respondido_em, respondido_por_nome, respondido_por_membro_id,
+       ${COLUNAS_POLITICA_RESERVA},
        cliente:users!reserva_cliente_id_fkey ( name, email, cpf_cnpj, documento_estrangeiro, pais_documento, avatar_url, phone ),
        roteiro ( nome, embarcacao_id, horario_saida, municipios ( nome, estados ( uf ) ) ),
        embarcacao ( nome ),
@@ -151,6 +154,16 @@ export default async function ReservaDetalhePage({ params }: { params: Promise<{
   const r = data as unknown as ReservaDetalhe;
   const s = STATUS[r.status];
   const pedido = Array.isArray(r.pedido) ? (r.pedido[0] ?? null) : r.pedido;
+
+  // Política de cancelamento congelada na solicitação e quanto fica com o gestor (SPEC §125.6).
+  const politica = ['pendente', 'aguardando_pagamento', 'confirmada'].includes(r.status)
+    ? await politicaDaReserva(data as unknown as LinhaPoliticaReserva & { id: string }, 'pt-BR')
+    : null;
+  const valorGestor = pedido
+    ? Number(pedido.valor_itens)
+    : r.preco_base != null
+      ? Number(r.preco_base) * multiplicadorDaReserva(r) + Number(r.total_adicionais)
+      : null;
 
   // Em nome de quem saiu o pagamento (SPEC §97): o pago ou, enquanto aguarda, a cobrança em aberto.
   let tomador: TomadorRegistro | null = null;
@@ -593,6 +606,8 @@ export default async function ReservaDetalhePage({ params }: { params: Promise<{
               </div>
             </section>
           )}
+
+          {politica && <PoliticaReservaGestor politica={politica} valorGestor={valorGestor} />}
 
           <ReservaAcoes
             reservaId={r.id}

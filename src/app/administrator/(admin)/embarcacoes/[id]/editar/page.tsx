@@ -4,6 +4,7 @@ import { ClipboardCheck } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import EditarEmbarcacaoForm from '@/app/painel/(gestao)/embarcacoes/[id]/editar/_components/EditarEmbarcacaoForm';
+import { dadosCancelamentoEmbarcacao } from '@/lib/cancelamento/server';
 
 export default async function AdminEditarEmbarcacaoPage({
   params,
@@ -27,6 +28,7 @@ export default async function AdminEditarEmbarcacaoPage({
     { data: equipamentosVinculados },
     { data: acessorios },
     { data: acessoriosVinculados },
+    cancelamento,
   ] = await Promise.all([
     supabaseAdmin
       .from('embarcacao')
@@ -46,6 +48,7 @@ export default async function AdminEditarEmbarcacaoPage({
     supabaseAdmin.from('embarcacao_equipamentos_seguranca').select('equipamento_seguranca_id').eq('embarcacao_id', id),
     supabaseAdmin.from('acessorios').select('id, nome').order('nome'),
     supabaseAdmin.from('embarcacao_acessorios').select('acessorio_id').eq('embarcacao_id', id),
+    dadosCancelamentoEmbarcacao(id),
   ]);
 
   if (!emb) notFound();
@@ -113,6 +116,7 @@ export default async function AdminEditarEmbarcacaoPage({
         acessoriosIniciais={(acessoriosVinculados ?? []).map(a => a.acessorio_id)}
         voltarHref="/administrator/embarcacoes"
         hrefDocumentacao={`/administrator/embarcacoes/${emb.id}#documentacao`}
+        cancelamento={cancelamento}
       />
     </div>
   );

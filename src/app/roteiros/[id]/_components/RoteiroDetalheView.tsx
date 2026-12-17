@@ -25,6 +25,8 @@ import { CartProvider } from './CartContext';
 import { DataReservaProvider } from './DataReservaContext';
 import type { CalendarioCliente } from '@/lib/disponibilidade';
 import LocalizacaoRoteiro from './LocalizacaoRoteiro';
+import { PoliticaCancelamentoSecao, TopoPoliticaCancelamento } from './PoliticaCancelamento';
+import type { PoliticaPasseioPublica } from '@/lib/cancelamento/publico';
 import GaleriaRoteiro from './GaleriaRoteiro';
 import AvaliacoesSection, { type AvaliacaoPublica } from '@/components/avaliacoes/AvaliacoesSection';
 import { categoriasDaEmbarcacao } from '@/lib/embarcacao-itens';
@@ -111,6 +113,7 @@ export default function RoteiroDetalheView({
   initialModalidade,
   operadorSecao,
   descontoPixPercentual = 0,
+  politicaCancelamento = null,
 }: {
   roteiro: RoteiroDetalheDados;
   avaliacoes: AvaliacaoPublica[];
@@ -127,6 +130,8 @@ export default function RoteiroDetalheView({
   operadorSecao?: ReactNode;
   /** Desconto (%) do Pix configurado no admin — selo no card de reserva (SPEC §124). */
   descontoPixPercentual?: number;
+  /** Política de cancelamento do passeio (SPEC §125.6). A prévia do painel não passa. */
+  politicaCancelamento?: PoliticaPasseioPublica | null;
 }) {
   const t = useTranslations('Roteiro');
   const tCards = useTranslations('Cards');
@@ -352,6 +357,9 @@ export default function RoteiroDetalheView({
                 )}
               </div>
 
+              {/* Política de cancelamento em uma frase, com atalho para a seção (SPEC §125.6) */}
+              {politicaCancelamento && <TopoPoliticaCancelamento politica={politicaCancelamento} />}
+
               {/* Cortesias do passeio: entre as especificações e os opcionais (some sem cortesias) */}
               <CortesiasRoteiro cortesias={roteiro.cortesias} />
 
@@ -507,6 +515,9 @@ export default function RoteiroDetalheView({
                 </div>
               )}
 
+              {/* Política de cancelamento — faixas com datas reais depois de escolher a data */}
+              {politicaCancelamento && <PoliticaCancelamentoSecao politica={politicaCancelamento} />}
+
               {/* Avaliações — sem nenhuma, a seção some (o selo "Novo no Boatzy" aparece no topo) */}
               {totalAvaliacoes > 0 && (
                 <div id="avaliacoes" className="scroll-mt-24">
@@ -532,6 +543,7 @@ export default function RoteiroDetalheView({
                 precoDiariaValor={roteiro.preco_diaria_valor}
                 precoDiariaMinimo={roteiro.preco_diaria_minimo}
                 descontoPixPercentual={descontoPixPercentual}
+                politicaCancelamento={politicaCancelamento}
                 capacidade={capacidadeMaxima(
                   roteiro.quantidade_pessoas,
                   roteiro.embarcacao?.capacidade != null

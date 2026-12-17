@@ -1,7 +1,9 @@
 import 'server-only';
 
 import { formatarData, formatarDataHora } from '@/lib/datas';
-import { baseUrl, enviarEmail, esc, montarEmailHtml } from '@/lib/emails/layout';
+import { baseUrl, enviarEmail, esc, montarEmailHtml, type BlocoEmail } from '@/lib/emails/layout';
+import { politicaEmailDaReserva } from '@/lib/emails/politica-reserva';
+import type { Idioma } from '@/i18n/config';
 import type { RegistroEmail } from '@/lib/comunicacao/registrar';
 import type { ComunicacaoPapel } from '@/types/supabase';
 import { contextoEmailCliente, html, idiomaDoClienteDaReserva, n } from '@/lib/emails/idioma';
@@ -24,8 +26,15 @@ function montarHtml(input: {
   /** Idioma do e-mail do cliente (gestor/admin: pt-BR). */
   lang?: string;
   saudacao?: (primeiroNome: string) => string;
+  /** Política de cancelamento da reserva (SPEC §125.6) — bloco depois dos valores. */
+  politica?: { bloco: BlocoEmail; nota: string } | null;
 }): string {
-  return montarEmailHtml({ ...input, blocos: [{ linhas: input.linhas }] });
+  const { politica, ...resto } = input;
+  return montarEmailHtml({
+    ...resto,
+    blocos: [{ linhas: input.linhas }, ...(politica ? [politica.bloco] : [])],
+    aposBlocos: politica ? [politica.nota] : undefined,
+  });
 }
 
 /** Contexto de tradução do e-mail ao cliente da reserva (idioma de `users.idioma`). */
@@ -158,6 +167,7 @@ export async function emailPagamentoConfirmado(input: DadosPedidoEmail & { para:
       nome: input.nome,
       paragrafos: [html(t('confirmado.intro', { item: n(input.itemNome) }))],
       linhas,
+      politica: await politicaEmailDaReserva(input.reservaId, c.lang as Idioma),
       botao: { texto: t('botoes.verComprovante'), url: `${baseUrl()}/minhas-reservas/${input.reservaId}#comprovante` },
       rodape: t('rodape.fez'),
     }),
@@ -205,6 +215,7 @@ export async function emailReservaPaga(input: DadosPedidoEmail & { para: string;
         ['Data do passeio', dataBR(input.dataReserva)],
         ['Seu valor', brl(input.valorItens)],
       ],
+      politica: await politicaEmailDaReserva(input.reservaId, 'pt-BR', { gestor: true }),
       botao: { texto: 'Ver no painel', url: `${baseUrl()}/painel/agendamentos/${input.reservaId}` },
       rodape: 'Você recebe este e-mail porque é gestor no Boatzy.',
     }),

@@ -5,6 +5,7 @@ import { supabaseAdmin } from '@/lib/supabase';
 import { formatarData } from '@/lib/datas';
 import { IDIOMA_PADRAO, isIdioma, type Idioma } from '@/i18n/config';
 import { baseUrl, enviarEmail, esc, montarEmailHtml } from './layout';
+import { politicaEmailDaReserva } from './politica-reserva';
 
 /**
  * E-mail ao cliente confirmando que a solicitação de reserva foi recebida (SPEC §112): o gestor
@@ -33,6 +34,7 @@ export async function emailSolicitacaoRecebida(reservaId: string): Promise<void>
     const t = await getTranslations({ locale: idioma, namespace: 'EmailSolicitacaoCliente' });
     const item = r.roteiro?.nome ?? r.item_nome;
     const dm = { day: '2-digit', month: '2-digit', year: 'numeric' } as const;
+    const politica = await politicaEmailDaReserva(r.id, idioma);
     const periodo = r.data_fim_reserva && r.data_fim_reserva !== r.data_reserva
       ? `${formatarData(r.data_reserva, dm, idioma)} – ${formatarData(r.data_fim_reserva, dm, idioma)}`
       : formatarData(r.data_reserva, { weekday: 'long', ...dm }, idioma);
@@ -43,7 +45,11 @@ export async function emailSolicitacaoRecebida(reservaId: string): Promise<void>
       montarEmailHtml({
         nome: r.cliente.name ?? '',
         paragrafos: [esc(t('intro', { item, data: periodo })), esc(t('semCobranca'))],
-        blocos: [{ linhas: [[t('rotulos.passeio'), item], [t('rotulos.data'), periodo], [t('rotulos.pessoas'), String(r.quantidade_pessoas)]] }],
+        blocos: [
+          { linhas: [[t('rotulos.passeio'), item], [t('rotulos.data'), periodo], [t('rotulos.pessoas'), String(r.quantidade_pessoas)]] },
+          ...(politica ? [politica.bloco] : []),
+        ],
+        aposBlocos: politica ? [politica.nota] : undefined,
         botao: { texto: t('botao'), url: `${baseUrl()}/minhas-reservas/${r.id}` },
         rodape: t('rodape'),
         lang: idioma,

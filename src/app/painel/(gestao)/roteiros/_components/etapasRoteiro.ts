@@ -18,11 +18,12 @@ export const ETAPAS_ROTEIRO: EtapaDef[] = [
   { id: 'fotos',           label: 'Fotos',           desc: 'Galeria e títulos' },
   { id: 'preco',           label: 'Preço e disponibilidade', desc: 'Preços, dias e calendário' },
   { id: 'adicionais',      label: 'Adicionais',      desc: 'Produtos e serviços' },
+  { id: 'cancelamento',    label: 'Cancelamento',    desc: 'Política de cancelamento' },
   { id: 'revisao',         label: 'Revisão',         desc: 'Conferir e salvar' },
 ];
 
 export const ETAPA_ROT = {
-  informacoes: 0, localizacao: 1, fotos: 2, preco: 3, adicionais: 4, revisao: 5,
+  informacoes: 0, localizacao: 1, fotos: 2, preco: 3, adicionais: 4, cancelamento: 5, revisao: 6,
 } as const;
 
 const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -40,6 +41,7 @@ export function revisaoRoteiro(args: {
   form: {
     nome: string; descricao: string; embarcacao_id: string;
     duracao_valor: string; duracao_unidade: DuracaoUnidade; quantidade_pessoas: string;
+    horario_saida: string;
     origem: string; destino: string;
     preco_base: string;
     preco_diaria_ativo: boolean; preco_diaria_valor: string;
@@ -56,6 +58,8 @@ export function revisaoRoteiro(args: {
    */
   agenda: AgendaPreview;
   totalAdicionais: number;
+  /** Etapa Cancelamento: resumo da política (ausente = sem políticas cadastradas). */
+  politica?: { resumo: string; aviso: string | null } | null;
   ir: (etapa: number) => void;
 }): { itens: ItemRevisao[]; card: RoteiroCardData } {
   const { form, ir } = args;
@@ -90,16 +94,17 @@ export function revisaoRoteiro(args: {
     ? candidatosPreco.reduce((a, b) => (a.valor <= b.valor ? a : b))
     : null;
 
-  const faltaObrigatorio = !form.nome.trim() || !form.descricao.trim();
+  const faltaObrigatorio = !form.nome.trim() || !form.descricao.trim() || !form.horario_saida;
 
   const itens: ItemRevisao[] = [
     {
       label: 'Informações gerais',
       status: faltaObrigatorio ? 'erro' : !duracao ? 'aviso' : 'ok',
       resumo: faltaObrigatorio
-        ? 'Nome e descrição do roteiro são obrigatórios.'
+        ? 'Nome, descrição e horário de saída do roteiro são obrigatórios.'
         : [
             form.nome.trim(),
+            `saída às ${form.horario_saida}`,
             duracao ?? 'Duração não informada',
             form.quantidade_pessoas ? plural(Number(form.quantidade_pessoas), 'pessoa', 'pessoas') : null,
             embarcacao,
@@ -158,6 +163,12 @@ export function revisaoRoteiro(args: {
         : 'Nenhum adicional — opcional.',
       onEditar: () => ir(ETAPA_ROT.adicionais),
     },
+    ...(args.politica ? [{
+      label: 'Política de cancelamento',
+      status: args.politica.aviso ? 'erro' as const : 'ok' as const,
+      resumo: args.politica.aviso ? `${args.politica.resumo} — ${args.politica.aviso}` : args.politica.resumo,
+      onEditar: () => ir(ETAPA_ROT.cancelamento),
+    }] : []),
   ];
 
   const card: RoteiroCardData = {

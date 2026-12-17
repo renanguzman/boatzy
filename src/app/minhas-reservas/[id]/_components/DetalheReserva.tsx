@@ -33,6 +33,8 @@ import { STATUS } from '../../_lib/status';
 import BotaoImprimir from './BotaoImprimir';
 import ConversarDonoReserva from '../../_components/ConversarDonoReserva';
 import CobrancasAdicionais from '../../_components/CobrancasAdicionais';
+import ResumoPoliticaReserva from '@/components/cancelamento/ResumoPoliticaReserva';
+import { COLUNAS_POLITICA_RESERVA, politicaDaReserva, type LinhaPoliticaReserva } from '@/lib/cancelamento/server';
 import { listarCobrancasDaReserva } from '@/lib/pagamentos/avulso';
 import { documentoMascarado, documentoTomador, enderecoTomador, type TomadorRegistro } from '@/lib/pagamentos/tomador';
 import ComunicacoesReserva from '@/components/comunicacao/ComunicacoesReserva';
@@ -244,7 +246,7 @@ const ESTILO_ETAPA: Record<EtapaEstado, { bolinha: string; titulo: string; Icone
  * (outra pessoa → 404). A página faz a checagem de sessão.
  */
 export default async function DetalheReserva({ reservaId: id, clienteId }: { reservaId: string; clienteId: string }) {
-  const [t, tStatus, tTipo, tPessoas, tPag, tMR, tOpc, tLocal, tCob, f] = await Promise.all([
+  const [t, tStatus, tTipo, tPessoas, tPag, tMR, tOpc, tLocal, tCob, tCanc, f] = await Promise.all([
     getTranslations('DetalheReserva'),
     getTranslations('StatusReserva'),
     getTranslations('Pagamento.tipo'),
@@ -254,6 +256,7 @@ export default async function DetalheReserva({ reservaId: id, clienteId }: { res
     getTranslations('Opcionais'),
     getTranslations('Roteiro.localizacao'),
     getTranslations('Cobranca'),
+    getTranslations('Cancelamento'),
     getFormatos(),
   ]);
 
@@ -267,7 +270,7 @@ export default async function DetalheReserva({ reservaId: id, clienteId }: { res
       `id, owner_id, tipo, data_reserva, data_fim_reserva, flexibilidade, quantidade_pessoas, quantidade_diarias,
        modalidade_preco, roteiro_id, item_nome, preco_base, total_adicionais, taxa_percent, total_estimado,
        cupom_codigo, desconto_valor, status, observacao_gestor, solicitado_em, respondido_em, aceita_em,
-       cancelada_em, expirada_em, pagamento_exigido,
+       cancelada_em, expirada_em, pagamento_exigido, ${COLUNAS_POLITICA_RESERVA},
        roteiro ( nome, origem, destino, horario_saida, duracao_horas, logradouro, logradouro_numero, complemento,
                  bairro, cep, latitude, longitude, municipios ( nome, estados ( uf ) ),
                  roteiro_imagens ( url_imagem, principal, ordem ) ),
@@ -285,6 +288,8 @@ export default async function DetalheReserva({ reservaId: id, clienteId }: { res
   if (!data) notFound();
 
   const r = data as unknown as ReservaDetalhe;
+  // Política de cancelamento congelada na solicitação (SPEC §125.6) — reservas antigas não têm.
+  const politica = await politicaDaReserva(data as unknown as LinhaPoliticaReserva & { id: string }, f.idioma);
   const pedido = um(r.pedido);
   const avaliacao = um(r.avaliacao);
 
@@ -650,6 +655,16 @@ export default async function DetalheReserva({ reservaId: id, clienteId }: { res
             {/* Cobranças avulsas do proprietário (SPEC §34.16) */}
             <CobrancasAdicionais cobrancas={cobrancas} />
 
+            {/* Política de cancelamento da reserva (SPEC §125.6) — só enquanto o passeio não aconteceu */}
+            {politica && ['pendente', 'aguardando_pagamento', 'confirmada'].includes(r.status) && (
+              <ResumoPoliticaReserva
+                politica={politica}
+                mostrarAgora={r.status === 'confirmada'}
+                mostrarComoCancelar={r.status === 'confirmada'}
+                className="print:hidden shadow-sm"
+              />
+            )}
+
             {/* Ações */}
             <section className="rounded-2xl border border-slate-200 bg-white shadow-sm p-5 space-y-3">
               {chatIndisponivel ? (
@@ -777,6 +792,9 @@ export default async function DetalheReserva({ reservaId: id, clienteId }: { res
                 </p>
                 {r.reserva_adicional.length > 0 && (
                   <p className="mt-1 text-slate-500">{t('comprovante.opcionaisLista', { lista: r.reserva_adicional.map((a) => a.descricao).join(', ') })}</p>
+                )}
+                {politica && (
+                  <p className="mt-1 text-slate-500">{tCanc('titulo')}: {politica.nome}</p>
                 )}
                 <div className="mt-3 space-y-1.5 border-t border-slate-200 pt-3">
                   <Linha rotulo={t('comprovante.passeioOpcionais')} valor={Number(pedido.valor_itens) + Number(pedido.valor_comissao)} />

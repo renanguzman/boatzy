@@ -4,7 +4,7 @@ import { useState, useTransition, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Info, ClipboardCheck, Ruler, MapPin, ImageIcon,
-  Loader2, AlertCircle, CheckCircle, Sparkles, ShieldCheck, Waves, ScrollText, PenLine,
+  Loader2, AlertCircle, CheckCircle, Sparkles, ShieldCheck, Waves, ScrollText, PenLine, CalendarX2,
 } from 'lucide-react';
 import GaleriaImagensEditor, { type GaleriaItem } from '@/components/painel/GaleriaImagensEditor';
 import { enviarFotosNovas, mensagemFalhaEnvio, MENSAGEM_SEM_FOTOS } from '@/lib/galeria-upload';
@@ -19,6 +19,10 @@ import {
   type DadosCopiaLocalizacao,
 } from '../actions';
 import MapaPicker from './MapaPicker';
+import { atualizarPoliticaCancelamento } from '../../[id]/editar/actions';
+import SeletorPolitica, {
+  avisoEscolha, resumoPolitica, type DadosCancelamentoForm, type ValorPolitica,
+} from '@/components/painel/cancelamento/SeletorPolitica';
 import RegrasInput from '@/components/painel/RegrasInput';
 import type { ModalidadeCapitao } from '@/types/supabase';
 import { COMPRIMENTO_UNIDADES, type ComprimentoUnidade } from '@/lib/comprimento';
@@ -64,6 +68,8 @@ type Props = {
   proprietarioSugerido?: string;
   /** Usuário logado — chave do rascunho automático neste aparelho (SPEC §107). Sem ele, desligado. */
   usuarioId?: string;
+  /** Etapa Cancelamento (SPEC §125). null/ausente = sem políticas cadastradas (etapa só informa). */
+  cancelamento?: DadosCancelamentoForm | null;
 };
 
 // ─── Helpers de UI ────────────────────────────────────────────────────────────
@@ -109,6 +115,7 @@ function Field({ label, required, hint, className, children }: {
 export default function NovaEmbarcacaoForm({
   tipos, estados, comodidades, equipamentosSeguranca, acessorios, embarcacoesParaCopiar = [], proprietarioSugerido = '',
   usuarioId,
+  cancelamento,
 }: Props) {
   const router = useRouter();
   const [, startTransition] = useTransition();
@@ -171,6 +178,15 @@ export default function NovaEmbarcacaoForm({
   // ── Documentos da embarcação (TIE/TIEM/PRPM e DPEM — gravados após a embarcação) ──
   const [documentos, setDocumentos] = useState<RascunhosEmbarcacao>(RASCUNHOS_VAZIOS);
 
+  // ── Política de cancelamento (SPEC §125) — começa na padrão ──────────────────
+  const [politica, setPolitica] = useState<ValorPolitica | null>(() =>
+    cancelamento?.atual.politicaId ? { herdar: false, politicaId: cancelamento.atual.politicaId, picoId: null } : null);
+  const comprimentoPolitica = {
+    comprimento: form.comprimento ? Number(form.comprimento) : null,
+    comprimento_unidade: form.comprimento_unidade,
+    comprimento_conferido_em: null,
+  };
+
   // ── Feedback ──────────────────────────────────────────────────────────────
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; msg: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -191,7 +207,7 @@ export default function NovaEmbarcacaoForm({
     versao: VERSAO_RASCUNHO_EMBARCACAO,
     ...rascunhoDaEmbarcacao({
       form, regras, equipamentos: equipamentosSelecionados, acessorios: acessoriosSelecionados,
-      comodidades: comodidadesSelecionadas, imagens, documentos, novoId,
+      comodidades: comodidadesSelecionadas, imagens, documentos, politica, novoId,
     }),
     etapa: { atual: etapas.atual, visitadas: etapas.visitadas },
     aplicar: (dados, arquivos, etapa) => {
@@ -203,6 +219,7 @@ export default function NovaEmbarcacaoForm({
       setComodidadesSelecionadas(r.comodidades);
       setImagens(r.imagens);
       setDocumentos(r.documentos);
+      if (r.politica && cancelamento) setPolitica(r.politica);
       setNovoId(r.novoId ?? null);
       setCepError(null);
       setFeedback(null);
@@ -216,6 +233,12 @@ export default function NovaEmbarcacaoForm({
   const revisao = revisaoEmbarcacao({
     form, tipos, estados, municipios, comodidadesSelecionadas, imagens,
     documentacao: { inscricao: docRevisao(documentos.inscricao, null), dpem: docRevisao(documentos.dpem, null) },
+    politica: cancelamento && politica
+      ? {
+          resumo: resumoPolitica(cancelamento.politicas, politica),
+          aviso: avisoEscolha(cancelamento.politicas, politica, comprimentoPolitica, 'embarcacao', cancelamento.atual.politicaId),
+        }
+      : null,
     ir: etapas.ir,
   });
 
@@ -457,6 +480,16 @@ export default function NovaEmbarcacaoForm({
       await salvarComodidades(embarcacaoId, comodidadesSelecionadas);
     }
 
+    // 5b. Política de cancelamento (a embarcação nasce com a padrão). Falha aqui não perde o
+    //     cadastro: o gestor ajusta depois na edição.
+    let avisoPolitica = '';
+    if (cancelamento && politica?.politicaId && (politica.politicaId !== cancelamento.atual.politicaId || politica.picoId)) {
+      const r = await atualizarPoliticaCancelamento(embarcacaoId, { politicaId: politica.politicaId, picoId: politica.picoId });
+      avisoPolitica = !r.ok
+        ? ` A política de cancelamento não foi salva (${r.error}) — ajuste na edição da embarcação.`
+        : r.solicitada ? ' A política de cancelamento escolhida vale depois que a equipe conferir o comprimento.' : '';
+    }
+
     // 6. Documentos da embarcação (arquivos já enviados no passo 1b)
     const { falhas: falhasDocs } = await registrarRascunhos([documentos.inscricao, documentos.dpem], { embarcacaoId });
     if (falhasDocs.length > 0) {
@@ -473,9 +506,10 @@ export default function NovaEmbarcacaoForm({
     void rascunho.limpar();
     setFeedback({
       type: 'success',
-      msg: documentos.inscricao
+      msg: (documentos.inscricao
         ? 'Embarcação enviada para análise! A equipe Boatzy confere os dados e o documento e avisa você por e-mail.'
-        : 'Embarcação salva e enviada para análise. Falta o documento (TIE): sem ele, a equipe Boatzy não consegue aprovar.',
+        : 'Embarcação salva e enviada para análise. Falta o documento (TIE): sem ele, a equipe Boatzy não consegue aprovar.')
+        + avisoPolitica,
     });
     // Primeira embarcação: volta ao Início, que mostra o próximo passo.
     setTimeout(() => router.replace(embarcacoesParaCopiar.length === 0 ? '/painel' : '/painel/embarcacoes'), documentos.inscricao ? 1200 : 2500);
@@ -813,7 +847,32 @@ export default function NovaEmbarcacaoForm({
         />
       </div>
 
-      {/* ── 7. Revisão ───────────────────────────────────────────────────── */}
+      {/* ── 7. Política de cancelamento (SPEC §125) ───────────────────────── */}
+      <div hidden={etapas.atual !== ETAPA_EMB.cancelamento} className="space-y-6">
+        <SectionCard icon={CalendarX2} title="Política de cancelamento">
+          {cancelamento && politica ? (
+            <>
+              <p className="mb-4 text-sm text-slate-600">
+                Define quanto o cliente recebe de volta se cancelar. Todos os passeios desta embarcação seguem esta
+                política, a menos que você escolha outra no próprio passeio. Se não souber, mantenha a padrão.
+              </p>
+              <SeletorPolitica
+                politicas={cancelamento.politicas}
+                periodos={cancelamento.periodos}
+                modo="embarcacao"
+                valor={politica}
+                onChange={setPolitica}
+                embarcacao={comprimentoPolitica}
+                politicaAtualId={cancelamento.atual.politicaId}
+              />
+            </>
+          ) : (
+            <p className="text-sm text-slate-600">As políticas de cancelamento ainda não estão disponíveis.</p>
+          )}
+        </SectionCard>
+      </div>
+
+      {/* ── 8. Revisão ───────────────────────────────────────────────────── */}
       <div hidden={etapas.atual !== ETAPA_EMB.revisao} className="space-y-6">
         <SectionCard icon={ClipboardCheck} title="Revisão">
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 sm:gap-6">

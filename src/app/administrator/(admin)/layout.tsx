@@ -8,6 +8,7 @@ import { checkRoleInDb } from '@/lib/roles';
 import { contarPendentesAnalise } from '@/lib/publicacao/server';
 import { contarSolicitacoesGestorPendentes } from '@/lib/solicitacao-gestor';
 import { contarPerfisOperadorPendentes } from '@/lib/operador';
+import { contarConferenciasPendentes } from '@/lib/cancelamento/server';
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient();
@@ -51,6 +52,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         ...(await contarPendentesAnalise()),
         solicitacao_gestor: await contarSolicitacoesGestorPendentes(),
         operador_perfil: await contarPerfisOperadorPendentes(),
+        conferencia_comprimento: await contarConferenciasPendentes(),
       }}
     >
       {children}

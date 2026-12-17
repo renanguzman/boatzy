@@ -2,7 +2,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { getTranslations } from 'next-intl/server';
 import {
-  MapPin, Ship, Users, CalendarDays, CreditCard, BadgeCheck, MessageSquare, Star, ChevronRight, MessageCircle,
+  MapPin, Ship, Users, CalendarDays, CreditCard, BadgeCheck, MessageSquare, Star, ChevronRight, MessageCircle, ShieldCheck,
 } from 'lucide-react';
 import { getFormatos } from '@/i18n/formatos-servidor';
 import { hojeISO } from '@/lib/datas';
@@ -54,6 +54,7 @@ export default async function CartaoReserva({
   avulsa,
   compacto = false,
   descontoPixPercentual = 0,
+  cancelamentoGratis = null,
 }: {
   r: ReservaCartao;
   usuarioId: string;
@@ -62,14 +63,17 @@ export default async function CartaoReserva({
   compacto?: boolean;
   /** Desconto (%) do Pix configurado no admin (SPEC §124) — destaca o valor no Pix ao pagar. */
   descontoPixPercentual?: number;
+  /** Cancelamento grátis ainda possível (`ate` null = a qualquer momento) — SPEC §125.6. */
+  cancelamentoGratis?: { ate: string | null } | null;
 }) {
-  const [t, tStatus, tTipo, tPessoas, tChat, tCob, f] = await Promise.all([
+  const [t, tStatus, tTipo, tPessoas, tChat, tCob, tCanc, f] = await Promise.all([
     getTranslations('MinhasReservas'),
     getTranslations('StatusReserva'),
     getTranslations('Pagamento.tipo'),
     getTranslations('CamposBusca.quantidade.pessoas'),
     getTranslations('Chat'),
     getTranslations('Cobranca'),
+    getTranslations('Cancelamento'),
     getFormatos(),
   ]);
 
@@ -160,6 +164,14 @@ export default async function CartaoReserva({
             <s.Icon className="h-3 w-3" />
             {tStatus(`${r.status}.label`)}
           </span>
+          {cancelamentoGratis && !compacto && (
+            <p className="mt-1.5 flex items-center gap-1 text-[11px] font-semibold text-turquesa-escuro">
+              <ShieldCheck className="h-3 w-3 shrink-0" />
+              {cancelamentoGratis.ate
+                ? tCanc('gratisAte', { quando: tCanc('dataHora', { data: f.data(cancelamentoGratis.ate, { day: '2-digit', month: '2-digit' }), hora: f.hora(cancelamentoGratis.ate) }) })
+                : tCanc('gratisSempre')}
+            </p>
+          )}
         </div>
       </Link>
 

@@ -6,6 +6,7 @@ import { listarTimeline, ultimaDecisaoAdmin } from '@/lib/publicacao/server';
 import AvisoStatusPublicacao from '@/components/publicacao/AvisoStatusPublicacao';
 import TimelinePublicacao from '@/components/publicacao/TimelinePublicacao';
 import EditarRoteiroForm from './_components/EditarRoteiroForm';
+import { dadosCancelamentoRoteiro } from '@/lib/cancelamento/server';
 import { getTaxaEfetiva } from '@/lib/taxas';
 import {
   getDisponibilidadeDiasRoteiro, getFechamentosEmbarcacao, getOcupacaoRoteiro, getPedidosPendentesRoteiro,
@@ -85,12 +86,13 @@ export default async function EditarRoteiroPage({
   // Calendário de preço e disponibilidade: taxa do gestor dono, exceções do
   // roteiro, barco fechado, reservas (do roteiro e dos outros roteiros do
   // barco) e pedidos pendentes.
-  const [taxaPercent, disponibilidade, fechamentosBarco, ocupacao, pedidosPendentes] = await Promise.all([
+  const [taxaPercent, disponibilidade, fechamentosBarco, ocupacao, pedidosPendentes, cancelamento] = await Promise.all([
     getTaxaEfetiva(user.id),
     getDisponibilidadeDiasRoteiro(roteiro.id),
     getFechamentosEmbarcacao(roteiro.embarcacao_id),
     getOcupacaoRoteiro({ roteiroId: roteiro.id, embarcacaoId: roteiro.embarcacao_id }),
     getPedidosPendentesRoteiro(roteiro.id),
+    dadosCancelamentoRoteiro(user.id, roteiro.id),
   ]);
 
   const embarcacoesSelecionaveis = (embarcacoes ?? [])
@@ -137,6 +139,7 @@ export default async function EditarRoteiroPage({
 
       <EditarRoteiroForm
         usuarioId={user.id}
+        cancelamento={cancelamento}
         roteiro={{
           ...roteiro,
           estado_id: estadoId,

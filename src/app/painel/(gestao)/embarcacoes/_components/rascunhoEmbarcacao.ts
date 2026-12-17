@@ -5,6 +5,7 @@ import {
   type DocumentoRascunho, type ImagemRascunho,
 } from '@/lib/rascunhos/arquivos';
 import type { RascunhosEmbarcacao } from './EtapaDocumentacao';
+import type { ValorPolitica } from '@/components/painel/cancelamento/SeletorPolitica';
 
 /**
  * Rascunho automático do cadastro/edição de embarcação (SPEC §107.5) — o que entra no
@@ -12,7 +13,8 @@ import type { RascunhosEmbarcacao } from './EtapaDocumentacao';
  * `EditarEmbarcacaoForm`. Mudou o formato de `DadosRascunhoEmbarcacao`? Suba a versão.
  */
 
-export const VERSAO_RASCUNHO_EMBARCACAO = 1;
+// 2: etapa Cancelamento (política) — muda também os índices das etapas.
+export const VERSAO_RASCUNHO_EMBARCACAO = 2;
 
 export type DadosRascunhoEmbarcacao<F> = {
   form: F;
@@ -22,6 +24,8 @@ export type DadosRascunhoEmbarcacao<F> = {
   comodidades: string[];
   imagens: ImagemRascunho[];
   documentos: { inscricao: DocumentoRascunho | null; dpem: DocumentoRascunho | null };
+  /** Etapa Cancelamento (null = sem políticas cadastradas). */
+  politica: ValorPolitica | null;
   /** Cadastro novo: id gerado no 1º envio (pasta das fotos que já subiram). */
   novoId: string | null;
 };
@@ -34,6 +38,7 @@ type EstadoEmbarcacao<F> = {
   comodidades: string[];
   imagens: GaleriaItem[];
   documentos: RascunhosEmbarcacao;
+  politica?: ValorPolitica | null;
   novoId?: string | null;
 };
 
@@ -52,6 +57,7 @@ export function rascunhoDaEmbarcacao<F extends { nome: string }>(e: EstadoEmbarc
       inscricao: documentoParaRascunho(e.documentos.inscricao, arquivos),
       dpem: documentoParaRascunho(e.documentos.dpem, arquivos),
     },
+    politica: e.politica ?? null,
     novoId: e.novoId ?? null,
   };
   return { dados, arquivos, resumo: { titulo: e.form.nome.trim(), fotos: e.imagens.length } };
@@ -81,6 +87,7 @@ export function embarcacaoDoRascunho<F>(
     comodidades: so(d.comodidades, validos.comodidades),
     imagens: galeria.itens,
     documentos: { inscricao: inscricao.documento, dpem: dpem.documento },
+    politica: d.politica ?? null,
     novoId: d.novoId ?? null,
     perdidos: galeria.perdidas + Number(inscricao.perdido) + Number(dpem.perdido),
   };

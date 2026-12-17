@@ -43,6 +43,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: urlAbsoluta('/sobre'), changeFrequency: 'yearly', priority: 0.5 },
     { url: urlAbsoluta('/help'), changeFrequency: 'monthly', priority: 0.4 },
     { url: urlAbsoluta('/contact'), changeFrequency: 'yearly', priority: 0.4 },
+    { url: urlAbsoluta('/politica-de-cancelamento'), changeFrequency: 'monthly', priority: 0.4 },
     { url: urlAbsoluta('/terms'), changeFrequency: 'yearly', priority: 0.2 },
     { url: urlAbsoluta('/privacy'), changeFrequency: 'yearly', priority: 0.2 },
   ];

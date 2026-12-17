@@ -12,6 +12,7 @@ import {
   Landmark,
   MessageCircle,
   RotateCcw,
+  ShieldCheck,
   Star,
   TimerOff,
   UserRound,
@@ -48,6 +49,7 @@ export const VISUAL_NOTIFICACAO: Record<NotificacaoTipo, Visual> = {
   repasse_realizado: { icone: Landmark, cor: 'bg-emerald-50 text-emerald-600', rotulo: 'Repasse realizado' },
   equipe_convite: { icone: UsersRound, cor: 'bg-sky-50 text-sky-600', rotulo: 'Convite da equipe' },
   equipe_resposta: { icone: UsersRound, cor: 'bg-sky-50 text-sky-600', rotulo: 'Resposta da equipe' },
+  politica_cancelamento: { icone: ShieldCheck, cor: 'bg-marinho/10 text-marinho', rotulo: 'Política de cancelamento' },
 };
 
 export function visualNotificacao(tipo: string): Visual {

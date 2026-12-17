@@ -8,6 +8,7 @@ import { escolherInscricao, pendenciaInscricao } from '@/lib/documentos/aprovaca
 import AvisoStatusPublicacao from '@/components/publicacao/AvisoStatusPublicacao';
 import TimelinePublicacao from '@/components/publicacao/TimelinePublicacao';
 import EditarEmbarcacaoForm from './_components/EditarEmbarcacaoForm';
+import { dadosCancelamentoEmbarcacao } from '@/lib/cancelamento/server';
 
 export default async function EditarEmbarcacaoPage({
   params,
@@ -38,6 +39,7 @@ export default async function EditarEmbarcacaoPage({
     isAdmin,
     documentosAtivos,
     { data: perfil },
+    cancelamento,
   ] = await Promise.all([
     supabaseAdmin
       .from('embarcacao')
@@ -65,6 +67,7 @@ export default async function EditarEmbarcacaoPage({
     checkRoleInDb(user.id, ['admin']),
     documentosAtivosDe(user.id, { embarcacaoId: id }),
     supabaseAdmin.from('users').select('name').eq('id', user.id).maybeSingle(),
+    dadosCancelamentoEmbarcacao(id),
   ]);
 
   if (!emb) notFound();
@@ -136,6 +139,7 @@ export default async function EditarEmbarcacaoPage({
           atuais: { inscricao, dpem, outros: outrosDocumentos },
           proprietarioSugerido: perfil?.name?.trim() ?? '',
         }}
+        cancelamento={cancelamento}
       />
 
       <div className="mt-6 max-w-4xl">

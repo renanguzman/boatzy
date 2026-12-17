@@ -4,6 +4,7 @@ import { ClipboardCheck } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import EditarRoteiroForm from '@/app/painel/(gestao)/roteiros/[id]/editar/_components/EditarRoteiroForm';
+import { dadosCancelamentoRoteiro } from '@/lib/cancelamento/server';
 import { getTaxaEfetiva } from '@/lib/taxas';
 import {
   getDisponibilidadeDiasRoteiro, getFechamentosEmbarcacao, getOcupacaoRoteiro, getPedidosPendentesRoteiro,
@@ -78,12 +79,13 @@ export default async function AdminEditarRoteiroPage({
   // Calendário de preço e disponibilidade: taxa do gestor dono, exceções do
   // roteiro, barco fechado, reservas (do roteiro e dos outros roteiros do
   // barco) e pedidos pendentes.
-  const [taxaPercent, disponibilidade, fechamentosBarco, ocupacao, pedidosPendentes] = await Promise.all([
+  const [taxaPercent, disponibilidade, fechamentosBarco, ocupacao, pedidosPendentes, cancelamento] = await Promise.all([
     getTaxaEfetiva(roteiro.owner_id),
     getDisponibilidadeDiasRoteiro(roteiro.id),
     getFechamentosEmbarcacao(roteiro.embarcacao_id),
     getOcupacaoRoteiro({ roteiroId: roteiro.id, embarcacaoId: roteiro.embarcacao_id }),
     getPedidosPendentesRoteiro(roteiro.id),
+    dadosCancelamentoRoteiro(roteiro.owner_id, roteiro.id),
   ]);
 
   let estadoId: number | null = null;
@@ -127,6 +129,7 @@ export default async function AdminEditarRoteiroPage({
 
       <EditarRoteiroForm
         usuarioId={user.id}
+        cancelamento={cancelamento}
         roteiro={{
           ...roteiro,
           estado_id: estadoId,

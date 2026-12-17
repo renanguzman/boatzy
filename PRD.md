@@ -377,7 +377,7 @@ Fluxo de **solicitação** (sem pagamento nesta etapa). Detalhes técnicos: SPEC
 - **`cancelada`** — cancelamento feito pelo **cliente** (botão "Cancelar reserva" em `/minhas-reservas`, com confirmação), permitido enquanto a reserva está `pendente` ou `confirmada`. Difere de `recusada`, que é a negativa do gestor. Grava `cancelada_em`.
 - **`concluida`** — reserva `confirmada` cuja data já passou. Transição **automática (lazy)**: roda ao abrir `/minhas-reservas` e `/painel/agendamentos` (sem cron). É o gatilho para a avaliação do cliente (ver 6.7).
 - Painel: calendário e detalhe exibem os 5 status (Pendente = laranja, Confirmada = verde, Recusada = vermelho, Cancelada pelo cliente = cinza, Concluída = azul), com legenda atualizada.
-- Política formal de cancelamento (prazos/reembolso) fica para quando houver pagamento.
+- Política formal de cancelamento (prazos/reembolso): cadastro, atribuição e política congelada na reserva implementados em 17/12/2026 (§6.18); exibição, reembolso e remarcação nas próximas fases.
 
 #### ✅ Implementado — Agendamentos/Reservas no painel (gestor): calendário e lista
 
@@ -2053,6 +2053,88 @@ Ligado por `WHATSAPP_RESERVAS_ATIVO`, junto dos e-mails que já existem:
 - Criar e aprovar na Meta o template `boatzy_avaliacao_passeio_cliente` e conferir as credenciais e flags na Vercel
   (`RGCONTACT_*`, `WHATSAPP_RESERVAS_ATIVO`, `WHATSAPP_LEMBRETES_ATIVO`) e o job de 15 min no cron-job.org.
 
+### 6.18 Políticas de cancelamento — Fases A e B: cadastro, atribuição, política congelada e exibição (17/12/2026)
+
+Plano completo (produto, fases e decisões D1–D27) em `docs/planejamento-cancelamento.md`; técnico em SPEC §125 (Fase A)
+e §126 (Fase B).
+**Status:** Fases A e B implementadas. **Aplicar as migrations `20261217_politicas_cancelamento.sql` e
+`20261218_aceite_politica_reserva.sql` antes do deploy.** As fases C (cancelamento com reembolso), D (remarcação) e E
+(crédito, multa do dono, texto jurídico final) seguem pendentes — **nada muda em dinheiro**: reserva paga continua
+sendo cancelada pelo suporte, com o reembolso pela política gravada na reserva.
+
+**Políticas iniciais** (cadastro com título, regra e "descrição para o usuário do site"):
+
+| Política | Regra | Observação |
+|---|---|---|
+| Flexível | 100% até 24h antes · 50% com menos de 24h | Não comparecimento também recebe 50% (D6) |
+| **Moderada (padrão)** | 100% até 7 dias antes · 50% de 7 dias a 48h · 0% com menos de 48h · sem opção de crédito | Embarcações existentes e novas começam nela |
+| Rígida | 100% até 14 dias antes · 50% de 14 a 7 dias · 0% com menos de 7 dias | Embarcações a partir de 36 pés (conferido pela equipe) ou qualquer embarcação nas datas de pico |
+
+- **Arrependimento:** 100% de volta em até 24h após o pagamento, se faltarem pelo menos 48h para o passeio (Rígida:
+  7 dias). Configurável por política.
+- **Prazos contam do horário de saída** do passeio (Brasília). Por isso o **horário de saída passou a ser
+  obrigatório** no cadastro/edição do passeio (D13); passeios antigos sem horário contam a partir de 00h do dia.
+- **Crédito na plataforma** (D5): o campo existe (não mencionar / sem opção / com opção), mas o crédito em si é fase
+  futura.
+
+**Admin → CANCELAMENTO** (menu novo, com contador de conferências pendentes)
+- **Políticas:** criar e editar políticas com faixas de reembolso (até 6), arrependimento, comprimento mínimo,
+  "liberada nas datas de pico", crédito, nome em pt/en/es e **descrição para o usuário do site** em pt/en/es (começa
+  como a regra gerada; vazio em en/es mostra a regra no idioma). A **regra** é sempre gerada das faixas (D4), com
+  prévia nos três idiomas e **simulador** (data/hora do passeio, do pagamento e do cancelamento → percentual).
+- Toda mudança de regra, nome ou textos publica uma **versão nova** (imutável): vale só para as **reservas novas**, e os
+  gestores que usam a política recebem aviso no sino e por e-mail (D9). Histórico de versões na página da política.
+- Trocar a política padrão = marcar outra como padrão. **Desativar** pede a política substituta: embarcações e passeios
+  passam para ela e os gestores são avisados (D10). Desativada pode ser reativada.
+- **Calendário de pico:** períodos (nome, início, fim, ativo), sem sobreposição, até 60 dias cada; aviso quando o ano
+  passa de 20 dias de pico. Semeados: Réveillon 2026/2027 (28/12–03/01), Carnaval 2027 (06–10/02) e Semana Santa 2027
+  (25–28/03) — **datas sugeridas, revisar**.
+- **Conferências:** gestor que escolhe uma política com comprimento mínimo ainda não conferido gera um pedido; a equipe
+  confere no documento de inscrição e **aprova** (aplica a política) ou **recusa com motivo** (gestor avisado). O mesmo
+  card aparece na revisão da embarcação no admin. Mudar o comprimento derruba a conferência (a política com requisito
+  volta a ser pedido e a embarcação passa para a padrão até nova conferência).
+- Tudo registrado na auditoria do admin.
+
+**Painel do gestor**
+- **Embarcação** (novo e editar): etapa **Cancelamento** antes da Revisão — escolhe a política (com a descrição para o
+  usuário, selo "Padrão" e "a partir de 36 pés"), e opcionalmente "usar uma política mais rígida nas datas de pico"
+  (com as próximas datas). Mostra quantos passeios herdam a política e que a mudança vale só para reservas novas.
+- **Passeio** (novo e editar): etapa **Cancelamento** — "usar a da embarcação" (padrão) ou "política própria deste
+  passeio" (+ pico). No passeio, política com comprimento mínimo só com o comprimento da embarcação já conferido.
+- Revisão das duas telas mostra a política escolhida; o rascunho automático guarda a escolha.
+
+**Reserva**
+- Na solicitação, a reserva **congela a política** que vale para aquela data (do passeio, da embarcação, a de pico ou a
+  padrão), com as datas-limite de cada faixa já calculadas, o período de pico e a versão do texto jurídico
+  (Termos → identificador `politica_cancelamento`, quando publicado). No pagamento, grava até quando vale o
+  arrependimento. Mudanças posteriores na política não alteram reservas já feitas.
+
+**Fase B — onde o cliente e o gestor veem a política** (site em pt-BR, en-US e es)
+- **Busca:** selo "Cancelamento grátis" no card. Com data na busca, "Cancelamento grátis até dd/mm" e só enquanto o
+  prazo de 100% daquela data não passou; sem data, quando a política tem faixa de 100%.
+- **Anúncio do passeio:** frase no topo ("Cancelamento Moderada: reembolso integral até 7 dias antes do passeio · Ver
+  política"); na caixa de reserva, depois de escolher a data, "Cancelamento grátis até 13/12, 09:00" e, em data de
+  pico, "Data de pico (Réveillon): vale a política Rígida"; seção **Política de cancelamento** com o texto da política,
+  as faixas (com dia e hora depois de escolher a data), o arrependimento, as datas de pico do passeio, as regras que
+  valem em qualquer política (mau tempo/autoridade: reembolso integral ou remarcação; dono cancela: 100%; não
+  comparecimento: tolerância de 30 min; opcional não fornecido: devolvido) e o link para a política completa.
+- **Solicitação de reserva:** resumo da política da data com as datas-limite e **aceite obrigatório** ("Li e aceito a
+  política de cancelamento X desta reserva"). A reserva grava quando, de qual IP e navegador e qual versão foi
+  aceita (D14). Se a política mudar entre a tela e o envio, o cliente revê e aceita de novo.
+- **Pagamento** e **Minhas Reservas** (card e detalhe): a política gravada na reserva com as datas; no card, "Cancelamento
+  grátis até…" enquanto valer (faixa de 100% ou arrependimento); com a reserva paga, "Se cancelar agora: …" e como
+  cancelar (suporte). Comprovante mostra a política.
+- **Página pública `/politica-de-cancelamento`:** políticas ativas, como os prazos são contados, regras gerais, próximas
+  datas de pico, como cancelar e, quando publicado no admin (Termos → `politica_cancelamento`), o texto jurídico.
+  No rodapé e no sitemap. Central de Ajuda: resposta de cancelamento atualizada e pergunta nova sobre a política.
+- **E-mails:** solicitação recebida e pagamento aprovado (cliente, no idioma dele) e nova solicitação e reserva paga
+  (gestor) trazem a política com as datas; o do gestor mostra quanto fica com ele em cada faixa.
+- **Painel do gestor (reserva):** política da reserva, datas de cada faixa e quanto o gestor fica (percentual e valor)
+  se o cliente cancelar — base da D17 (retido proporcional), ainda a confirmar.
+- **Admin (reserva):** política congelada, prazos, início considerado, arrependimento e prova do aceite (data, IP,
+  navegador).
+- Fica para depois: bloquear texto próprio sobre cancelamento na descrição/regras/cortesias do anúncio.
+
 ## 7. Modelagem de Dados (Simplificada)
 
 ### users
@@ -2177,7 +2259,8 @@ equipe_membro_id
 
 - Embarcação só é aprovada (publicada) com o documento de inscrição (TIE, TIEM ou PRPM) em dia, conferido pelo admin; roteiro só aparece no site com ele e a embarcação aprovados (01/11/2026 — §6.14)
 - Apenas usuários com reserva concluída podem avaliar
-- Cancelamentos devem respeitar política definida
+- Cancelamentos devem respeitar a política congelada na reserva (§6.18; reembolso automático na Fase C)
+- Passeio precisa de horário de saída: os prazos de cancelamento contam a partir dele (17/12/2026)
 - Um usuário pode ter múltiplas reservas
 - Um barco pode ter múltiplas avaliações
 

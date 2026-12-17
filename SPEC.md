@@ -10831,3 +10831,207 @@ pagamento.valor = pedido.valor_total − pagamento.valor_desconto_pix + pagament
   fechando (débito = crédito) → demonstrativo e detalhe por pedido.
 - Estorno contábil (Fase 2): reverter também a conta 3.1.05.
 - Selo nos cards de busca/home: não incluído.
+
+## 125. Políticas de cancelamento — Fase A (17/12/2026)
+
+PRD §6.18. Plano e decisões (D1–D27) em `docs/planejamento-cancelamento.md`. Fase A = cadastro, atribuição, política
+efetiva e política congelada na reserva. **Não** há exibição ao cliente (Fase B), reembolso (Fase C) nem remarcação
+(Fase D). Sem a migration aplicada, as leituras devolvem vazio e tudo segue como antes (a reserva só grava a política
+quando há uma).
+
+### 125.1 Banco — migration `20261217_politicas_cancelamento.sql` (idempotente)
+
+- `politica_faixas_validas(jsonb) → boolean` (IMMUTABLE): array de 1–6 objetos `{antecedencia_horas int 0–8760,
+  percentual 0–100 (2 casas)}`, antecedência estritamente decrescente, percentual não crescente, última com 0h.
+- **`politica_cancelamento`**: `id`, `codigo` (único, `^[a-z0-9_]{2,40}$`, fixo), `nome`, `nome_en`, `nome_es`, `ordem`,
+  `ativa`, `padrao` (índice único parcial: uma só), `comprimento_minimo_pes numeric(5,2)`, `liberada_em_pico`,
+  `versao_vigente_id` (FK `politica_versao_vigente_fkey`), `criado_por/em`, `atualizado_por/em`. CHECK: padrão é ativa
+  e sem requisito.
+- **`politica_cancelamento_versao`** (imutável — trigger `politica_versao_imutavel` bloqueia UPDATE/DELETE):
+  `politica_id`, `numero` (único por política), `nome`, `faixas jsonb` (CHECK válidas), `arrependimento_horas` (0–168,
+  default 24), `arrependimento_antecedencia_horas` (default 48), `permite_credito boolean NULL` (null = não mencionado),
+  `descricao_regra`, `descricao_usuario` (10–1000), `descricao_usuario_en/es`, `publicada_em/por`.
+- Seed: Flexível (ordem 1, crédito null, antecedência do arrependimento 48h), **Moderada** (ordem 2, padrão, crédito
+  false), Rígida (ordem 3, 36 pés, liberada em pico, antecedência 168h). Regras idênticas à tabela do PRD.
+- **`periodo_pico`**: `nome`, `data_inicio`, `data_fim`, `ativo`, auditoria; CHECK fim ≥ início e ≤ 60 dias; EXCLUDE
+  gist `periodo_pico_sem_sobreposicao` (daterange `[]`) entre ativos. Seed de 3 períodos (revisar).
+- **`embarcacao`** + `politica_cancelamento_id` (NOT NULL, backfill com a padrão), `politica_pico_id`,
+  `politica_solicitada_id`, `politica_solicitada_em`, `comprimento_conferido_em`, `comprimento_conferido_por`.
+  Triggers: `embarcacao_politica_padrao_trg` (BEFORE INSERT: sem política → padrão) e
+  `embarcacao_comprimento_conferencia_trg` (BEFORE UPDATE OF comprimento/unidade: limpa a conferência; política atual
+  com requisito vira `politica_solicitada_id` e a embarcação passa para a padrão).
+- **`roteiro`** + `politica_cancelamento_id` (null = herda da embarcação), `politica_pico_id`; CHECK
+  `roteiro_politica_pico_coerente` (pico só com política própria).
+- **`reserva`** + `politica_versao_id`, `politica_prazos jsonb`, `inicio_passeio_em`, `periodo_pico_nome`,
+  `arrependimento_ate`, `politica_termo_id` (FK `termos_uso_plataforma`), `politica_aceita_em` (Fase B).
+  `politica_prazos = { faixas: [{antecedencia_horas, percentual, ate|null}], arrependimento: {horas,
+  antecedencia_horas}, permite_credito }`.
+- `notificacao_tipo_valido` + `'politica_cancelamento'`.
+- RPC **`salvar_politica_cancelamento(p_id, p_politica jsonb, p_regras jsonb, p_admin) → {id, versao_id, numero,
+  nova_versao}`**: cria/atualiza; nova versão só quando nome, regras ou textos mudam; marcar como padrão desmarca a
+  anterior na mesma transação. Erros: `faixas_invalidas`, `padrao_invalida`, `politica_nao_encontrada`,
+  `padrao_sem_substituta`, `desativar_pelo_fluxo`, `codigo_duplicado`.
+- RPC **`desativar_politica_cancelamento(p_id, p_substituta, p_admin) → uuid[]`** (gestores afetados): move embarcações e
+  passeios para a substituta (ativa, sem requisito); pico vai para a substituta se ela for liberada em pico, senão
+  NULL; pedidos pendentes dela caem. Erros: `politica_nao_encontrada`, `ja_inativa`, `padrao_nao_desativa`,
+  `substituta_invalida`, `substituta_com_requisito`.
+- RPCs: SECURITY DEFINER, EXECUTE só `service_role`. Tabelas novas: RLS + GRANTs (AGENTS.md), policies
+  `service_role_all` e `public_select`. Validada em PGlite (30 cenários).
+
+### 125.2 Regras puras — `src/lib/cancelamento/`
+
+- `regras.ts`: tipos (`Faixa`, `RegrasPolitica`, `VersaoPolitica`, `Politica`, `PeriodoPico`, `PrazosPolitica`,
+  `EmbarcacaoPolitica`, `PoliticaEfetiva`, `OpcaoPolitica`); `erroFaixas` (mesmas regras do banco), `faixasDeJson`,
+  `hhmm`, `horarioSaidaValido`, `inicioDoPasseio(data, horario)` (−03:00; sem horário = 00h), `calcularPrazos`,
+  `faixaNoInstante` (limite inclusivo), `cancelamentoGratisAte`, `calcularArrependimentoAte(pagoEm, inicio, arr)` =
+  min(pagoEm + horas, início − antecedência) ou null, `periodoPicoDaData`, `diasDePicoPorAno`, `situacaoRequisito`
+  (`livre|cumpre|falta_conferir|abaixo|sem_embarcacao`, via `comprimentoEmPes` de `src/lib/comprimento.ts`,
+  1 pé = 0,3048 m), `politicaPadrao`, **`resolverPoliticaEfetiva({passeio, embarcacao, politicas, periodos, dataISO})`**
+  (própria do passeio ?? da embarcação → na data de pico, a de pico escolhida → requisito/ativa, senão a da embarcação e
+  por fim a padrão, com `ajuste`), `opcoesDePolitica(politicas, embarcacao, {noPasseio})`, `politicasDePico`.
+- `descricao.ts`: `descricaoRegra(regras, idioma)` (pt-BR reproduz a tabela; en-US e es), `descricaoArrependimento`,
+  `textoAntecedencia` (dias quando ≥ 72h e múltiplo de 24), `nomePolitica`, `descricaoParaUsuario` (fallback para a
+  regra no idioma).
+- `server.ts` (server-only): `carregarPoliticas()` e `carregarPeriodosPico()` (React `cache`), `politicaEfetivaDoRoteiro`,
+  `termoPoliticaVigenteId`, **`snapshotPoliticaReserva(roteiroId, dataISO)`**, `prazosDeJson`, **`gravarArrependimento
+  (reservaId, pagoEm)`**, `usoDasPoliticas`, `contarConferenciasPendentes`, `dadosConferenciaEmbarcacao`,
+  `listarConferenciasPendentes`, **`aplicarPoliticaEmbarcacao(id, {politicaId, picoId})`** (requisito não conferido →
+  pedido; abaixo do mínimo → erro; manter a atual descarta pedido pendente), **`validarPoliticaRoteiro(embarcacaoId,
+  escolha|null, atual)`**, `dadosCancelamentoEmbarcacao(id|null)`, `dadosCancelamentoRoteiro(ownerId, roteiroId|null)`.
+
+### 125.3 Reserva e pagamento
+
+- `criarReserva` (`src/app/reservas/novo/actions.ts`): `snapshotPoliticaReserva(roteiroId, data)` espalhado no insert
+  (`politica_versao_id`, `politica_prazos`, `inicio_passeio_em`, `periodo_pico_nome`, `politica_termo_id`). Diárias:
+  vale a data de início (D15).
+- `confirmarPedidoPago` (`src/lib/pagamentos/pedidos.ts`): depois de confirmar a reserva, `gravarArrependimento
+  (reservaId, pagoEm)` → `reserva.arrependimento_ate` (nunca lança).
+- Termos: identificador fixo `politica_cancelamento` (`src/lib/termos/identificadores.ts`, público `todos`); a versão
+  publicada vai em `reserva.politica_termo_id`.
+
+### 125.4 Admin — `/administrator/cancelamento`
+
+- Menu **CANCELAMENTO** (`AdminSidebar`, ícone `CalendarX2`); `FilaAnalise` + `'conferencia_comprimento'` com contagem no
+  layout (`contarConferenciasPendentes`).
+- Rotas: `/` (cards das políticas com uso), `/nova`, `/[id]` (form + versões + `DesativarPolitica`), `/pico`
+  (`PeriodosPico`), `/conferencias` (`ConferenciaComprimentoCard` por pedido). Abas em `CancelamentoAbas`.
+- `PoliticaForm` (cliente): faixas em horas/dias, arrependimento, crédito tri-estado, requisito e pico, nomes e
+  descrições pt/en/es (sincronizadas com a regra até serem editadas), regra gerada nos 3 idiomas e simulador.
+  `ui.tsx` (SectionCard/Field/inputCls) sem estado, usado por páginas e formulários.
+- Actions (`cancelamento/actions.ts`, `exigirAdmin`): `salvarPolitica` (regra sempre gerada por `descricaoRegra`;
+  auditoria `politica_cancelamento.criar|atualizar`; nova versão em política existente → `after()`
+  `notificarPoliticaAlterada`), `desativarPolitica` (auditoria `.desativar`; `notificarPoliticaDesativada`),
+  `salvarPeriodoPico`/`excluirPeriodoPico` (auditoria `periodo_pico.*`; 23P01 = sobreposição),
+  `decidirConferenciaComprimento(embarcacaoId, aprovar, motivo?)` (guarda otimista em `politica_solicitada_id`;
+  auditoria `.conferencia_aprovada|recusada`; `notificarConferenciaComprimento`).
+- `ConferenciaComprimentoCard` (`src/components/administrator/`) também na revisão `/administrator/embarcacoes/[id]`.
+- Avisos (`src/lib/emails/politica-cancelamento.ts`): sino `tipo = 'politica_cancelamento'` (chave
+  `gestor:politica:…`, 23505 = já avisado) + e-mail (`montarEmailHtml`). `VISUAL_NOTIFICACAO` com ícone `ShieldCheck`.
+
+### 125.5 Painel do gestor
+
+- `SeletorPolitica` (`src/components/painel/cancelamento/`): modos `embarcacao` e `passeio` (`herdar`), opções de
+  `opcoesDePolitica`, política atual descontinuada continua selecionável, toggle de pico com próximas datas.
+  Exporta `ValorPolitica`, `DadosCancelamentoForm`, `DadosCancelamentoRoteiro`, `EmbarcacaoComPolitica`,
+  `resumoPolitica`, `avisoEscolha`, `valorInicialRoteiro`, `politicaDaEmbarcacao`.
+- Embarcação: `ETAPAS_EMBARCACAO` + `cancelamento` (índice 5; revisão 6); `revisaoEmbarcacao({politica})`;
+  rascunho v2 (`politica`). `EditarEmbarcacaoForm`/`NovaEmbarcacaoForm` recebem `cancelamento`; a conferência só vale
+  se o comprimento do form não mudou. Gravação: action `atualizarPoliticaCancelamento(embarcacaoId, escolha)`
+  (`[id]/editar/actions.ts`) chamada depois de gravar o comprimento (no novo, depois de criar). Admin usa o mesmo form.
+- Passeio: `ETAPAS_ROTEIRO` + `cancelamento` (índice 5; revisão 6); `revisaoRoteiro({politica})` e horário de saída
+  obrigatório no checklist; rascunho v2. Payload `politica?: {politicaId, picoId} | null` (null = herda; ausente = não
+  mexe) validado por `validarPoliticaRoteiro`. **`horario_saida` obrigatório** em `criarRoteiro`/`atualizarRoteiro`
+  (`horarioSaidaValido`, HH:MM 00:00–23:59) e no form (`required`). Sem constraint no banco: legados contam 00h.
+
+## 126. Políticas de cancelamento — Fase B: exibição (17/12/2026)
+
+PRD §6.18. Continua a §125: o cliente e o gestor passam a **ver** a política (site nos 3 idiomas, painel, admin e
+e-mails) e a solicitação exige o **aceite** da política (D14). Nada muda em dinheiro: cancelar reserva paga continua
+pelo suporte (Fase C).
+
+### 126.1 Banco — migration `20261218_aceite_politica_reserva.sql` (idempotente)
+
+- `reserva` + `politica_aceite_ip inet`, `politica_aceite_user_agent text` (prova do aceite, capturada no servidor).
+  `politica_aceita_em` (Fase A) passa a ser gravada. Só colunas novas: sem GRANT. **Aplicar antes do deploy** — o
+  insert de `criarReserva` grava as colunas novas sempre que o passeio tem política.
+
+### 126.2 Módulo puro — `src/lib/cancelamento/publico.ts`
+
+- `PoliticaExibicao` (`versaoId`, `codigo`, `nome`/`descricao`/`regra`/`textoArrependimento` já no idioma, `faixas`,
+  `arrependimento`, `permite_credito`) e `politicaExibicao(politica, idioma)`.
+- `PoliticaPasseioPublica = { base, pico|null, periodosPico (de hoje em diante, só com pico), horarioSaida 'HH:MM'|null }`
+  e `montarPoliticaPublica({base, pico, periodos, horarioSaida, idioma, hoje})`.
+- `politicaNaData(p, data)` (a de pico se a data cair num período), **`prazosNaData(p, data)`** → `{politica, periodo,
+  inicio, prazos, gratis}` com `inicioDoPasseio` + `calcularPrazos` (mesma conta que congela a reserva),
+  `cancelamentoGratisDisponivel(p, data|null, agora)` (selo da busca), `antecedenciaReembolsoIntegral`.
+- `PoliticaReservaPublica` (política congelada pronta para exibir: `nome`, `descricao`, `prazos`, `inicio`,
+  `periodoPico`, `arrependimentoAte`, `aceitaEm`), `reembolsoAgora(p, agora)` (arrependimento = 100%; limite
+  inclusivo), `gratisAteReserva(p, agora)` (o mais tarde entre a faixa de 100% e o arrependimento; null = passou).
+- `rotulosFaixas(faixas, t, quando, antecedencia)` ("Até 13/12, 09:00" · "De … a …" · "Depois de …" com datas;
+  "Até 7 dias antes" · "De 7 dias a 48h antes" · "Com menos de 48h de antecedência" sem data) e
+  `rotuloReembolso(p, t, numero)` — usados na tela, nos e-mails e no painel/admin.
+- `regras.ts` + `politicaDePicoDoPasseio(passeio, embarcacao, politicas)` (agora usada por `resolverPoliticaEfetiva`).
+
+### 126.3 Servidor — `src/lib/cancelamento/server.ts`
+
+- `politicaPublicaDoRoteiro(roteiroId, idioma)` e `politicasPublicasDosRoteiros(ids, idioma)` (busca, uma leitura).
+- `COLUNAS_POLITICA_RESERVA` (string para o `select`), `LinhaPoliticaReserva`, **`politicasDasReservas(reservas,
+  idioma)`** (versões numa leitura, embed `politica_cancelamento_versao_politica_id_fkey` para o nome traduzido) e
+  `politicaDaReserva(reserva, idioma)`.
+- `evidenciasAceitePolitica()` → `{politica_aceita_em, politica_aceite_ip (x-forwarded-for, isIP),
+  politica_aceite_user_agent}`.
+
+### 126.4 Solicitação — aceite obrigatório (D14)
+
+- `CriarReservaInput.aceitePolitica?: { versaoId }`. Em `criarReserva`, o snapshot é calculado antes do cupom; com
+  política: sem aceite → `aceiteCodigo: 'politica_ausente'` (`ErrosReserva.aceitePolitica`); versão diferente da
+  vigente para a data → `'politica_mudou'` (`ErrosReserva.politicaMudou`). Insert: snapshot + evidências.
+- `/reservas/novo`: a página carrega `politicaPublicaDoRoteiro`; `ConfirmarReserva` calcula `prazosNaData` e mostra
+  `AceitePoliticaCancelamento` (nome, texto, aviso de pico, faixas com datas, horário de referência, arrependimento,
+  regras gerais, checkbox "Li e aceito…" com link para a política completa). Botão de envio desabilitado sem o aceite;
+  `politica_mudou` desmarca e faz `router.refresh()`.
+
+### 126.5 Site
+
+- Mensagens: `messages/{pt-BR,en-US,es}/cancelamento.json` (namespace `Cancelamento`, registrado nos 3 `index.ts`).
+- Componentes: `src/components/cancelamento/FaixasCancelamento.tsx` (cliente; `useQuandoPrazo`) e
+  `ResumoPoliticaReserva.tsx` (cliente; `mostrarAgora`, `mostrarComoCancelar`).
+- `/roteiros/[id]`: a página passa `politicaCancelamento` a `RoteiroDetalheView` (prop opcional — a prévia do painel
+  não passa). `PoliticaCancelamento.tsx`: `TopoPoliticaCancelamento` (depois das especificações, âncora
+  `#politica-cancelamento`), `PoliticaCancelamentoSecao` (antes das avaliações; usa `useDataReserva` — com data, faixas
+  com dia e hora; sem data, relativas; aviso/datas de pico; regras gerais; link) e `LinhaCancelamentoGratis` no
+  `BookingCard` (depois de escolher a data: "Cancelamento grátis até…", "a qualquer momento", "já passou" ou "não tem";
+  aviso de pico).
+- Busca (`/buscar`): `politicasPublicasDosRoteiros` + `cancelamentoGratisDisponivel` (data do preço com flex, senão a
+  data da busca) → prop `cancelamentoGratis?: {ate}|null` do `RoteiroCard` ("Cancelamento grátis" / "… até dd/mm").
+  Outros usos do card não passam a prop.
+- `/reservas/[id]/pagar`: `ResumoPoliticaReserva` abaixo do resumo (com "se cancelar agora" e "como cancelar" só com o
+  pedido pago).
+- `/minhas-reservas`: `SELECT_CARTAO` + colunas da política; `gratisAteReserva` nas próximas → prop
+  `cancelamentoGratis` do `CartaoReserva`. Detalhe: `ResumoPoliticaReserva` (pendente/aguardando/confirmada) e
+  "Política de cancelamento: X" no comprovante.
+- **`/politica-de-cancelamento`** (dinâmica): políticas ativas (`politicaExibicao` + faixas relativas +
+  arrependimento + selo de pico), regras gerais, próximos períodos de pico, como cancelar e, se publicado, o texto
+  jurídico (Termos → `politica_cancelamento`, `TermoMarkdown`). `CabecalhoLegal` com a data da versão mais recente.
+  Sitemap (`monthly`, 0.4), rodapé (Suporte → "Política de cancelamento", `Footer.politicaCancelamento`).
+- Central de Ajuda: `Ajuda.faq.cancelar` reescrita (reserva paga → suporte, reembolso pela política aceita) e nova
+  `Ajuda.faq.politicaCancelamento`; tags `<politica>` e `<contato>` em `FaqContent`. Home: `cancelamento.descricao`.
+
+### 126.6 E-mails
+
+- `src/lib/emails/politica-reserva.ts` → `politicaEmailDaReserva(reservaId, idioma, {gestor})` = `{bloco, nota}` (null
+  sem política; nunca lança). Cliente: faixas com datas no idioma; gestor (pt-BR): "Cliente recebe X% · você fica com
+  Y%". Nota: arrependimento (data, se já gravada) + pico.
+- `montarEmailHtml` + `aposBlocos?: string[]` (parágrafos pequenos depois dos blocos). `montarHtml` dos e-mails de
+  pagamento + `politica?`.
+- Com o bloco: `emailSolicitacaoRecebida` (cliente), `notificarGestorNovaSolicitacao` (gestor),
+  `emailPagamentoConfirmado` (cliente, só reserva) e `emailReservaPaga` (gestor, só reserva).
+
+### 126.7 Painel e admin
+
+- `/painel/agendamentos/[id]`: `PoliticaReservaGestor` (`src/components/painel/cancelamento/`, servidor) na lateral,
+  para pendente/aguardando/confirmada: faixas com datas e, em cada uma, quanto fica com o gestor (percentual e valor
+  sobre `pedido.valor_itens`, ou preço × multiplicador + opcionais sem pedido) — D17 ainda pendente (recomendação:
+  retido proporcional); arrependimento, regras gerais e "mudanças valem só para reservas novas".
+- `/administrator/reservas/[id]`: cartão "Política de cancelamento" (faixas com data, início considerado,
+  arrependimento, aceite, IP e navegador — lidos à parte para não quebrar sem a migration 20261218).

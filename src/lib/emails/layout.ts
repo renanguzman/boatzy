@@ -42,6 +42,8 @@ export function montarEmailHtml(input: {
   botao?: { texto: string; url: string };
   /** Texto pequeno logo abaixo do botão (ex.: "Responda em até…"). HTML já escapado. */
   aposBotao?: string;
+  /** Parágrafos pequenos logo depois dos blocos (ex.: nota da política de cancelamento). HTML já escapado. */
+  aposBlocos?: string[];
   rodape: string;
   /** Saudação em outro idioma (texto puro), ex.: (nome) => `Hi, ${nome}!`. Padrão "Olá, Nome!". */
   saudacao?: (primeiroNome: string) => string;
@@ -95,6 +97,7 @@ export function montarEmailHtml(input: {
           <h1 style="margin:0 0 8px;color:#0E2F4F;font-size:18px;">${saudacao}</h1>
           ${input.paragrafos.map((p) => `<p style="margin:0 0 16px;color:#475569;font-size:14px;line-height:1.5;">${p}</p>`).join('')}
           ${blocos}
+          ${(input.aposBlocos ?? []).map((p) => `<p style="margin:-8px 0 20px;color:#64748b;font-size:12px;line-height:1.5;">${p}</p>`).join('')}
           ${botao}
           ${aposBotao}
         </td></tr>

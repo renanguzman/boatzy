@@ -24,6 +24,7 @@ import {
   Users,
   UserCheck,
   Handshake,
+  CalendarX2,
   X,
 } from 'lucide-react';
 import clsx from 'clsx';
@@ -41,6 +42,7 @@ const navItems = [
   { href: '/administrator/parceiros', label: 'PARCEIROS', icon: Handshake, exact: false },
   { href: '/administrator/publicidade', label: 'PUBLICIDADE', icon: Megaphone, exact: false },
   { href: '/administrator/taxas', label: 'TAXAS', icon: Percent, exact: false },
+  { href: '/administrator/cancelamento', label: 'CANCELAMENTO', icon: CalendarX2, exact: false },
   { href: '/administrator/reservas', label: 'RESERVAS', icon: CalendarCheck, exact: false },
   { href: '/administrator/pedidos', label: 'PEDIDOS', icon: Receipt, exact: false },
   { href: '/administrator/financeiro', label: 'FINANCEIRO', icon: Wallet, exact: false },
@@ -50,7 +52,7 @@ const navItems = [
   { href: '/administrator/configuracoes', label: 'CONFIGURAÇÕES', icon: Settings, exact: false },
 ];
 
-export type FilaAnalise = 'embarcacao' | 'roteiro' | 'anuncio_venda' | 'solicitacao_gestor' | 'operador_perfil';
+export type FilaAnalise = 'embarcacao' | 'roteiro' | 'anuncio_venda' | 'solicitacao_gestor' | 'operador_perfil' | 'conferencia_comprimento';
 
 /** Itens com fila de análise (pipeline de aprovação e pedidos de gestor) — contador ao lado do rótulo. */
 const PENDENTES_POR_HREF: Record<string, FilaAnalise> = {
@@ -59,6 +61,7 @@ const PENDENTES_POR_HREF: Record<string, FilaAnalise> = {
   '/administrator/embarcacoes': 'embarcacao',
   '/administrator/roteiros': 'roteiro',
   '/administrator/vendas': 'anuncio_venda',
+  '/administrator/cancelamento': 'conferencia_comprimento',
 };
 
 export default function AdminSidebar({ pendentes, aberto = false, onFechar }: {

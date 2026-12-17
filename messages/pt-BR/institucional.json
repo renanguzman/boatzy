@@ -128,7 +128,11 @@
       },
       "cancelar": {
         "pergunta": "Posso cancelar uma reserva depois de solicitá-la?",
-        "resposta": "Sim. Em <reservas>Minhas Reservas</reservas> você encontra o botão \"Cancelar reserva\", disponível enquanto ela estiver <b>Pendente</b> ou <b>Aguardando pagamento</b> (nenhum valor é cobrado). Para cancelar uma reserva já paga, fale com o proprietário pelo chat — a política de prazos e reembolso será divulgada nos Termos de Uso."
+        "resposta": "Sim. Em <reservas>Minhas Reservas</reservas> você encontra o botão \"Cancelar reserva\", disponível enquanto ela estiver <b>Pendente</b> ou <b>Aguardando pagamento</b> (nenhum valor é cobrado). Para cancelar uma reserva já paga, fale com o suporte pela <contato>página de contato</contato>: o reembolso segue a <politica>política de cancelamento</politica> aceita na reserva, com os prazos que aparecem em Minhas Reservas."
+      },
+      "politicaCancelamento": {
+        "pergunta": "Como funciona a política de cancelamento?",
+        "resposta": "Cada passeio tem uma política de cancelamento (por exemplo, Flexível, Moderada ou Rígida), escolhida pelo dono e mostrada no anúncio, com os prazos de reembolso contados a partir do horário de saída. Ao solicitar a reserva, você aceita a política, que fica gravada nela: mudanças posteriores não afetam a sua reserva. Com mau tempo ou proibição da autoridade marítima, você escolhe entre reembolso integral e remarcação; se o dono cancelar, você recebe 100%. Veja os detalhes na <politica>política de cancelamento</politica>."
       },
       "status": {
         "pergunta": "O que significam os status das reservas?",

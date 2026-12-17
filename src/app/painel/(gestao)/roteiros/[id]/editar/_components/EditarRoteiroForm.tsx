@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo, useTransition, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  Info, ClipboardCheck, MapPin, ImageIcon, DollarSign,
+  Info, ClipboardCheck, MapPin, ImageIcon, DollarSign, CalendarX2,
   Loader2, AlertCircle, CheckCircle,
   Plus, ChevronDown, ChevronUp, Trash2, BookOpen, Gift,
 } from 'lucide-react';
@@ -18,6 +18,10 @@ import {
   salvarParadasRoteiro,
   type AtualizarRoteiroPayload,
 } from '../actions';
+import SeletorPolitica, {
+  avisoEscolha, politicaDaEmbarcacao, resumoPolitica, valorInicialRoteiro,
+  type DadosCancelamentoRoteiro, type ValorPolitica,
+} from '@/components/painel/cancelamento/SeletorPolitica';
 import {
   salvarImagemRoteiro,
   getMunicipiosByEstado,
@@ -158,6 +162,8 @@ type Props = {
   roteirosParaCopiar?: RoteiroCopiavel[];
   /** Usuário logado — chave do rascunho automático neste aparelho (SPEC §107). Sem ele, desligado. */
   usuarioId?: string;
+  /** Etapa Cancelamento (SPEC §125). null/ausente = sem políticas cadastradas (etapa só informa). */
+  cancelamento?: DadosCancelamentoRoteiro | null;
 };
 
 // ─── Helpers de UI ────────────────────────────────────────────────────────────
@@ -199,7 +205,10 @@ function Field({ label, required, hint, children }: {
 
 // ─── Componente principal ─────────────────────────────────────────────────────
 
-export default function EditarRoteiroForm({ roteiro, estados, municipiosIniciais, embarcacoes, catalogo: catalogoInicial, catalogoIniciais, disponibilidadeInicial, fechamentosBarcoIniciais, paradasIniciais, voltarHref = '/painel/roteiros', avisarNovaAnalise = false, taxaPercent, ocupacaoInicial, pedidosPendentes, roteirosParaCopiar = [], usuarioId }: Props) {
+export default function EditarRoteiroForm({ roteiro, estados, municipiosIniciais, embarcacoes, catalogo: catalogoInicial, catalogoIniciais, disponibilidadeInicial, fechamentosBarcoIniciais, paradasIniciais, voltarHref = '/painel/roteiros', avisarNovaAnalise = false, taxaPercent, ocupacaoInicial, pedidosPendentes, roteirosParaCopiar = [],
+  usuarioId,
+  cancelamento,
+}: Props) {
   const router = useRouter();
   const [, startTransition] = useTransition();
   const numeroInputRef = useRef<HTMLInputElement>(null);
@@ -310,6 +319,9 @@ export default function EditarRoteiroForm({ roteiro, estados, municipiosIniciais
   const [novaParada, setNovaParada] = useState('');
 
   // Imagens (salvas + novas, na ordem da galeria)
+  // ── Política de cancelamento (SPEC §125): própria ou a da embarcação ───────
+  const [politica, setPolitica] = useState<ValorPolitica | null>(() => valorInicialRoteiro(cancelamento));
+
   const [imagens, setImagens] = useState<GaleriaItem[]>(
     () => itensDeImagensSalvas(roteiro.roteiro_imagens),
   );
@@ -333,7 +345,7 @@ export default function EditarRoteiroForm({ roteiro, estados, municipiosIniciais
     ...rascunhoDoRoteiro({
       form, cortesias, paradas, novaParada, regrasNovas: novasRegras,
       regrasExcluir: regrasExistentes.filter(r => r.markedForDelete).map(r => r.id),
-      ajustes, diasOperacao, janelaMeses, diasRoteiro, agendaBarco, itensCatalogo, imagens,
+      ajustes, diasOperacao, janelaMeses, diasRoteiro, agendaBarco, itensCatalogo, imagens, politica,
     }),
     etapa: { atual: etapas.atual, visitadas: etapas.visitadas },
     aplicar: (dados, arquivos, etapa) => {
@@ -353,6 +365,7 @@ export default function EditarRoteiroForm({ roteiro, estados, municipiosIniciais
       setDiasRoteiro(r.diasRoteiro);
       setItensCatalogo(r.itensCatalogo);
       setImagens(r.imagens);
+      if (r.politica && cancelamento) setPolitica(r.politica);
       // Barco fechado: aplica a diferença agora (agenda já carregada) ou quando carregar.
       const f = r.fechamentosBarco;
       if (f && agendaBarco.embarcacaoId === f.embarcacaoId) {
@@ -385,6 +398,16 @@ export default function EditarRoteiroForm({ roteiro, estados, municipiosIniciais
   const revisao = revisaoRoteiro({
     form, embarcacoes, estados, municipios, paradas, imagens, agenda: agendaPreview,
     totalAdicionais: itensCatalogo.length,
+    politica: cancelamento && politica
+      ? {
+          resumo: resumoPolitica(cancelamento.politicas, politica, politicaDaEmbarcacao(cancelamento, form.embarcacao_id)),
+          aviso: avisoEscolha(
+            cancelamento.politicas, politica,
+            cancelamento.embarcacoes.find(e => e.id === form.embarcacao_id) ?? null,
+            'passeio', cancelamento.atual.politicaId,
+          ),
+        }
+      : null,
     ir: etapas.ir,
   });
 
@@ -614,6 +637,16 @@ export default function EditarRoteiroForm({ roteiro, estados, municipiosIniciais
       etapas.ir(ETAPA_ROT.informacoes);
       return;
     }
+    if (!form.horario_saida) {
+      setFeedback({ type: 'error', msg: 'Informe o horário de saída do passeio — os prazos de cancelamento contam a partir dele.' });
+      etapas.ir(ETAPA_ROT.informacoes);
+      return;
+    }
+    if (cancelamento && politica && !politica.herdar && !politica.politicaId) {
+      setFeedback({ type: 'error', msg: 'Escolha a política de cancelamento do passeio ou use a da embarcação.' });
+      etapas.ir(ETAPA_ROT.cancelamento);
+      return;
+    }
     if (imagens.length === 0) {
       setFeedback({ type: 'error', msg: MENSAGEM_SEM_FOTOS });
       etapas.ir(ETAPA_ROT.fotos);
@@ -659,6 +692,9 @@ export default function EditarRoteiroForm({ roteiro, estados, municipiosIniciais
       disponibilidade_dias_semana: diasOperacao,
       janela_reserva_meses: janelaMeses,
       horario_saida:       form.horario_saida,
+      ...(cancelamento && politica
+        ? { politica: politica.herdar ? null : { politicaId: politica.politicaId, picoId: politica.picoId } }
+        : {}),
     });
 
     if (!result.ok) {
@@ -824,8 +860,8 @@ export default function EditarRoteiroForm({ roteiro, estados, municipiosIniciais
               value={form.quantidade_pessoas}
               onChange={e => setField('quantidade_pessoas', e.target.value)} />
           </Field>
-          <Field label="Horário de Saída" hint="Horário de partida do passeio (opcional).">
-            <input className={inputCls} type="time"
+          <Field label="Horário de saída" required hint="Os prazos de cancelamento contam a partir deste horário.">
+            <input className={inputCls} type="time" required
               value={form.horario_saida}
               onChange={e => setField('horario_saida', e.target.value)} />
           </Field>
@@ -1075,7 +1111,32 @@ export default function EditarRoteiroForm({ roteiro, estados, municipiosIniciais
 
       </div>
 
-      {/* ── 7. Revisão ───────────────────────────────────────────────────── */}
+      {/* ── 7. Política de cancelamento (SPEC §125) ───────────────────────── */}
+      <div hidden={etapas.atual !== ETAPA_ROT.cancelamento} className="space-y-6">
+        <SectionCard icon={CalendarX2} title="Política de cancelamento">
+          {cancelamento && politica ? (
+            <>
+              <p className="mb-4 text-sm text-slate-600">
+                Por padrão, o passeio segue a política da embarcação. Se quiser, escolha uma política só para este passeio.
+              </p>
+              <SeletorPolitica
+                politicas={cancelamento.politicas}
+                periodos={cancelamento.periodos}
+                modo="passeio"
+                valor={politica}
+                onChange={setPolitica}
+                embarcacao={form.embarcacao_id ? cancelamento.embarcacoes.find(e => e.id === form.embarcacao_id) ?? null : null}
+                politicaAtualId={cancelamento.atual.politicaId}
+                daEmbarcacao={politicaDaEmbarcacao(cancelamento, form.embarcacao_id)}
+              />
+            </>
+          ) : (
+            <p className="text-sm text-slate-600">As políticas de cancelamento ainda não estão disponíveis.</p>
+          )}
+        </SectionCard>
+      </div>
+
+      {/* ── 8. Revisão ───────────────────────────────────────────────────── */}
       <div hidden={etapas.atual !== ETAPA_ROT.revisao} className="space-y-6">
         <SectionCard icon={ClipboardCheck} title="Revisão">
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 sm:gap-6">

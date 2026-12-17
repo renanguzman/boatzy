@@ -8,6 +8,8 @@ import { checkRoleInDb } from '@/lib/roles';
 import { buildKeyFromUrl, deleteFromR2 } from '@/lib/r2';
 import { duracaoParaHoras, duracaoTexto, type DuracaoUnidade } from '@/lib/duracao';
 import { normalizarTituloImagem } from '@/lib/galeria';
+import { horarioSaidaValido } from '@/lib/cancelamento/regras';
+import { validarPoliticaRoteiro, type EscolhaPolitica } from '@/lib/cancelamento/server';
 import { verificarEdicaoSensivel } from '@/lib/publicacao/server';
 
 // ─── Tipos ───────────────────────────────────────────────────────────────────
@@ -41,8 +43,13 @@ export type AtualizarRoteiroPayload = {
   disponibilidade_dias_semana: number[];
   /** Até quantos meses à frente o cliente pode reservar (3, 6, 9 ou 12). */
   janela_reserva_meses: number;
-  /** Horário de saída no formato HH:MM (24h). Vazio = não informado. */
+  /** Horário de saída no formato HH:MM (24h). Obrigatório: os prazos de cancelamento contam dele (D13). */
   horario_saida: string;
+  /**
+   * Política de cancelamento própria do passeio (SPEC §125): null = usa a da embarcação;
+   * ausente = não mexe (sem políticas cadastradas).
+   */
+  politica?: EscolhaPolitica | null;
 };
 
 type ActionResult = { ok: boolean; error?: string };
@@ -95,6 +102,20 @@ export async function atualizarRoteiro(
   if (payload.preco_diaria_ativo && !payload.preco_diaria_valor) {
     return { ok: false, error: 'Informe o valor da diária no modelo "Por Diária".' };
   }
+  const horarioSaida = horarioSaidaValido(payload.horario_saida);
+  if (!horarioSaida) return { ok: false, error: 'Informe o horário de saída do passeio — os prazos de cancelamento contam a partir dele.' };
+
+  // Política de cancelamento própria (opcional): validada contra a embarcação escolhida. Manter a
+  // atual (mesmo descontinuada) é permitido; só reservas novas usam a mudança.
+  let politicaValores = {};
+  if (payload.politica !== undefined) {
+    const { data: atual } = await supabaseAdmin.from('roteiro').select('politica_cancelamento_id').eq('id', roteiroId).maybeSingle();
+    const v = await validarPoliticaRoteiro(payload.embarcacao_id || null, payload.politica, {
+      politicaId: atual?.politica_cancelamento_id ?? null,
+    });
+    if (!v.ok) return { ok: false, error: v.error };
+    politicaValores = v.valores;
+  }
 
   // O rótulo exibido é derivado do par (valor, unidade) — nunca digitado à mão,
   // para que texto e número nunca divirjam.
@@ -128,7 +149,8 @@ export async function atualizarRoteiro(
       disponibilidade_dias_semana:
         payload.disponibilidade_dias_semana.length > 0 ? payload.disponibilidade_dias_semana : null,
       janela_reserva_meses: janelaValida(payload.janela_reserva_meses),
-      horario_saida:      payload.horario_saida.trim() || null,
+      horario_saida:      horarioSaida,
+      ...politicaValores,
     })
     .eq('id', roteiroId);
 

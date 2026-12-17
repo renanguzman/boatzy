@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import NovaEmbarcacaoForm from './_components/NovaEmbarcacaoForm';
+import { dadosCancelamentoEmbarcacao } from '@/lib/cancelamento/server';
 
 export default async function NovaEmbarcacaoPage() {
   const supabase = await createClient();
@@ -16,6 +17,7 @@ export default async function NovaEmbarcacaoPage() {
     { data: acessorios },
     { data: outrasEmbarcacoes },
     { data: perfil },
+    cancelamento,
   ] = await Promise.all([
     supabaseAdmin.from('embarcacao_tipo').select('id, nome').order('nome'),
     supabaseAdmin.from('estados').select('id, uf, nome').order('nome'),
@@ -24,6 +26,7 @@ export default async function NovaEmbarcacaoPage() {
     supabaseAdmin.from('acessorios').select('id, nome').order('nome'),
     supabaseAdmin.from('embarcacao').select('id, nome').eq('owner_id', user.id).order('nome'),
     supabaseAdmin.from('users').select('name').eq('id', user.id).maybeSingle(),
+    dadosCancelamentoEmbarcacao(null),
   ]);
 
   return (
@@ -44,6 +47,7 @@ export default async function NovaEmbarcacaoPage() {
         acessorios={acessorios ?? []}
         embarcacoesParaCopiar={outrasEmbarcacoes ?? []}
         proprietarioSugerido={perfil?.name?.trim() ?? ''}
+        cancelamento={cancelamento}
       />
     </div>
   );

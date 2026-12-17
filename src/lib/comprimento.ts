@@ -31,3 +31,21 @@ export function formatarComprimento(
   if (unidade === 'pes') return `${num} ${n === 1 ? 'pé' : 'pés'}`;
   return `${num} m`;
 }
+
+/** 1 pé = 0,3048 m. */
+export const METROS_POR_PE = 0.3048;
+
+/**
+ * Comprimento em pés, arredondado a 1 casa (10,97 m → 36,0 pés), para comparar com requisitos em
+ * pés — ex.: a política Rígida exige 36 pés (SPEC §125). null se vazio/inválido.
+ */
+export function comprimentoEmPes(
+  valor: number | string | null | undefined,
+  unidade: ComprimentoUnidade | string | null | undefined,
+): number | null {
+  if (valor == null || valor === '') return null;
+  const n = Number(valor);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  const pes = unidade === 'pes' ? n : n / METROS_POR_PE;
+  return Math.round(pes * 10) / 10;
+}

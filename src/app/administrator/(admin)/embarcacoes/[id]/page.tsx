@@ -7,6 +7,8 @@ import StatusPublicacaoBadge from '@/components/publicacao/StatusPublicacaoBadge
 import PainelDecisaoAdmin from '@/components/publicacao/PainelDecisaoAdmin';
 import TimelinePublicacao from '@/components/publicacao/TimelinePublicacao';
 import PerfilOperadorAdmin from '@/components/administrator/PerfilOperadorAdmin';
+import ConferenciaComprimentoCard from '@/components/administrator/ConferenciaComprimentoCard';
+import { dadosConferenciaEmbarcacao } from '@/lib/cancelamento/server';
 import {
   CabecalhoRevisao, CamposAlteradosCard, DadosRevisao, GaleriaRevisao, SecaoRevisao,
 } from '@/components/publicacao/RevisaoAdmin';
@@ -44,12 +46,13 @@ export default async function AdminRevisaoEmbarcacaoPage({ params }: { params: P
 
   if (!emb) notFound();
 
-  const [{ data: gestor }, campos, timeline, documentacao, inscricao] = await Promise.all([
+  const [{ data: gestor }, campos, timeline, documentacao, inscricao, conferencia] = await Promise.all([
     supabaseAdmin.from('users').select('name, email').eq('id', emb.owner_id).maybeSingle(),
     camposAlteradosDesdeAprovacao('embarcacao', id),
     listarTimeline('embarcacao', id, { incluirInterna: true }),
     documentacaoDaEmbarcacao(id, emb.owner_id),
     inscricaoDaEmbarcacao(id),
+    dadosConferenciaEmbarcacao(id),
   ]);
 
   const tipo = emb.embarcacao_tipo as unknown as { nome: string } | null;
@@ -116,6 +119,8 @@ export default async function AdminRevisaoEmbarcacaoPage({ params }: { params: P
 
         <div className="space-y-6 xl:col-span-2">
           <PainelDecisaoAdmin entidade="embarcacao" id={id} status={emb.status} inscricao={inscricao} />
+          {/* Política de cancelamento: conferência do comprimento pedida pelo gestor (SPEC §125). */}
+          {conferencia && <ConferenciaComprimentoCard dados={conferencia} />}
           <PerfilOperadorAdmin ownerId={emb.owner_id} />
           <TimelinePublicacao eventos={timeline} />
         </div>
