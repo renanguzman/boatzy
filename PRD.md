@@ -377,7 +377,7 @@ Fluxo de **solicitação** (sem pagamento nesta etapa). Detalhes técnicos: SPEC
 - **`cancelada`** — cancelamento feito pelo **cliente** (botão "Cancelar reserva" em `/minhas-reservas`, com confirmação), permitido enquanto a reserva está `pendente` ou `confirmada`. Difere de `recusada`, que é a negativa do gestor. Grava `cancelada_em`.
 - **`concluida`** — reserva `confirmada` cuja data já passou. Transição **automática (lazy)**: roda ao abrir `/minhas-reservas` e `/painel/agendamentos` (sem cron). É o gatilho para a avaliação do cliente (ver 6.7).
 - Painel: calendário e detalhe exibem os 5 status (Pendente = laranja, Confirmada = verde, Recusada = vermelho, Cancelada pelo cliente = cinza, Concluída = azul), com legenda atualizada.
-- Política formal de cancelamento (prazos/reembolso): cadastro, atribuição e política congelada na reserva implementados em 17/12/2026 (§6.18); exibição, reembolso e remarcação nas próximas fases.
+- Política formal de cancelamento (prazos/reembolso): cadastro, atribuição, política congelada, exibição e cancelamento com reembolso pelo cliente, gestor, equipe e suporte, estorno automático, repasse/contabilidade e "Cliente não compareceu" implementados em 17/12/2026 (§6.18); remarcação na Fase D.
 
 #### ✅ Implementado — Agendamentos/Reservas no painel (gestor): calendário e lista
 
@@ -715,7 +715,8 @@ O Boatzy recebe o pagamento do cliente e **repassa ao gestor o valor dos itens**
   líquido × ledger, obrigações × a repassar, repasses sem comprovante, repasse a recuperar após reembolso/disputa), com
   **exportação para o escritório de contabilidade** (Excel/CSV: razão, balancete, demonstrativo, detalhe por pedido e repasses).
 - **Pendências**: aplicar a migration no Supabase; validar o plano de contas e o regime (D2) com o contador; transferência
-  automática via API (D1/D4); confirmação de realização pelo gestor (D6); estorno contábil de reembolsos (Fase 2).
+  automática via API (D1/D4); confirmação de realização pelo gestor (D6). Estorno contábil de reembolsos: feito para o
+  reembolso de cancelamento (§6.18, C3).
 - Detalhes técnicos: SPEC §101.
 
 #### 🚧 Em implantação — Cartão de crédito via Stone (Pagar.me) e Pix no Asaas (25/11/2026)
@@ -812,7 +813,7 @@ cliente ao Pix (mais barato para o Boatzy que o cartão).
     - o detalhe por pedido para o contador ganhou a coluna "Desconto Pix", e a receita líquida o desconta (antes, os
       juros eram calculados como "cobrado − total" e esconderiam o desconto).
 - **Pendências:** aplicar `20261210_desconto_pix.sql` no Supabase **antes** de publicar o código. O estorno contábil
-  (Fase 2) terá de reverter também a conta 3.1.05. Selo nos cards de busca/home: não incluído, avaliar depois.
+  do reembolso de cancelamento já reverte a conta 3.1.05 (§6.18, C3). Selo nos cards de busca/home: não incluído, avaliar depois.
 - Detalhes técnicos: SPEC §124.
 
 #### 🔜 Próximas etapas
@@ -2053,14 +2054,16 @@ Ligado por `WHATSAPP_RESERVAS_ATIVO`, junto dos e-mails que já existem:
 - Criar e aprovar na Meta o template `boatzy_avaliacao_passeio_cliente` e conferir as credenciais e flags na Vercel
   (`RGCONTACT_*`, `WHATSAPP_RESERVAS_ATIVO`, `WHATSAPP_LEMBRETES_ATIVO`) e o job de 15 min no cron-job.org.
 
-### 6.18 Políticas de cancelamento — Fases A e B: cadastro, atribuição, política congelada e exibição (17/12/2026)
+### 6.18 Políticas de cancelamento — Fases A, B e C (C1–C4): cadastro, atribuição, política congelada, exibição, cancelamento com reembolso (cliente, gestor, equipe, suporte e clima), estorno automático, financeiro e "Cliente não compareceu" (17/12/2026)
 
 Plano completo (produto, fases e decisões D1–D27) em `docs/planejamento-cancelamento.md`; técnico em SPEC §125 (Fase A)
-e §126 (Fase B).
-**Status:** Fases A e B implementadas. **Aplicar as migrations `20261217_politicas_cancelamento.sql` e
-`20261218_aceite_politica_reserva.sql` antes do deploy.** As fases C (cancelamento com reembolso), D (remarcação) e E
-(crédito, multa do dono, texto jurídico final) seguem pendentes — **nada muda em dinheiro**: reserva paga continua
-sendo cancelada pelo suporte, com o reembolso pela política gravada na reserva.
+e §126 (Fase B), §127 (Fase C1), §128 (Fase C2), §129 (Fase C3) e §130 (Fase C4).
+**Status:** Fases A, B, C1, C2, C3 e C4 implementadas. **Aplicar as migrations, nesta ordem,
+`20261217_politicas_cancelamento.sql`, `20261218_aceite_politica_reserva.sql`, `20261219_cancelamento_reembolso.sql`,
+`20261220_reembolso_automatico.sql`, `20261221_cancelamento_repasse_contabil.sql` e
+`20261222_cancelamento_gestor_suporte.sql` antes do deploy.** O cancelamento de reserva paga pelo site e pelo painel
+começa **desligado** (chave no admin): até ligar, reserva paga é cancelada pelo suporte, que não depende da chave.
+Pendentes: D (remarcação e Garantia Clima) e E (crédito, multa do dono, texto jurídico final).
 
 **Políticas iniciais** (cadastro com título, regra e "descrição para o usuário do site"):
 
@@ -2130,10 +2133,98 @@ sendo cancelada pelo suporte, com o reembolso pela política gravada na reserva.
 - **E-mails:** solicitação recebida e pagamento aprovado (cliente, no idioma dele) e nova solicitação e reserva paga
   (gestor) trazem a política com as datas; o do gestor mostra quanto fica com ele em cada faixa.
 - **Painel do gestor (reserva):** política da reserva, datas de cada faixa e quanto o gestor fica (percentual e valor)
-  se o cliente cancelar — base da D17 (retido proporcional), ainda a confirmar.
+  se o cliente cancelar — D17 confirmada (retido proporcional); desde a C1, sobre o passeio (opcionais voltam 100%).
 - **Admin (reserva):** política congelada, prazos, início considerado, arrependimento e prova do aceite (data, IP,
   navegador).
 - Fica para depois: bloquear texto próprio sobre cancelamento na descrição/regras/cortesias do anúncio.
+
+**Fase C1 — cliente cancela a reserva paga, com o reembolso da política** (17/12/2026; SPEC §127)
+- Decisões confirmadas: D17 (base = valor pago, com desconto Pix e juros; o que não volta é dividido na proporção
+  gestor × Boatzy; tarifas são do Boatzy), D22 (estorno automático com fila de falhas — automação na C2), D23
+  (opcionais e cobranças avulsas pagas voltam 100%; a faixa vale para o passeio), D24 (todo mundo pode cancelar:
+  gestor e equipe entram na C4), D26 (gestor cancela: cliente recebe 100%; multa depois do advogado), D27 (reserva
+  anterior às políticas: só pelo suporte).
+- **Chave no admin** (Cancelamento → Reembolsos): Desligado (padrão; reserva paga pelo suporte) · Teste (só contas
+  admin) · Ligado (todos). Ligar só com o texto jurídico final publicado (D16) e depois da C3 (repasse).
+- **Minhas Reservas:** na reserva paga e antes do início do passeio, botão "Cancelar reserva" abre a prévia calculada no
+  servidor: quanto volta, de quanto foi pago, o detalhe (passeio %, opcionais 100%, cobranças adicionais 100%), até
+  quando o valor vale, como o dinheiro volta (mesmo meio de pagamento) e motivo opcional. Se um prazo passar enquanto a
+  tela está aberta, o cliente vê o valor novo e confirma de novo. Depois, a reserva mostra "Reembolso de R$ X em
+  andamento/feito".
+- O cancelamento e o reembolso são gravados juntos (nada fica pela metade); cobranças avulsas em aberto são encerradas.
+- E-mails de cancelamento: o cliente recebe o valor que volta; o gestor, o reembolso ao cliente, quanto ainda recebe e
+  o motivo. Painel do gestor mostra o mesmo na reserva.
+- **Fila de reembolsos do admin:** cada reembolso com regra, valor pago, ao cliente, gestor ainda recebe e Boatzy, e
+  "Marcar como feito" (com referência) para estorno feito fora. Admin → reserva mostra quem cancelou, motivo e o
+  reembolso. (Na C2 o estorno passou a sair sozinho — abaixo.)
+- Textos das faixas passaram a dizer "X% do valor do passeio", e a regra geral diz que opcionais voltam 100% (D23).
+
+**Fase C2 — estorno automático** (17/12/2026; SPEC §128)
+- O estorno sai sozinho logo depois do cancelamento, no mesmo meio de pagamento: **cartão pela Pagar.me** (concluído na
+  hora) e **Pix pela API do Asaas** (fica "aguardando o gateway" até o Asaas confirmar a devolução pelo webhook).
+- Sem estorno em dobro: antes de tentar de novo, o sistema confere no gateway se uma tentativa anterior já passou; dois
+  disparos ao mesmo tempo estornam uma vez só.
+- Falhou? Novas tentativas automáticas em 15 min, 1 h e 6 h. Sem mais tentativas (ou casos que pedem conferência
+  humana: estorno negado pelo Asaas, pagamento em disputa, cartão parcelado no Asaas, Pix sem confirmação em 7 dias),
+  **os admins recebem e-mail** e o reembolso fica na fila **Precisam de ação**.
+- Fila do admin: Precisam de ação (badge) · Aguardando o gateway · Concluídos · Todos; botões **Tentar de novo** /
+  **Estornar agora**, **Verificar agora** e **Marcar como feito**, com tentativas e próxima tentativa à vista.
+- O job de pagamentos (`/api/cron/pagamentos`) passa a tentar de novo e conferir os reembolsos; precisa rodar a cada
+  15 min pelo cron-job.org (a Vercel só roda 1×/dia).
+- Financeiro → Integração avisa quando o webhook do Asaas não assina algum evento que o Boatzy trata e tem o botão
+  **Atualizar eventos** (novo: `PAYMENT_REFUND_DENIED`, estorno negado).
+- O cliente continua vendo "Reembolso de R$ X em andamento" até o estorno concluir, e "feito" depois; o e-mail de
+  reembolso feito sai quando o gateway confirma.
+
+**Fase C3 — repasse, contabilidade e parceiros** (17/12/2026; SPEC §129)
+- Quando o reembolso conclui, o **gestor recebe a parte dele** pela política (D17) no repasse, na mesma data em que
+  receberia se o passeio tivesse acontecido (fim do passeio + prazo). Enquanto o reembolso não conclui, o pedido fica
+  "retido". Se o cliente recebeu tudo de volta, "reembolsado" (nada a repassar).
+- **Contabilidade:** o razão recebe o estorno do reembolso — a obrigação com o gestor cai para a parte dele, e a
+  comissão, os juros, o cupom e o desconto Pix voltam na proporção do que o Boatzy devolveu; a saída de caixa é o valor
+  devolvido ao cliente; a tarifa do gateway fica com o Boatzy. Competência no mês do passeio; caixa no dia do reembolso.
+  No cartão da Pagar.me, o estorno contábil espera a liquidação (como o recebimento).
+- **Comissão de parceiro** proporcional ao que o Boatzy reteve (cliente recebeu tudo → comissão cancelada).
+- Relatórios: demonstrativo com a coluna **Reembolsado**; detalhe por pedido para o contador com "Reembolsado ao
+  cliente" e "Gestor recebe"; conciliação aponta reembolso concluído sem estorno contábil.
+- Telas: pedido no admin mostra reembolso, parte do gestor e a margem do Boatzy retida; repasses (admin e painel do
+  gestor) marcam "reserva cancelada" e explicam o valor; comissões marcam "cancelada · proporcional".
+- Se algo falhar no lançamento contábil, o reembolso conclui assim mesmo e o job refaz depois.
+- **Pendente:** indicadores de receita do gestor (`/painel/receitas`) ainda sem a parte retida de reservas canceladas.
+
+**Fase C4 — gestor, equipe, suporte, clima e "Cliente não compareceu"** (17/12/2026; SPEC §130)
+- **Gestor e equipe cancelam pelo painel** (D24), na reserva aguardando pagamento ou confirmada, mesmo depois do
+  início do passeio:
+  - Reserva paga: o cliente recebe **100%** (D26), e o estorno, o repasse e a contabilidade seguem a C2 e a C3.
+  - A reserva pendente continua sendo recusada.
+  - O motivo é obrigatório (de 10 a 500 caracteres) e chega ao cliente por e-mail, no chat e na reserva.
+  - O gestor vê quanto volta ao cliente e quanto deixa de receber; a equipe não vê valores.
+- **Bloqueios do painel:**
+  - Reserva paga antes das políticas (D27): só pelo suporte.
+  - Chave do cancelamento desligada (em "Teste", só contas admin).
+  - Repasse já feito.
+  - Pagamento com estorno ou disputa.
+- **Suporte cancela em nome de alguém** (Admin → reserva), com reserva pendente, aguardando pagamento, confirmada ou
+  concluída:
+  - A pedido do **cliente**: pela política, integral ou um percentual do passeio que o suporte define (opcionais
+    voltam 100%).
+  - A pedido do **gestor**: 100%.
+  - **Clima ou autoridade marítima**: 100%, até a Garantia Clima da Fase D.
+  - Prévia ao vivo, motivo obrigatório e auditoria. Não depende da chave.
+- **Avisos por quem cancelou:**
+  - O cliente vê "o gestor cancelou" (a equipe aparece como gestor), "o suporte cancelou" ou "cancelada por clima",
+    com o motivo, nos 3 idiomas.
+  - O gestor é avisado quando foi a equipe (com o nome), o suporte, o clima ou o cliente, e recebe por e-mail o
+    comprovante do que ele mesmo cancelou.
+  - Painel e admin mostram "Cancelada por…" e o motivo. O status passou a se chamar só "Cancelada".
+- **"Cliente não compareceu"** (D25):
+  - Botão no painel do gestor e da equipe, de 30 min a 72 h depois do horário de saída (aviso no próprio dia), com
+    observação opcional.
+  - Pode ser desfeito na mesma janela.
+  - É só registro: não muda status nem dinheiro, não bloqueia avaliação e o cliente não vê. Aparece no admin
+    (reserva e linha do tempo do pedido).
+- **Pendente:** remarcação e Garantia Clima (Fase D); multa ao gestor que cancela (G06) e texto jurídico (Fase E);
+  reembolso de opcional não fornecido.
 
 ## 7. Modelagem de Dados (Simplificada)
 

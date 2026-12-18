@@ -22,7 +22,10 @@
     },
     "cancelada": {
       "label": "Cancelada",
-      "note": "Cancelaste esta reserva."
+      "note": "Cancelaste esta reserva.",
+      "noteGestor": "El gestor canceló esta reserva.",
+      "noteSuporte": "El soporte de Boatzy canceló esta reserva.",
+      "noteClima": "Esta reserva fue cancelada por condiciones del tiempo u orden de la autoridad marítima."
     },
     "concluida": {
       "label": "Completada",
@@ -126,7 +129,10 @@
       "reembolsado": "Reembolsado",
       "reembolsoParcial": "Reembolso parcial",
       "passeioRealizado": "Paseo realizado",
-      "diaPasseio": "Día del paseo"
+      "diaPasseio": "Día del paseo",
+      "canceladaPeloGestor": "Cancelada por el gestor",
+      "canceladaPeloSuporte": "Cancelada por el soporte de Boatzy",
+      "canceladaPorClima": "Cancelada por clima o autoridad"
     },
     "seuPasseio": "Tu paseo",
     "periodo": "Período",
@@ -213,6 +219,7 @@
       "expiradoTexto": "No se cobró ningún valor. Si aún quieres el paseo, haz una nueva solicitud.",
       "cancelado": "Pedido cancelado",
       "nenhumCobrado": "No se cobró ningún valor."
-    }
+    },
+    "motivoCancelamento": "Motivo informado"
   }
 }

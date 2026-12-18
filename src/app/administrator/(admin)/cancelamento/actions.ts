@@ -20,7 +20,9 @@ import {
   notificarPoliticaAlterada,
   notificarPoliticaDesativada,
 } from '@/lib/emails/politica-cancelamento';
-import type { Json } from '@/types/supabase';
+import type { CancelamentoReembolsoModo, Json } from '@/types/supabase';
+import { concluirReembolsoManual } from '@/lib/cancelamento/reembolsos-admin';
+import { processarReembolso, verificarReembolso } from '@/lib/cancelamento/estorno';
 
 /**
  * Administração das políticas de cancelamento (SPEC §125): cadastro com versão imutável,
@@ -402,5 +404,84 @@ export async function decidirConferenciaComprimento(
 
   revalidar();
   revalidatePath(`/administrator/embarcacoes/${embarcacaoId}`);
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// Cancelamento com reembolso — Fase C1 (SPEC §127)
+// ---------------------------------------------------------------------------
+
+const MODOS: CancelamentoReembolsoModo[] = ['desligado', 'teste', 'ligado'];
+
+/** Liga/desliga o cancelamento de reserva paga pelo site ('teste' = só contas admin). */
+export async function salvarModoCancelamento(modo: CancelamentoReembolsoModo): Promise<Resultado> {
+  const adm = await exigirAdmin();
+  if (!adm.ok) return adm;
+  if (!MODOS.includes(modo)) return { ok: false, error: 'Modo inválido.' };
+
+  const { data: antes } = await supabaseAdmin
+    .from('financeiro_config')
+    .select('cancelamento_reembolso_modo')
+    .eq('singleton', true)
+    .maybeSingle();
+  const { error } = await supabaseAdmin
+    .from('financeiro_config')
+    .update({ cancelamento_reembolso_modo: modo, atualizado_por: adm.adminId, atualizado_em: new Date().toISOString() })
+    .eq('singleton', true);
+  if (error) {
+    console.error('[cancelamento] falha ao salvar o modo', error.message);
+    return { ok: false, error: 'Não foi possível salvar. Confira se a migration 20261219_cancelamento_reembolso foi aplicada.' };
+  }
+  await registrarAuditoria({
+    adminId: adm.adminId,
+    acao: 'cancelamento.modo',
+    entidade: 'financeiro_config',
+    antes: { cancelamento_reembolso_modo: antes?.cancelamento_reembolso_modo ?? null } as Json,
+    depois: { cancelamento_reembolso_modo: modo } as Json,
+  });
+  revalidar();
+  revalidatePath('/minhas-reservas', 'layout');
+  return { ok: true };
+}
+
+/** Tenta o estorno de novo no gateway (reembolso pendente ou que falhou) — SPEC §128. */
+export async function tentarReembolsoDeNovo(id: string): Promise<Resultado> {
+  const adm = await exigirAdmin();
+  if (!adm.ok) return adm;
+  const r = await processarReembolso(id, { porAdmin: true });
+  await registrarAuditoria({
+    adminId: adm.adminId,
+    acao: 'reembolso.tentar',
+    entidade: 'reembolso',
+    entidadeId: id,
+    depois: (r.ok ? { situacao: r.situacao } : { erro: r.erro }) as Json,
+  });
+  revalidar();
+  return r.ok ? { ok: true } : { ok: false, error: r.erro };
+}
+
+/** Confere no gateway um reembolso em processamento (Pix aguardando o Asaas). */
+export async function verificarReembolsoAgora(id: string): Promise<Resultado> {
+  const adm = await exigirAdmin();
+  if (!adm.ok) return adm;
+  const r = await verificarReembolso(id, { porAdmin: true });
+  revalidar();
+  return r.ok ? { ok: true } : { ok: false, error: r.erro };
+}
+
+/** O estorno foi feito fora (painel do Asaas): registra como feito. */
+export async function marcarReembolsoFeito(id: string, referencia: string, observacao: string): Promise<Resultado> {
+  const adm = await exigirAdmin();
+  if (!adm.ok) return adm;
+  const r = await concluirReembolsoManual({ id, adminId: adm.adminId, referencia, observacao });
+  if (!r.ok) return { ok: false, error: r.erro };
+  await registrarAuditoria({
+    adminId: adm.adminId,
+    acao: 'reembolso.concluir_manual',
+    entidade: 'reembolso',
+    entidadeId: id,
+    depois: { referencia: referencia || null, observacao: observacao || null } as Json,
+  });
+  revalidar();
   return { ok: true };
 }

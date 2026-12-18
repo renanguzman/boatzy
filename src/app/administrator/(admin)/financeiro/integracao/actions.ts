@@ -6,7 +6,7 @@ import { checkRoleInDb } from '@/lib/roles';
 import { lerAsaasConfig, lerTokenWebhook, type AsaasAmbiente } from '@/lib/asaas/config';
 import { mensagemErroAsaas } from '@/lib/asaas/client';
 import { consultarSaldo } from '@/lib/asaas/financeiro';
-import { criarWebhook, listarWebhooks, reativarFilaWebhook } from '@/lib/asaas/webhooks';
+import { atualizarEventosWebhook, criarWebhook, listarWebhooks, reativarFilaWebhook } from '@/lib/asaas/webhooks';
 import { criarChavePixAleatoria, listarChavesPix } from '@/lib/asaas/pix';
 import { registrarAuditoria } from '@/lib/financeiro/auditoria';
 import {
@@ -148,6 +148,26 @@ export async function reativarWebhookAsaas(id: string): Promise<ActionResult> {
   }
 
   console.info('[admin/financeiro] fila do webhook Asaas reativada por', auth.userId, id);
+  revalidatePath(CAMINHO);
+  return { ok: true };
+}
+
+/**
+ * Assina no webhook cadastrado os eventos que o Boatzy passou a tratar depois do cadastro (ex.:
+ * PAYMENT_REFUND_DENIED, do estorno automático do reembolso — SPEC §128).
+ */
+export async function atualizarEventosWebhookAsaas(id: string): Promise<ActionResult> {
+  const auth = await requireAdmin();
+  if (!auth.ok) return auth;
+  if (!id) return { ok: false, error: 'Webhook inválido.' };
+
+  try {
+    await atualizarEventosWebhook(id);
+  } catch (err) {
+    return { ok: false, error: mensagemErroAsaas(err) };
+  }
+
+  console.info('[admin/financeiro] eventos do webhook Asaas atualizados por', auth.userId, id);
   revalidatePath(CAMINHO);
   return { ok: true };
 }

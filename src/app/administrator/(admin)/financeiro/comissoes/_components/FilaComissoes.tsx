@@ -124,6 +124,14 @@ export default function FilaComissoes({ grupos }: { grupos: GrupoParceiro[] }) {
                           <span title="A comissão do parceiro é maior que a comissão do Boatzy nesta reserva." className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">acima da comissão</span>
                         )}
                         {c.ajuste_motivo && <span title={c.ajuste_motivo} className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">ajustada</span>}
+                        {c.reembolso_id && (
+                          <span
+                            title={`Reserva cancelada com reembolso: a comissão segue o que o Boatzy reteve (${(Number(c.proporcao_retida ?? 0) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%)${c.valor_integral != null ? ` — era ${brl(Number(c.valor_integral))}` : ''}.`}
+                            className="ml-1.5 rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700"
+                          >
+                            cancelada · proporcional
+                          </span>
+                        )}
                         <AjustarComissaoBotao comissaoId={c.comissao_id} valorAtual={Number(c.valor ?? 0)} pedido={c.pedido_numero} />
                       </td>
                     </tr>

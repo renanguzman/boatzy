@@ -6,6 +6,8 @@ import type { EventoAsaasRow } from '@/lib/asaas/eventos';
 import type { Database, Json, PagamentoParcelaStatus, PagamentoStatus, PedidoStatus } from '@/types/supabase';
 import { baseEmailPedido, confirmarPedidoPago, dadosParaEmail, type DadosEmailPedido } from './pedidos';
 import { registrarEventoPedido } from './historico';
+import { somaEstornosAsaas } from '@/lib/asaas/cobrancas';
+import { sincronizarReembolsosDaCobranca } from '@/lib/cancelamento/reembolso-gateway';
 import {
   emailGestorPagamentoRecusado, emailGestorReembolso, emailPagamentoRecusado, emailReembolso, type DadosPedidoEmail,
 } from './emails';
@@ -36,6 +38,7 @@ const TIPO_TRANSACAO: Record<string, string> = {
   PAYMENT_REFUND_IN_PROGRESS: 'estorno_em_andamento',
   PAYMENT_REFUNDED: 'estorno',
   PAYMENT_PARTIALLY_REFUNDED: 'estorno_parcial',
+  PAYMENT_REFUND_DENIED: 'estorno_negado',
   PAYMENT_CHARGEBACK_REQUESTED: 'chargeback',
   PAYMENT_CHARGEBACK_DISPUTE: 'chargeback_disputa',
   PAYMENT_AWAITING_CHARGEBACK_REVERSAL: 'chargeback_revertido',
@@ -130,10 +133,13 @@ export async function tratarEventoCobranca(evento: EventoAsaasRow): Promise<'pro
   const payload = evento.payload as Record<string, unknown>;
   const cobranca = payload.payment as AsaasCobranca | undefined;
   if (!cobranca?.id) return 'ignorado';
+  // Estorno negado (PAYMENT_REFUND_DENIED): o motivo vem em `additionalInfo.denialReason`.
+  const info = (payload.additionalInfo ?? null) as { denialReason?: unknown } | null;
   const r = await aplicarCobranca(cobranca, {
     evento: evento.evento,
     eventoId: evento.id,
     ocorridoEm: evento.criado_asaas_em ?? evento.recebido_em,
+    motivoEstornoNegado: typeof info?.denialReason === 'string' ? info.denialReason : null,
   });
   return r.resultado;
 }
@@ -154,14 +160,19 @@ export type ResultadoAplicacao = {
  */
 export async function aplicarCobranca(
   cobranca: AsaasCobranca,
-  contexto: { evento: string | null; eventoId: string | null; ocorridoEm: string | null },
+  contexto: { evento: string | null; eventoId: string | null; ocorridoEm: string | null; motivoEstornoNegado?: string | null },
 ): Promise<ResultadoAplicacao> {
   const pagamento = await localizarPagamento(cobranca);
   if (!pagamento) return { resultado: 'ignorado' }; // cobrança criada fora do checkout do Boatzy
 
   const parcelado = pagamento.numero_parcelas > 1 && !!cobranca.installment;
   const ehParcelaPrincipal = !parcelado || cobranca.id === pagamento.asaas_payment_id || (cobranca.installmentNumber ?? 1) === 1;
-  const novoStatus = statusDoPagamento(contexto.evento, cobranca.status, cobranca.deleted === true);
+  let novoStatus = statusDoPagamento(contexto.evento, cobranca.status, cobranca.deleted === true);
+  // Estorno parcial feito: a cobrança continua RECEIVED/CONFIRMED no Asaas, mas o pagamento já não está
+  // inteiro (sem isto, uma consulta posterior voltaria o status para "recebido").
+  if ((novoStatus === 'recebido' || novoStatus === 'confirmado') && somaEstornosAsaas(cobranca).feitos > 0) {
+    novoStatus = 'estornado_parcial';
+  }
   const statusAnterior = pagamento.status as PagamentoStatus;
   let statusAplicado: PagamentoStatus = statusAnterior;
 
@@ -274,6 +285,16 @@ export async function aplicarCobranca(
   // devolve NULL enquanto não é hora (parcelas em aberto, sem valor líquido). Cartão parcelado dispara em
   // qualquer parcela recebida, pois a última pode não ser a principal.
   if (novoStatus === 'recebido') await lancarRecebimento(pagamento.id);
+
+  // Reembolsos do cancelamento (SPEC §128): estorno feito → concluído; negado → falha (avisa o admin).
+  if (ehParcelaPrincipal && !parcelado) {
+    await sincronizarReembolsosDaCobranca({
+      pagamentoId: pagamento.id,
+      cobranca,
+      evento: contexto.evento,
+      motivoNegado: contexto.motivoEstornoNegado ?? null,
+    });
+  }
 
   return { resultado: 'processado', pagamentoId: pagamento.id, statusAnterior, statusNovo: statusAplicado };
 }

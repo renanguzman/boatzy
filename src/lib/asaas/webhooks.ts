@@ -25,6 +25,7 @@ export const EVENTOS_ASSINADOS = [
   'PAYMENT_REFUND_IN_PROGRESS',
   'PAYMENT_REFUNDED',
   'PAYMENT_PARTIALLY_REFUNDED',
+  'PAYMENT_REFUND_DENIED',
   'PAYMENT_CHARGEBACK_REQUESTED',
   'PAYMENT_CHARGEBACK_DISPUTE',
   'PAYMENT_AWAITING_CHARGEBACK_REVERSAL',
@@ -70,5 +71,16 @@ export async function reativarFilaWebhook(id: string): Promise<AsaasWebhookConfi
   return asaasRequest<AsaasWebhookConfig>(`/webhooks/${encodeURIComponent(id)}`, {
     metodo: 'PUT',
     corpo: { interrupted: false },
+  });
+}
+
+/**
+ * Atualiza os eventos de um webhook já cadastrado para a lista do Boatzy (ex.: PAYMENT_REFUND_DENIED,
+ * acrescentado com o estorno automático — SPEC §128).
+ */
+export async function atualizarEventosWebhook(id: string): Promise<AsaasWebhookConfig> {
+  return asaasRequest<AsaasWebhookConfig>(`/webhooks/${encodeURIComponent(id)}`, {
+    metodo: 'PUT',
+    corpo: { events: EVENTOS_ASSINADOS },
   });
 }

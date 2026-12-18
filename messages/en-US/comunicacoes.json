@@ -234,7 +234,11 @@
     "cancelada": {
       "assunto": "Booking canceled — {item}",
       "intro": "Your booking for {item} on {periodo} was canceled.",
-      "nada": "You have not been charged for this booking. If you like, pick another date or another trip."
+      "nada": "You have not been charged for this booking. If you like, pick another date or another trip.",
+      "introGestor": "The operator canceled your booking for {item} on {periodo}. We are very sorry for the inconvenience.",
+      "introSuporte": "Boatzy support canceled your booking for {item} on {periodo}.",
+      "introClima": "Your booking for {item} on {periodo} was canceled due to weather conditions or an order from the maritime authority. We are very sorry for the inconvenience.",
+      "motivo": "Reason given: {motivo}"
     },
     "recusada": {
       "assunto": "We could not confirm your booking — pick another date",

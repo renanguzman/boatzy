@@ -45,7 +45,10 @@
       },
       "reserva_cancelada": {
         "titulo": "Reserva cancelada",
-        "mensagem": "Sua reserva de {item} para {data} foi cancelada."
+        "mensagem": "Sua reserva de {item} para {data} foi cancelada.",
+        "mensagemGestor": "O gestor cancelou sua reserva de {item} para {data}.",
+        "mensagemSuporte": "O suporte do Boatzy cancelou sua reserva de {item} para {data}.",
+        "mensagemClima": "Sua reserva de {item} para {data} foi cancelada por condições do tempo ou ordem da autoridade marítima."
       },
       "reserva_expirada": {
         "titulo": "Prazo de pagamento expirado",

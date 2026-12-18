@@ -6,6 +6,11 @@ import { supabaseAdmin } from '@/lib/supabase';
 import { reservaVisivelEquipe } from '@/lib/equipe-acesso';
 import { getFinanceiroConfig } from '@/lib/financeiro/config';
 import { responderReservaComo, type ActionResult, type AtorResposta } from '@/lib/resposta-reserva';
+import {
+  cancelarPeloPainel,
+  desfazerNaoCompareceuPeloPainel,
+  registrarNaoCompareceuPeloPainel,
+} from '@/lib/cancelamento/painel';
 
 /**
  * Ações do MEMBRO DA EQUIPE no painel (SPEC §122). Toda ação revalida o vínculo
@@ -158,4 +163,29 @@ export async function recusarReservaEquipe(reservaId: string, observacao?: strin
   const ator = await atorEquipe(reservaId);
   if ('erro' in ator) return { ok: false, error: ator.erro };
   return responderReservaComo(ator, reservaId, 'recusada', observacao);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Cancelamento e "cliente não compareceu" (D24/D25 — SPEC §130)
+// ─────────────────────────────────────────────────────────────────────────────
+
+type Resultado = { ok: true } | { ok: false; error: string };
+
+/** A equipe cancela em nome do gestor: paga → o cliente recebe 100%; o gestor é avisado. */
+export async function cancelarReservaEquipe(reservaId: string, motivo: string): Promise<Resultado> {
+  const ator = await atorEquipe(reservaId);
+  if ('erro' in ator) return { ok: false, error: ator.erro };
+  return cancelarPeloPainel(ator, reservaId, motivo, null);
+}
+
+export async function registrarNaoCompareceuEquipe(reservaId: string, obs: string): Promise<Resultado> {
+  const ator = await atorEquipe(reservaId);
+  if ('erro' in ator) return { ok: false, error: ator.erro };
+  return registrarNaoCompareceuPeloPainel(ator, reservaId, obs || null);
+}
+
+export async function desfazerNaoCompareceuEquipe(reservaId: string): Promise<Resultado> {
+  const ator = await atorEquipe(reservaId);
+  if ('erro' in ator) return { ok: false, error: ator.erro };
+  return desfazerNaoCompareceuPeloPainel(ator, reservaId);
 }

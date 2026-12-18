@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { lerAsaasConfig, lerTokenWebhook, urlWebhookSugerida } from '@/lib/asaas/config';
 import { mensagemErroAsaas } from '@/lib/asaas/client';
-import { listarWebhooks } from '@/lib/asaas/webhooks';
+import { EVENTOS_ASSINADOS, listarWebhooks } from '@/lib/asaas/webhooks';
 import { listarChavesPix } from '@/lib/asaas/pix';
 import type { AsaasChavePix, AsaasWebhookConfig } from '@/lib/asaas/tipos';
 import type { AsaasWebhookEventoStatus } from '@/types/supabase';
@@ -146,6 +146,7 @@ export default async function AdminFinanceiroIntegracaoPage({
           urlSugerida={urlWebhookSugerida()}
           emailSugerido={user.email ?? ''}
           tokenWebhookConfigurado={tokenConfigurado}
+          eventosBoatzy={[...EVENTOS_ASSINADOS]}
         />
         <ChavesPixCard habilitado={cfg.ok} chaves={chavesPix} erro={chavesPixErro} />
       </div>

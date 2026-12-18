@@ -56,7 +56,7 @@ async function montarPoliticaEmail(
   const linhas: [string, string][] = faixas.map((f, i) => [
     periodos[i],
     gestor
-      ? `Cliente recebe ${numero(f.percentual)}% · você fica com ${numero(100 - f.percentual)}%`
+      ? `Cliente recebe ${numero(f.percentual)}% do passeio · você fica com ${numero(100 - f.percentual)}% do passeio`
       : rotuloReembolso(f.percentual, (chave, vars) => t(`faixa.${chave}`, vars), numero),
   ]);
 
@@ -73,6 +73,6 @@ async function montarPoliticaEmail(
 
   return {
     bloco: { titulo: `${t('titulo')} — ${politica.nome}`, linhas },
-    nota: esc(`${arrependimento}${pico}`),
+    nota: esc(`${arrependimento}${pico}${gestor ? ' Os opcionais voltam 100% ao cliente em qualquer faixa.' : ''}`),
   };
 }

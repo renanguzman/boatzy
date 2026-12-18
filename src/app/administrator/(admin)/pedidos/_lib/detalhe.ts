@@ -141,6 +141,13 @@ export type RepasseDoPedido = {
   recebimento: Tabela<'gestor_recebimento'> | null;
   /** Lançamento contábil do recebimento já feito? Se não, a conciliação aponta. */
   lancado: boolean;
+  /** O que vai ao gestor: valor dos itens ou, no cancelamento com reembolso, a parte dele (SPEC §129). */
+  valor_repassar: number;
+  reembolso_id: string | null;
+  reembolso_status: Database['public']['Views']['pedido_repasse_situacao']['Row']['reembolso_status'];
+  reembolso_valor_cliente: number | null;
+  /** Estorno contábil do reembolso já lançado? */
+  estornoLancado: boolean;
 };
 
 const USUARIO = 'id, name, email, phone, cpf_cnpj, documento_estrangeiro, pais_documento, avatar_url, created_at';
@@ -317,14 +324,24 @@ export async function carregarDetalhePedido(id: string): Promise<DetalhePedido |
   const [situacaoRes, recebimentoRes, lancamentoRes] = await Promise.all([
     supabaseAdmin
       .from('pedido_repasse_situacao')
-      .select('situacao, liberado_em, repasse_id, repasse_numero, repasse_pago_em')
+      .select('situacao, liberado_em, repasse_id, repasse_numero, repasse_pago_em, valor_repassar, reembolso_id, reembolso_status, reembolso_valor_cliente')
       .eq('pedido_id', id)
       .maybeSingle(),
     supabaseAdmin.from('gestor_recebimento').select('*').eq('owner_id', pedido.gestor_id).eq('ativo', true).maybeSingle(),
     supabaseAdmin.from('lancamento_lote').select('id', { count: 'exact', head: true }).eq('pedido_id', id).eq('tipo', 'recebimento'),
   ]);
+  const reembolsoId = situacaoRes.data?.reembolso_id ?? null;
+  const { count: estornos } = reembolsoId
+    ? await supabaseAdmin.from('lancamento_lote').select('id', { count: 'exact', head: true }).eq('origem_ref', `reembolso:${reembolsoId}`)
+    : { count: 0 };
   const repasse: RepasseDoPedido | null = situacaoRes.data
-    ? { ...situacaoRes.data, recebimento: recebimentoRes.data ?? null, lancado: (lancamentoRes.count ?? 0) > 0 }
+    ? {
+        ...situacaoRes.data,
+        valor_repassar: Number(situacaoRes.data.valor_repassar),
+        recebimento: recebimentoRes.data ?? null,
+        lancado: (lancamentoRes.count ?? 0) > 0,
+        estornoLancado: (estornos ?? 0) > 0,
+      }
     : null;
 
   return {

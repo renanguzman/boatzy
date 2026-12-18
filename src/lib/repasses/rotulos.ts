@@ -14,7 +14,11 @@ export const SITUACAO_ADMIN: Record<SituacaoRepasse, Rotulo & { dica: string }> 
     cls: 'bg-amber-50 text-amber-700',
     dica: 'Pago pelo cliente, mas o gateway ainda não liquidou o valor (Pix no Asaas; cartão na Stone/Pagar.me, com antecipação automática — ou no Asaas, ~D+32, nos cartões antigos).',
   },
-  retido: { label: 'Retido', cls: 'bg-red-50 text-red-700', dica: 'Disputa, reembolso parcial ou reserva encerrada: não repassar sem conferir.' },
+  retido: {
+    label: 'Retido',
+    cls: 'bg-red-50 text-red-700',
+    dica: 'Disputa, reembolso ainda não concluído ou reserva encerrada fora do fluxo de cancelamento: não repassar sem conferir.',
+  },
   reembolsado: { label: 'Reembolsado', cls: 'bg-amber-100 text-amber-800', dica: 'Pagamento devolvido ao cliente: nada a repassar.' },
   repassado: { label: 'Repassado', cls: 'bg-teal-50 text-teal-700', dica: 'Já incluído em um repasse pago.' },
 };

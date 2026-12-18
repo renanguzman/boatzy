@@ -96,6 +96,17 @@ export type EmbarcacaoStatus = PublicacaoStatus;
 export type PrecoRegraTipo = 'dia_semana' | 'periodo_anual' | 'data_fixa';
 export type ModalidadeCapitao = 'sem_capitao' | 'com_capitao' | 'opcional';
 export type CatalogoTipo = 'produto' | 'servico';
+/** Cancelamento com reembolso — SPEC §127. */
+export type ReservaCanceladaPor = 'cliente' | 'gestor' | 'equipe' | 'suporte' | 'clima';
+/** Suporte cancelou a pedido de quem (SPEC §130). */
+export type ReservaCanceladaEmNomeDe = 'cliente' | 'gestor';
+export type CancelamentoReembolsoModo = 'desligado' | 'teste' | 'ligado';
+export type ReembolsoOrigem = ReservaCanceladaPor;
+export type ReembolsoItem = 'reserva' | 'avulsa';
+export type ReembolsoRegra = 'arrependimento' | 'faixa' | 'integral' | 'manual';
+export type ReembolsoStatus = 'pendente' | 'processando' | 'concluido' | 'falhou' | 'cancelado';
+export type ReembolsoMetodo = 'gateway' | 'manual';
+
 export type ReservaStatus =
   | 'pendente'
   | 'aguardando_pagamento' // aceita pelo gestor, aguardando o pagamento do cliente (segura a data)
@@ -201,6 +212,20 @@ export type Database = {
           politica_aceita_em: string | null;
           politica_aceite_ip: string | null;
           politica_aceite_user_agent: string | null;
+          /** Quem cancelou, a pessoa e o motivo — SPEC §127. */
+          cancelada_por: ReservaCanceladaPor | null;
+          cancelada_por_usuario: string | null;
+          cancelamento_motivo: string | null;
+          /** C4 (SPEC §130): nome congelado, membro da equipe e "em nome de" (só suporte). */
+          cancelada_por_nome: string | null;
+          cancelada_por_membro_id: string | null;
+          cancelada_em_nome_de: ReservaCanceladaEmNomeDe | null;
+          /** D25: registro do não comparecimento (só registro — não mexe em valores). */
+          nao_compareceu_em: string | null;
+          nao_compareceu_por: string | null;
+          nao_compareceu_membro_id: string | null;
+          nao_compareceu_por_nome: string | null;
+          nao_compareceu_obs: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -252,6 +277,17 @@ export type Database = {
           politica_aceita_em?: string | null;
           politica_aceite_ip?: string | null;
           politica_aceite_user_agent?: string | null;
+          cancelada_por?: ReservaCanceladaPor | null;
+          cancelada_por_usuario?: string | null;
+          cancelamento_motivo?: string | null;
+          cancelada_por_nome?: string | null;
+          cancelada_por_membro_id?: string | null;
+          cancelada_em_nome_de?: ReservaCanceladaEmNomeDe | null;
+          nao_compareceu_em?: string | null;
+          nao_compareceu_por?: string | null;
+          nao_compareceu_membro_id?: string | null;
+          nao_compareceu_por_nome?: string | null;
+          nao_compareceu_obs?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -303,6 +339,17 @@ export type Database = {
           politica_aceita_em?: string | null;
           politica_aceite_ip?: string | null;
           politica_aceite_user_agent?: string | null;
+          cancelada_por?: ReservaCanceladaPor | null;
+          cancelada_por_usuario?: string | null;
+          cancelamento_motivo?: string | null;
+          cancelada_por_nome?: string | null;
+          cancelada_por_membro_id?: string | null;
+          cancelada_em_nome_de?: ReservaCanceladaEmNomeDe | null;
+          nao_compareceu_em?: string | null;
+          nao_compareceu_por?: string | null;
+          nao_compareceu_membro_id?: string | null;
+          nao_compareceu_por_nome?: string | null;
+          nao_compareceu_obs?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -2108,6 +2155,12 @@ export type Database = {
           ajustado_por: string | null;
           ajustado_em: string | null;
           ajuste_motivo: string | null;
+          /** Cancelamento com reembolso (SPEC §129): reembolso que ajustou a comissão. */
+          reembolso_id: string | null;
+          /** Parte do Boatzy retida no cancelamento (0–1); `valor` e `comissao_boatzy` já vêm multiplicados. */
+          proporcao_retida: number | null;
+          valor_integral: number | null;
+          comissao_boatzy_integral: number | null;
           criado_em: string;
           atualizado_em: string;
         };
@@ -2644,6 +2697,123 @@ export type Database = {
         ];
       };
       /** Calendário de pico (admin) — SPEC §125. */
+      // Reembolso calculado no cancelamento — SPEC §127.
+      // valor_pago = valor_cliente + gestor_mantido + boatzy_mantido
+      reembolso: {
+        Row: {
+          id: string;
+          numero: number;
+          reserva_id: string;
+          pedido_id: string;
+          pagamento_id: string | null;
+          cliente_id: string;
+          gestor_id: string;
+          origem: ReembolsoOrigem;
+          item: ReembolsoItem;
+          regra: ReembolsoRegra;
+          percentual: number;
+          valor_pago: number;
+          valor_itens: number;
+          valor_cliente: number;
+          gestor_mantido: number;
+          boatzy_mantido: number;
+          calculo: Json;
+          status: ReembolsoStatus;
+          solicitado_em: string;
+          solicitado_por: string | null;
+          concluido_em: string | null;
+          concluido_por: string | null;
+          metodo: ReembolsoMetodo | null;
+          referencia: string | null;
+          pagamento_estorno_id: string | null;
+          erro: string | null;
+          tentativas: number;
+          observacao: string | null;
+          /** Próxima tentativa/conferência do job (SPEC §128). */
+          proxima_tentativa_em: string | null;
+          criado_em: string;
+          atualizado_em: string;
+        };
+        Insert: {
+          id?: string;
+          reserva_id: string;
+          pedido_id: string;
+          pagamento_id?: string | null;
+          cliente_id: string;
+          gestor_id: string;
+          origem: ReembolsoOrigem;
+          item?: ReembolsoItem;
+          regra: ReembolsoRegra;
+          percentual: number;
+          valor_pago: number;
+          valor_itens: number;
+          valor_cliente: number;
+          gestor_mantido: number;
+          boatzy_mantido: number;
+          calculo?: Json;
+          status?: ReembolsoStatus;
+          solicitado_em?: string;
+          solicitado_por?: string | null;
+          concluido_em?: string | null;
+          concluido_por?: string | null;
+          metodo?: ReembolsoMetodo | null;
+          referencia?: string | null;
+          pagamento_estorno_id?: string | null;
+          erro?: string | null;
+          tentativas?: number;
+          observacao?: string | null;
+          proxima_tentativa_em?: string | null;
+        };
+        Update: {
+          status?: ReembolsoStatus;
+          concluido_em?: string | null;
+          concluido_por?: string | null;
+          metodo?: ReembolsoMetodo | null;
+          referencia?: string | null;
+          pagamento_estorno_id?: string | null;
+          erro?: string | null;
+          tentativas?: number;
+          observacao?: string | null;
+          proxima_tentativa_em?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'reembolso_reserva_id_fkey';
+            columns: ['reserva_id'];
+            isOneToOne: false;
+            referencedRelation: 'reserva';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'reembolso_pedido_id_fkey';
+            columns: ['pedido_id'];
+            isOneToOne: false;
+            referencedRelation: 'pedido';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'reembolso_pagamento_id_fkey';
+            columns: ['pagamento_id'];
+            isOneToOne: false;
+            referencedRelation: 'pagamento';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'reembolso_cliente_id_fkey';
+            columns: ['cliente_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'reembolso_gestor_id_fkey';
+            columns: ['gestor_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       periodo_pico: {
         Row: {
           id: string;
@@ -3530,6 +3700,8 @@ export type Database = {
           avulso_cobrar_comissao: boolean;
           parceiro_comissao_padrao_tipo: ParceiroComissaoTipo;
           parceiro_comissao_padrao_valor: number | null;
+          /** Cancelamento de reserva paga pelo site — SPEC §127. */
+          cancelamento_reembolso_modo: CancelamentoReembolsoModo;
           atualizado_por: string | null;
           atualizado_em: string;
         };
@@ -3546,6 +3718,7 @@ export type Database = {
           avulso_cobrar_comissao?: boolean;
           parceiro_comissao_padrao_tipo?: ParceiroComissaoTipo;
           parceiro_comissao_padrao_valor?: number | null;
+          cancelamento_reembolso_modo?: CancelamentoReembolsoModo;
           atualizado_por?: string | null;
           atualizado_em?: string;
         };
@@ -3562,6 +3735,7 @@ export type Database = {
           avulso_cobrar_comissao?: boolean;
           parceiro_comissao_padrao_tipo?: ParceiroComissaoTipo;
           parceiro_comissao_padrao_valor?: number | null;
+          cancelamento_reembolso_modo?: CancelamentoReembolsoModo;
           atualizado_por?: string | null;
           atualizado_em?: string;
         };
@@ -3921,10 +4095,14 @@ export type Database = {
           criado_em: string;
           pagamento_id: string | null;
           situacao: SituacaoComissao;
+          /** Cancelamento com reembolso (SPEC §129). */
+          reembolso_id: string | null;
+          proporcao_retida: number | null;
+          valor_integral: number | null;
         };
         Relationships: [];
       };
-      // Fonte única da regra de elegibilidade ao repasse (migration 20261104_repasses). Só service_role.
+      // Fonte única da regra de elegibilidade ao repasse (migrations 20261104_repasses e 20261221). Só service_role.
       pedido_repasse_situacao: {
         Row: {
           pedido_id: string;
@@ -3954,10 +4132,16 @@ export type Database = {
           repasse_id: string | null;
           repasse_numero: number | null;
           repasse_pago_em: string | null;
+          /** Valor dos itens; no cancelamento com reembolso, a parte do gestor (`gestor_mantido`). */
           valor_repassar: number;
           /** Quando o repasse fica liberado (fim do passeio + prazo, horário de Brasília). */
           liberado_em: string | null;
           situacao: SituacaoRepasse;
+          /** Reembolso de cancelamento vigente do pedido (SPEC §129). */
+          reembolso_id: string | null;
+          reembolso_status: ReembolsoStatus | null;
+          reembolso_valor_cliente: number | null;
+          gestor_mantido: number | null;
         };
         Relationships: [];
       };
@@ -3999,7 +4183,7 @@ export type Database = {
         Args: { p_repasse: string; p_admin: string; p_motivo: string };
         Returns: { id: string; numero: number };
       };
-      /** Demonstrativo por gestor no período: bruto, tarifa, desconto, comissão, devido e repassado (SPEC §101). */
+      /** Demonstrativo por gestor no período: bruto, tarifa, desconto, comissão, devido, repassado e reembolsado (SPEC §101, §129). */
       demonstrativo_gestores: {
         Args: { p_de: string; p_ate: string; p_base?: 'competencia' | 'caixa' };
         Returns: {
@@ -4011,6 +4195,8 @@ export type Database = {
           comissao: number;
           devido: number;
           repassado: number;
+          /** Devolvido aos clientes em reembolsos de cancelamento (SPEC §129). */
+          reembolsado: number;
         }[];
       };
       /** Gestor informa/troca onde recebe: desativa o destino atual (histórico) e grava o novo (SPEC §101). */
@@ -4261,6 +4447,19 @@ export type Database = {
         Returns: { id: string; versao_id: string; numero: number; nova_versao: boolean };
       };
       /** Desativa uma política em uso, movendo embarcações/passeios para a substituta (SPEC §125). */
+      cancelar_reserva_com_reembolso: {
+        Args: {
+          p_reserva: string;
+          p_status_esperado: string;
+          p_cancelada_por: ReservaCanceladaPor;
+          p_usuario: string | null;
+          p_motivo: string | null;
+          p_reembolsos: Json;
+          /** C4: { nome?, membro_id?, em_nome_de? } (SPEC §130). */
+          p_quem?: Json;
+        };
+        Returns: string[];
+      };
       desativar_politica_cancelamento: {
         Args: { p_id: string; p_substituta: string; p_admin: string };
         Returns: string[];
@@ -4345,8 +4544,23 @@ export type Database = {
         Args: { p_anuncio: string };
         Returns: undefined;
       };
-      /** Cria/atualiza as comissões dos pedidos de reserva pagos com parceiro; devolve quantas criou (SPEC §116). */
+      /** Cria/atualiza as comissões dos pedidos de reserva pagos com parceiro; devolve quantas criou (SPEC §116, §129). */
       sincronizar_comissoes_parceiro: {
+        Args: Record<string, never>;
+        Returns: number;
+      };
+      /** Estorno contábil de um reembolso concluído (inverso proporcional do recebimento); NULL = ainda não é hora (SPEC §129). */
+      lancar_estorno_reembolso: {
+        Args: { p_reembolso: string };
+        Returns: string | null;
+      };
+      /** Comissão do parceiro proporcional ao que o Boatzy reteve no cancelamento (SPEC §129). */
+      aplicar_reembolso_comissao_parceiro: {
+        Args: { p_reembolso: string };
+        Returns: boolean;
+      };
+      /** Refaz estornos contábeis e ajustes de comissão que faltaram; devolve quantos fez (SPEC §129). */
+      processar_efeitos_reembolsos: {
         Args: Record<string, never>;
         Returns: number;
       };

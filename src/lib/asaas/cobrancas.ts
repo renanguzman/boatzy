@@ -102,3 +102,32 @@ export async function listarCobrancasDoParcelamento(parcelamentoId: string): Pro
   });
   return lista.data ?? [];
 }
+
+/**
+ * Estorno de uma cobrança paga (Pix ou cartão à vista) — `POST /payments/{id}/refund` (SPEC §128).
+ * Sem `valor` = estorno total; com valor = parcial (no Pix, vários parciais até o total). Devolve a
+ * cobrança atualizada: o estorno só está feito quando `refunds[].status = DONE` (o Pix é assíncrono;
+ * a confirmação vem pelos webhooks PAYMENT_REFUNDED / PAYMENT_PARTIALLY_REFUNDED, e a recusa por
+ * PAYMENT_REFUND_DENIED). Sem saldo na conta, o Asaas recusa com 400. Em timeout, consulte a
+ * cobrança antes de repetir.
+ */
+export async function estornarCobrancaAsaas(
+  paymentId: string,
+  input: { valor?: number | null; descricao?: string | null },
+): Promise<AsaasCobranca> {
+  const corpo: Record<string, unknown> = {};
+  if (input.valor != null) corpo.value = Math.round(input.valor * 100) / 100;
+  if (input.descricao) corpo.description = input.descricao.slice(0, 500);
+  return asaasRequest<AsaasCobranca>(`/payments/${encodeURIComponent(paymentId)}/refund`, { metodo: 'POST', corpo });
+}
+
+/** Soma dos estornos de uma cobrança: feitos (DONE) e ainda vivos (nem feitos nem cancelados). */
+export function somaEstornosAsaas(c: Pick<AsaasCobranca, 'refunds'>): { feitos: number; emAndamento: number; cancelados: number } {
+  const soma = (f: (s: string) => boolean) =>
+    Math.round((c.refunds ?? []).filter((r) => f(String(r.status ?? ''))).reduce((s, r) => s + Number(r.value ?? 0), 0) * 100) / 100;
+  return {
+    feitos: soma((s) => s === 'DONE'),
+    emAndamento: soma((s) => s !== 'DONE' && s !== 'CANCELLED'),
+    cancelados: soma((s) => s === 'CANCELLED'),
+  };
+}

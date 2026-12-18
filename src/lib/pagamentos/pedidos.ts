@@ -5,7 +5,7 @@ import { removerCobranca } from '@/lib/asaas/cobrancas';
 import { mensagemErroAsaas } from '@/lib/asaas/client';
 import { estornarCobranca } from '@/lib/pagarme/pedidos';
 import { mensagemErroPagarme, PagarmeError } from '@/lib/pagarme/client';
-import type { PagamentoStatus, PedidoTipo } from '@/types/supabase';
+import type { PagamentoStatus, PedidoEventoAtor, PedidoTipo } from '@/types/supabase';
 import {
   emailGestorPedidoExpirado, emailPagamentoConfirmado, emailPedidoExpirado, emailReservaPaga, type DadosPedidoEmail,
 } from './emails';
@@ -321,7 +321,11 @@ export async function expirarPedidosVencidosSemFalhar(): Promise<void> {
  * cancelou a solicitação). Remove as cobranças no Asaas antes; se alguma já
  * foi paga, não cancela.
  */
-export async function cancelarPedidoAguardando(reservaId: string, motivo: string): Promise<{ ok: boolean; erro?: string }> {
+export async function cancelarPedidoAguardando(
+  reservaId: string,
+  motivo: string,
+  ator: { id: string | null; papel: PedidoEventoAtor } = { id: null, papel: 'cliente' },
+): Promise<{ ok: boolean; erro?: string }> {
   const { data: pedido } = await supabaseAdmin
     .from('pedido')
     .select('id, status')
@@ -347,6 +351,6 @@ export async function cancelarPedidoAguardando(reservaId: string, motivo: string
     .eq('status', 'aguardando_pagamento')
     .select('id')
     .maybeSingle();
-  if (cancelado) await registrarEventoPedido({ pedidoId: pedido.id, evento: 'cancelado', atorPapel: 'cliente', dados: { motivo } });
+  if (cancelado) await registrarEventoPedido({ pedidoId: pedido.id, evento: 'cancelado', atorId: ator.id, atorPapel: ator.papel, dados: { motivo } });
   return { ok: true };
 }

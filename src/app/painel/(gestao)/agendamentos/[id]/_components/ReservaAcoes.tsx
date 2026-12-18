@@ -38,11 +38,13 @@ type Props = {
    * outra reserva do barco. O cliente a recebe no e-mail de recusa.
    */
   sugestaoRecusa?: string;
+  /** Reserva cancelada: quem cancelou e o motivo (SPEC §130). */
+  cancelamento?: { rotulo: string; motivo: string | null } | null;
 };
 
 const RESOLVIDA_LABEL: Record<Exclude<Status, 'pendente' | 'confirmada' | 'concluida' | 'aguardando_pagamento'>, string> = {
   recusada: 'Esta reserva foi recusada.',
-  cancelada: 'Esta reserva foi cancelada pelo cliente.',
+  cancelada: 'Esta reserva foi cancelada.',
   expirada: 'O prazo de pagamento desta reserva expirou sem pagamento.',
 };
 
@@ -151,7 +153,7 @@ function ListaAtendentes({
   );
 }
 
-export default function ReservaAcoes({ reservaId, status, atendenteOptions, atendentesAtuais, aceite, sugestaoRecusa }: Props) {
+export default function ReservaAcoes({ reservaId, status, atendenteOptions, atendentesAtuais, aceite, sugestaoRecusa, cancelamento }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   // Trava os botões logo no clique e os mantém travados até a página atualizada substituir este bloco
@@ -259,7 +261,12 @@ export default function ReservaAcoes({ reservaId, status, atendenteOptions, aten
   if (status !== 'pendente') {
     return (
       <section className="rounded-2xl border border-slate-200 bg-white shadow-sm p-5">
-        <p className="text-sm text-slate-500">{RESOLVIDA_LABEL[status]} Não há ações pendentes.</p>
+        <p className="text-sm text-slate-500">
+          {status === 'cancelada' && cancelamento ? `${cancelamento.rotulo}.` : RESOLVIDA_LABEL[status]} Não há ações pendentes.
+        </p>
+        {status === 'cancelada' && cancelamento?.motivo && (
+          <p className="mt-1 text-xs text-slate-500">Motivo: “{cancelamento.motivo}”</p>
+        )}
       </section>
     );
   }

@@ -122,6 +122,22 @@ export function inicioDoPasseio(dataISO: string, horarioSaida: string | null | u
   return new Date(`${dataISO}T${hhmm(horarioSaida) ?? '00:00'}:00${OFFSET_BRASILIA}`);
 }
 
+// ─── Não comparecimento (D25, SPEC §130) ─────────────────────────────────────
+
+/** Tolerância depois da saída antes de o gestor poder registrar "cliente não compareceu". */
+export const NAO_COMPARECEU_TOLERANCIA_MIN = 30;
+/** Até quando (depois da saída) o registro pode ser feito ou desfeito. */
+export const NAO_COMPARECEU_PRAZO_HORAS = 72;
+
+/** Janela do botão "Cliente não compareceu": de saída + 30 min até saída + 72 h. */
+export function janelaNaoCompareceu(inicio: Date): { de: Date; ate: Date } {
+  const t = inicio.getTime();
+  return {
+    de: new Date(t + NAO_COMPARECEU_TOLERANCIA_MIN * 60_000),
+    ate: new Date(t + NAO_COMPARECEU_PRAZO_HORAS * 3_600_000),
+  };
+}
+
 export type PrazoFaixa = Faixa & {
   /** Último instante (ISO) em que esta faixa vale; null na última faixa (vale sempre depois). */
   ate: string | null;

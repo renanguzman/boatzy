@@ -234,7 +234,11 @@
     "cancelada": {
       "assunto": "Reserva cancelada — {item}",
       "intro": "Tu reserva de {item} para {periodo} fue cancelada.",
-      "nada": "No se te cobró ningún valor por esta reserva. Si quieres, elige otra fecha u otro paseo."
+      "nada": "No se te cobró ningún valor por esta reserva. Si quieres, elige otra fecha u otro paseo.",
+      "introGestor": "El gestor canceló tu reserva de {item} para {periodo}. Lamentamos mucho las molestias.",
+      "introSuporte": "El soporte de Boatzy canceló tu reserva de {item} para {periodo}.",
+      "introClima": "Tu reserva de {item} para {periodo} fue cancelada por condiciones del tiempo u orden de la autoridad marítima. Lamentamos mucho las molestias.",
+      "motivo": "Motivo informado: {motivo}"
     },
     "recusada": {
       "assunto": "No fue posible confirmar tu reserva — elige otra fecha",

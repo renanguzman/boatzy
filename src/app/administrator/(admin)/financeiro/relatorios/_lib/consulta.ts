@@ -3,6 +3,7 @@ import 'server-only';
 import { supabaseAdmin } from '@/lib/supabase';
 import { hojeISO, partesNoFuso } from '@/lib/datas';
 import { ehUuid } from '@/lib/upload-imagem-server';
+import { processarEfeitosReembolsos } from '@/lib/cancelamento/contabil';
 import type { Database } from '@/types/supabase';
 
 /**
@@ -66,7 +67,7 @@ async function nomesDosGestores(ids: string[]): Promise<Map<string, { nome: stri
 
 export type LinhaDemonstrativo = {
   gestor_id: string; nome: string; documento: string | null;
-  pedidos: number; bruto: number; tarifa: number; desconto: number; comissao: number; devido: number; repassado: number;
+  pedidos: number; bruto: number; reembolsado: number; tarifa: number; desconto: number; comissao: number; devido: number; repassado: number;
 };
 
 export async function carregarDemonstrativo(f: FiltrosRelatorio) {
@@ -79,14 +80,14 @@ export async function carregarDemonstrativo(f: FiltrosRelatorio) {
       gestor_id: r.gestor_id,
       nome: nomes.get(r.gestor_id)?.nome ?? '—',
       documento: nomes.get(r.gestor_id)?.documento ?? null,
-      pedidos: Number(r.pedidos), bruto: Number(r.bruto), tarifa: Number(r.tarifa), desconto: Number(r.desconto),
-      comissao: Number(r.comissao), devido: Number(r.devido), repassado: Number(r.repassado),
+      pedidos: Number(r.pedidos), bruto: Number(r.bruto), reembolsado: Number(r.reembolsado ?? 0), tarifa: Number(r.tarifa),
+      desconto: Number(r.desconto), comissao: Number(r.comissao), devido: Number(r.devido), repassado: Number(r.repassado),
     }))
     .sort((a, b) => b.bruto - a.bruto);
 
   const soma = (k: keyof Omit<LinhaDemonstrativo, 'gestor_id' | 'nome' | 'documento'>) => linhas.reduce((s, l) => s + l[k], 0);
   const totais = {
-    pedidos: soma('pedidos'), bruto: soma('bruto'), tarifa: soma('tarifa'), desconto: soma('desconto'),
+    pedidos: soma('pedidos'), bruto: soma('bruto'), reembolsado: soma('reembolsado'), tarifa: soma('tarifa'), desconto: soma('desconto'),
     comissao: soma('comissao'), devido: soma('devido'), repassado: soma('repassado'),
   };
 
@@ -243,13 +244,23 @@ export type ItemConciliacao = {
 const centavos = (v: number) => Math.round(v * 100);
 
 export async function carregarConciliacao(): Promise<ItemConciliacao[]> {
-  const [{ data: pagRec }, { data: lotesRec }, { data: balanco }, { data: abertos }, { data: semComprovante }, { data: recuperar }] = await Promise.all([
-    supabaseAdmin.from('pagamento').select('id, pedido_id, valor, valor_liquido, recebido_em, numero_parcelas').eq('status', 'recebido').limit(LIMITE_EXPORT),
+  // Estornos contábeis/comissões de reembolsos que ficaram para trás (SPEC §129) — antes de conferir.
+  await processarEfeitosReembolsos();
+  const [
+    { data: pagComDinheiro }, { data: lotesRec }, { data: balanco }, { data: abertos }, { data: semComprovante }, { data: recuperar },
+    { data: reembolsosConcluidos }, { data: lotesEstorno },
+  ] = await Promise.all([
+    // Recebidos e os que já tiveram estorno/disputa depois de recebidos (o lançamento do recebimento continua valendo).
+    supabaseAdmin
+      .from('pagamento')
+      .select('id, pedido_id, status, valor, valor_liquido, recebido_em, numero_parcelas')
+      .in('status', ['recebido', 'estornado_parcial', 'estornado', 'em_disputa'])
+      .limit(LIMITE_EXPORT),
     supabaseAdmin.from('lancamento_lote').select('pagamento_id, pedido_id').eq('tipo', 'recebimento').limit(LIMITE_EXPORT),
     supabaseAdmin.rpc('balancete', { p_de: '2000-01-01', p_ate: '2100-12-31', p_base: 'caixa' }),
     supabaseAdmin
       .from('pedido_repasse_situacao')
-      .select('pedido_id, numero, situacao, valor_repassar')
+      .select('pedido_id, numero, situacao, valor_repassar, valor_itens, reembolso_id, reembolso_status')
       .in('situacao', ['a_repassar', 'aguardando_prazo', 'aguardando_passeio', 'aguardando_recebimento', 'retido', 'reembolsado'])
       .limit(LIMITE_EXPORT),
     supabaseAdmin.from('repasse').select('id, numero, valor_total, pago_em').eq('status', 'pago').is('comprovante_key', null).order('pago_em', { ascending: false }).limit(200),
@@ -259,9 +270,17 @@ export async function carregarConciliacao(): Promise<ItemConciliacao[]> {
       .eq('situacao', 'repassado')
       .in('pedido_status', ['reembolsado', 'reembolsado_parcial', 'em_disputa'])
       .limit(500),
+    supabaseAdmin
+      .from('reembolso')
+      .select('id, numero, pedido_id, valor_cliente, concluido_em')
+      .eq('status', 'concluido')
+      .gt('valor_cliente', 0)
+      .limit(LIMITE_EXPORT),
+    supabaseAdmin.from('lancamento_lote').select('origem_ref').eq('tipo', 'estorno').like('origem_ref', 'reembolso:%').limit(LIMITE_EXPORT),
   ]);
 
   const itens: ItemConciliacao[] = [];
+  const pagRec = (pagComDinheiro ?? []).filter((p) => p.status === 'recebido');
   const lancados = new Set((lotesRec ?? []).map((l) => l.pagamento_id));
   const pedidosLancados = new Set((lotesRec ?? []).map((l) => l.pedido_id));
   const conta = new Map((balanco ?? []).map((c) => [c.conta_codigo, c]));
@@ -290,7 +309,8 @@ export async function carregarConciliacao(): Promise<ItemConciliacao[]> {
   });
 
   // 2. Líquido recebido × saldo dos gateways no ledger (1.1.01 Asaas + 1.1.03 Stone/Pagar.me — SPEC §109).
-  const lancadosRec = (pagRec ?? []).filter((p) => lancados.has(p.id));
+  //    Os estornos creditam o caixa e não mexem nos débitos; por isso entram os pagamentos já estornados.
+  const lancadosRec = (pagComDinheiro ?? []).filter((p) => lancados.has(p.id));
   const liquidoPagamentos = lancadosRec.reduce((s, p) => s + Number(p.valor_liquido ?? 0), 0);
   const liquidoAsaas = Number(conta.get('1.1.01')?.debitos ?? 0);
   const liquidoStone = Number(conta.get('1.1.03')?.debitos ?? 0);
@@ -303,19 +323,23 @@ export async function carregarConciliacao(): Promise<ItemConciliacao[]> {
     itens: [],
   });
 
-  // 3. Obrigações com gestores: ledger × pedidos em aberto.
+  // 3. Obrigações com gestores: ledger × pedidos em aberto. Reembolso de cancelamento ainda em andamento:
+  //    o estorno contábil só entra quando conclui, então o ledger ainda tem o valor dos itens (SPEC §129).
   const emAberto = (abertos ?? []).filter((p) => pedidosLancados.has(p.pedido_id));
-  const esperado = emAberto.reduce((s, p) => s + Number(p.valor_repassar), 0);
+  const esperado = emAberto.reduce(
+    (s, p) => s + Number(p.reembolso_id && p.reembolso_status !== 'concluido' ? p.valor_itens : p.valor_repassar),
+    0,
+  );
   const obrigacoes = Number(conta.get('2.1.01')?.saldo ?? 0);
-  const reembolsados = emAberto.filter((p) => p.situacao === 'reembolsado');
+  const reembolsados = emAberto.filter((p) => p.situacao === 'reembolsado' && !p.reembolso_id);
   itens.push({
     chave: 'obrigacoes',
     titulo: 'Obrigações com gestores (ledger × pedidos a repassar)',
     ok: centavos(obrigacoes) === centavos(esperado),
     resumo: `Ledger: R$ ${obrigacoes.toFixed(2)} · pedidos pagos ainda não repassados: R$ ${esperado.toFixed(2)}.`
-      + (reembolsados.length ? ` ${reembolsados.length} pedido(s) reembolsado(s) ainda constam como obrigação (o estorno contábil entra com o fluxo de reembolsos).` : ''),
+      + (reembolsados.length ? ` ${reembolsados.length} pedido(s) reembolsado(s) fora do fluxo de cancelamento (estorno manual) ainda constam como obrigação.` : ''),
     itens: reembolsados.slice(0, 50).map((p) => ({
-      rotulo: `Pedido #${p.numero}`, href: `/administrator/pedidos/${p.pedido_id}`, detalhe: 'reembolsado, mas a obrigação com o gestor segue no ledger',
+      rotulo: `Pedido #${p.numero}`, href: `/administrator/pedidos/${p.pedido_id}`, detalhe: 'reembolsado sem reembolso de cancelamento: a obrigação com o gestor segue no ledger',
     })),
   });
 
@@ -349,6 +373,26 @@ export async function carregarConciliacao(): Promise<ItemConciliacao[]> {
     resumo: (recuperar ?? []).length === 0 ? 'Nenhum pedido repassado foi reembolsado ou contestado.' : `${recuperar!.length} pedido(s) já repassado(s) com reembolso ou disputa: o Boatzy pode precisar recuperar o valor com o gestor.`,
     itens: (recuperar ?? []).map((p) => ({
       rotulo: `Pedido #${p.numero}`, href: `/administrator/pedidos/${p.pedido_id}`, detalhe: `${p.pedido_status.replace('_', ' ')} · repasse #${p.repasse_numero} · R$ ${Number(p.valor_repassar).toFixed(2)}`,
+    })),
+  });
+
+  // 7. Reembolso de cancelamento concluído sem estorno contábil (SPEC §129). Cartão da Pagar.me ainda
+  //    sem recebimento lançado (liquidação pendente) não entra: o estorno espera o recebimento.
+  const comEstorno = new Set((lotesEstorno ?? []).map((l) => l.origem_ref));
+  const semEstorno = (reembolsosConcluidos ?? []).filter(
+    (r) => pedidosLancados.has(r.pedido_id) && !comEstorno.has(`reembolso:${r.id}`),
+  );
+  itens.push({
+    chave: 'reembolso_sem_estorno',
+    titulo: 'Reembolsos de cancelamento sem estorno contábil',
+    ok: semEstorno.length === 0,
+    resumo: semEstorno.length === 0
+      ? 'Todo reembolso concluído tem o estorno lançado (ou espera o recebimento do cartão).'
+      : `${semEstorno.length} reembolso(s) concluído(s) sem estorno no ledger: os valores do reembolso não batem com o recebimento lançado. Confira o pedido.`,
+    itens: semEstorno.slice(0, 50).map((r) => ({
+      rotulo: `Reembolso #${r.numero}`,
+      href: `/administrator/pedidos/${r.pedido_id}`,
+      detalhe: `R$ ${Number(r.valor_cliente).toFixed(2)} devolvido · o log do banco mostra o motivo ("estorno_incoerente")`,
     })),
   });
 

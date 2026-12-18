@@ -128,7 +128,8 @@
       },
       "cancelar": {
         "pergunta": "¿Puedo cancelar una reserva después de solicitarla?",
-        "resposta": "Sí. En <reservas>Mis reservas</reservas> encontrarás el botón \"Cancelar reserva\", disponible mientras esté <b>Esperando confirmación</b> o <b>Esperando el pago</b> (no se cobra nada). Para cancelar una reserva ya pagada, habla con el soporte en la <contato>página de contacto</contato>: el reembolso sigue la <politica>política de cancelación</politica> aceptada en la reserva, con los plazos que aparecen en Mis reservas."
+        "resposta": "Sí. En <reservas>Mis reservas</reservas> encontrarás el botón \"Cancelar reserva\", disponible mientras esté <b>Esperando confirmación</b> o <b>Esperando el pago</b> (no se cobra nada). Para cancelar una reserva ya pagada, habla con el soporte en la <contato>página de contacto</contato>: el reembolso sigue la <politica>política de cancelación</politica> aceptada en la reserva, con los plazos que aparecen en Mis reservas.",
+        "respostaSite": "Sí. En <reservas>Mis reservas</reservas>, abre la reserva y usa el botón \"Cancelar reserva\". Antes del pago, no se cobra nada. Después del pago, la página muestra cuánto vuelve antes de que confirmes: el reembolso sigue la <politica>política de cancelación</politica> aceptada en la reserva y vuelve por el mismo medio de pago. Si el paseo ya comenzó, habla con el soporte en la <contato>página de contacto</contato>."
       },
       "politicaCancelamento": {
         "pergunta": "¿Cómo funciona la política de cancelación?",

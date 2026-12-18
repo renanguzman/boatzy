@@ -24,8 +24,8 @@
       "relEntre": "From {de} to {ate} before",
       "relMenos": "With less than {prazo} notice",
       "integral": "Full refund",
-      "parcial": "{percentual}% of the amount paid",
-      "nenhum": "No refund",
+      "parcial": "{percentual}% of the trip price",
+      "nenhum": "No refund for the trip",
       "naoComparecimento": "includes no-show"
     },
     "escolhaData": "Choose a date to see the deadlines with day and time.",
@@ -36,7 +36,7 @@
       "clima": "Bad weather or a ban by the maritime authority: you choose between a full refund and rescheduling.",
       "dono": "If the owner cancels the trip, you get 100% of the amount paid.",
       "naoComparecimento": "No-show: 30-minute tolerance after the departure time. After that, the policy's last tier applies.",
-      "opcionais": "Paid extra not provided: fully refunded."
+      "opcionais": "Paid extras are refunded 100% in any tier: the policy percentage applies to the trip."
     },
     "politicaCompleta": "Read the full policy",
     "comoCancelar": "To cancel a booking that's already paid, contact Boatzy support through the <contato>contact page</contato>. The refund follows the policy accepted in the booking.",
@@ -77,9 +77,68 @@
       "cancelar": {
         "titulo": "How to cancel",
         "p1": "Before payment, you cancel the request in <reservas>My bookings</reservas>, free of charge.",
-        "p2": "To cancel a booking that's already paid, contact support through the <contato>contact page</contato>. The refund follows the policy saved in the booking and goes back through the same payment method."
+        "p2": "To cancel a booking that's already paid, contact support through the <contato>contact page</contato>. The refund follows the policy saved in the booking and goes back through the same payment method.",
+        "p2Site": "After payment, you can also cancel in <reservas>My bookings</reservas>: the page shows how much you get back before you confirm. The refund follows the policy saved in the booking and goes back to the same payment method."
       },
       "juridico": "Full text"
+    },
+    "cancelar": {
+      "botao": "Cancel booking",
+      "titulo": "Cancel booking",
+      "calculando": "Calculating the refund…",
+      "voceRecebe": "If you cancel now, you get back",
+      "deTotal": "of {total} paid",
+      "semValor": "Under this booking's policy, there is nothing to refund if you cancel now.",
+      "arrependimento": "You are within the change-of-mind window: the full amount paid is refunded.",
+      "linhaPasseio": "Trip ({percentual}%)",
+      "linhaOpcionais": "Extras (100%)",
+      "linhaAvulsas": "Additional charges (100%)",
+      "validoAte": "This amount is valid until {quando}. After that: {resultado}.",
+      "comoVolta": "The amount goes back to the same payment method ({forma}). We'll email you when the refund is made.",
+      "comoVoltaCartao": "On a card, the refund may take up to two statements to show, depending on the bank.",
+      "formas": {
+        "pix": "Pix",
+        "cartao_credito": "credit card"
+      },
+      "motivo": "Want to tell us why? (optional)",
+      "motivoPlaceholder": "E.g.: change of plans",
+      "naoDesfaz": "The cancellation can't be undone, and the date becomes available to other people again.",
+      "confirmar": "Confirm cancellation",
+      "valorMudou": "A policy deadline passed while you were deciding. Check the new amount and confirm again.",
+      "erros": {
+        "desligado": "This booking is already paid: cancellations are handled by Boatzy support through the contact page.",
+        "nao_encontrada": "Booking not found.",
+        "sem_politica": "This booking predates the cancellation policies: cancellations are handled by Boatzy support through the contact page.",
+        "status": "This booking can no longer be canceled.",
+        "ja_comecou": "The trip has already started, so it can no longer be canceled on the site. Contact Boatzy support.",
+        "pedido": "We couldn't calculate this booking's refund on the site. Contact Boatzy support through the contact page.",
+        "existente": "This booking already has a refund on record.",
+        "mudou": "The booking changed while the page was open. Refresh the page.",
+        "falha": "Couldn't cancel right now. Try again in a moment.",
+        "repassado": "The payout for this booking has already been made to the operator: please contact Boatzy support through the contact page."
+      }
+    },
+    "reembolso": {
+      "pendente": "Refund of {valor} in progress",
+      "concluido": "Refund of {valor} made",
+      "semValor": "Nothing to refund under the policy",
+      "detalhe": "To the same payment method",
+      "titulo": "Refund",
+      "devolver": "To refund",
+      "devolvido": "Refunded",
+      "pago": "Amount paid",
+      "emAndamento": "We're processing the refund. We'll email you when it's done.",
+      "feitoEm": "Refund made on {data}.",
+      "semValorCancelamento": "Nothing to refund"
+    },
+    "email": {
+      "reembolso": "Under the booking's cancellation policy, you get {valor} back (of {total} paid). The amount goes back to the same payment method, and we'll email you when the refund is made.",
+      "semReembolso": "Under the booking's cancellation policy, there is nothing to refund for this cancellation.",
+      "rotuloReembolso": "Refund",
+      "rotuloPago": "Amount paid",
+      "reembolsoIntegral": "You get back everything you paid: {valor}. The amount goes back to the same payment method, and we'll email you when the refund is made.",
+      "reembolsoValor": "You get {valor} back (of {total} paid). The amount goes back to the same payment method, and we'll email you when the refund is made.",
+      "semReembolsoValor": "There is nothing to refund for this cancellation."
     }
   }
 }

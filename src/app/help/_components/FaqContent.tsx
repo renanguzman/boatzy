@@ -52,7 +52,10 @@ const LINKS = {
 
 const linkClass = 'text-marinho underline hover:no-underline';
 
-export default function FaqContent() {
+export default function FaqContent({ cancelamentoPeloSite = false }: {
+  /** Cancelamento de reserva paga pelo site ligado (SPEC §127): muda a resposta de "cancelar". */
+  cancelamentoPeloSite?: boolean;
+} = {}) {
   const t = useTranslations('Ajuda');
   const tFiltros = useTranslations('Filtros');
   const [busca, setBusca] = useState('');
@@ -72,13 +75,16 @@ export default function FaqContent() {
   };
   const tagsTexto = Object.fromEntries(['b', ...Object.keys(LINKS)].map((tag) => [tag, (texto: string) => texto]));
 
-  const itens = FAQ.map((item, index) => ({
-    index,
-    categoria: item.categoria,
-    pergunta: t(`faq.${item.id}.pergunta`),
-    resposta: t.rich(`faq.${item.id}.resposta`, tags),
-    respostaTexto: t.markup(`faq.${item.id}.resposta`, tagsTexto),
-  }));
+  const itens = FAQ.map((item, index) => {
+    const chave = item.id === 'cancelar' && cancelamentoPeloSite ? ('cancelar.respostaSite' as const) : (`${item.id}.resposta` as const);
+    return {
+      index,
+      categoria: item.categoria,
+      pergunta: t(`faq.${item.id}.pergunta`),
+      resposta: t.rich(`faq.${chave}`, tags),
+      respostaTexto: t.markup(`faq.${chave}`, tagsTexto),
+    };
+  });
 
   const resultados = termo
     ? itens.filter((item) =>

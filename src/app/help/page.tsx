@@ -4,6 +4,7 @@ import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import FaqContent from './_components/FaqContent';
 import { metadadosPagina } from '@/lib/seo';
+import { modoCancelamentoReembolso } from '@/lib/cancelamento/cancelar';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('Ajuda');
@@ -11,7 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function HelpPage() {
-  const t = await getTranslations('Ajuda');
+  const [t, modo] = await Promise.all([getTranslations('Ajuda'), modoCancelamentoReembolso()]);
   return (
     <div className="min-h-screen flex flex-col">
       <Header />
@@ -26,7 +27,7 @@ export default async function HelpPage() {
         </section>
 
         <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-12">
-          <FaqContent />
+          <FaqContent cancelamentoPeloSite={modo === 'ligado'} />
         </div>
       </main>
 

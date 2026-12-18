@@ -22,7 +22,10 @@
     },
     "cancelada": {
       "label": "Canceled",
-      "note": "You canceled this booking."
+      "note": "You canceled this booking.",
+      "noteGestor": "The operator canceled this booking.",
+      "noteSuporte": "Boatzy support canceled this booking.",
+      "noteClima": "This booking was canceled due to weather conditions or an order from the maritime authority."
     },
     "concluida": {
       "label": "Completed",
@@ -126,7 +129,10 @@
       "reembolsado": "Refunded",
       "reembolsoParcial": "Partial refund",
       "passeioRealizado": "Trip completed",
-      "diaPasseio": "Trip day"
+      "diaPasseio": "Trip day",
+      "canceladaPeloGestor": "Canceled by the operator",
+      "canceladaPeloSuporte": "Canceled by Boatzy support",
+      "canceladaPorClima": "Canceled due to weather or authority"
     },
     "seuPasseio": "Your trip",
     "periodo": "Period",
@@ -213,6 +219,7 @@
       "expiradoTexto": "You weren't charged. If you still want the trip, send a new request.",
       "cancelado": "Order canceled",
       "nenhumCobrado": "You weren't charged."
-    }
+    },
+    "motivoCancelamento": "Reason given"
   }
 }

@@ -15,6 +15,7 @@ import { hojeISO } from '@/lib/datas';
 import { carregarPeriodosPico, carregarPoliticas } from '@/lib/cancelamento/server';
 import { politicaUtilizavel } from '@/lib/cancelamento/regras';
 import { politicaExibicao } from '@/lib/cancelamento/publico';
+import { modoCancelamentoReembolso } from '@/lib/cancelamento/cancelar';
 
 /**
  * Página pública da política de cancelamento (SPEC §125.6): as políticas ativas (geradas das
@@ -30,7 +31,7 @@ export async function generateMetadata(): Promise<Metadata> {
 const tituloClass = 'text-xl font-semibold text-grafite';
 
 export default async function PoliticaCancelamentoPage() {
-  const [t, f, politicas, periodos, { data: termo }] = await Promise.all([
+  const [t, f, politicas, periodos, { data: termo }, modo] = await Promise.all([
     getTranslations('Cancelamento'),
     getFormatos(),
     carregarPoliticas(),
@@ -41,6 +42,7 @@ export default async function PoliticaCancelamentoPage() {
       .eq('identificador', 'politica_cancelamento')
       .eq('status', 'publicado')
       .maybeSingle(),
+    modoCancelamentoReembolso(),
   ]);
 
   const ativas = politicas.filter(politicaUtilizavel).sort((a, b) => a.ordem - b.ordem);
@@ -128,7 +130,8 @@ export default async function PoliticaCancelamentoPage() {
             <section>
               <h2 className={tituloClass}>{t('pagina.cancelar.titulo')}</h2>
               <p className="mt-3">{t.rich('pagina.cancelar.p1', links)}</p>
-              <p className="mt-3">{t.rich('pagina.cancelar.p2', links)}</p>
+              {/* Reserva paga: pelo site quando o cancelamento com reembolso está ligado (SPEC §127). */}
+              <p className="mt-3">{t.rich(modo === 'ligado' ? 'pagina.cancelar.p2Site' : 'pagina.cancelar.p2', links)}</p>
             </section>
 
             {termo?.conteudo && (

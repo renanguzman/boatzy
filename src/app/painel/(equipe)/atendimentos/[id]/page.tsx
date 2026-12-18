@@ -3,7 +3,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import {
   ArrowLeft, MapPin, Ship, Users, CalendarDays, ShoppingCart, User, Phone, Clock, MessageSquare,
-  Lock, UserCheck, Crown,
+  Lock, UserCheck, Crown, Ban,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { expirarPedidosVencidosSemFalhar } from '@/lib/pagamentos/pedidos';
@@ -13,6 +13,14 @@ import { getReservaEquipeDetalhe } from '@/lib/equipe-acesso';
 import type { ReservaStatus } from '@/types/supabase';
 import AdicionarAoCalendario from '../../../(gestao)/agendamentos/[id]/_components/AdicionarAoCalendario';
 import RespostaEquipe from './_components/RespostaEquipe';
+import { quemCancelouReserva } from '@/lib/cancelamento/cancelar';
+import {
+  MENSAGEM_BLOQUEIO_PAINEL, situacaoCancelamentoPainel, situacaoNaoCompareceu, type AtorPainel,
+} from '@/lib/cancelamento/painel';
+import { rotuloQuemCancelou } from '@/lib/cancelamento/rotulos';
+import CancelarReservaPainel from '@/components/painel/cancelamento/CancelarReservaPainel';
+import NaoCompareceuPainel from '@/components/painel/cancelamento/NaoCompareceuPainel';
+import { cancelarReservaEquipe, desfazerNaoCompareceuEquipe, registrarNaoCompareceuEquipe } from '../actions';
 
 const STATUS: Record<ReservaStatus, { label: string; badge: string }> = {
   pendente: { label: 'Pendente', badge: 'bg-amber-100 text-amber-700' },
@@ -20,7 +28,7 @@ const STATUS: Record<ReservaStatus, { label: string; badge: string }> = {
   expirada: { label: 'Pagamento expirado', badge: 'bg-slate-100 text-slate-500' },
   confirmada: { label: 'Confirmada', badge: 'bg-emerald-100 text-emerald-700' },
   recusada: { label: 'Recusada', badge: 'bg-red-100 text-red-600' },
-  cancelada: { label: 'Cancelada pelo cliente', badge: 'bg-slate-200 text-slate-600' },
+  cancelada: { label: 'Cancelada', badge: 'bg-slate-200 text-slate-600' },
   concluida: { label: 'Concluída', badge: 'bg-sky-100 text-sky-700' },
 };
 
@@ -44,6 +52,19 @@ export default async function AtendimentoDetalhePage({ params }: { params: Promi
   if (!r) notFound();
 
   const s = STATUS[r.status];
+  // Cancelar (D24) e "cliente não compareceu" (D25) — SPEC §130. A equipe não vê valores.
+  const ator: AtorPainel = { userId: user.id, ownerId: r.ownerId, membroId: r.membroId, nome: '' };
+  const [quemCancelou, cancelarSituacao, naoCompareceu] = await Promise.all([
+    r.status === 'cancelada' ? quemCancelouReserva(r.id) : Promise.resolve(null),
+    r.status === 'aguardando_pagamento' || r.status === 'confirmada'
+      ? situacaoCancelamentoPainel(r.id, ator)
+      : Promise.resolve(null),
+    situacaoNaoCompareceu(r.id, r.ownerId),
+  ]);
+  const bloqueioCancelar = cancelarSituacao && !cancelarSituacao.pode
+    && ['desligado', 'sem_politica', 'pedido', 'existente', 'repassado'].includes(cancelarSituacao.motivo)
+    ? MENSAGEM_BLOQUEIO_PAINEL[cancelarSituacao.motivo]
+    : null;
   const TipoIcon = r.tipo === 'embarcacao' ? Ship : MapPin;
   const periodo =
     r.modalidade_preco === 'diaria' && r.data_fim_reserva
@@ -249,6 +270,35 @@ export default async function AtendimentoDetalhePage({ params }: { params: Promi
                 </p>
               )}
             </section>
+          )}
+
+          {quemCancelou && (
+            <section className="rounded-2xl border border-slate-200 bg-white shadow-sm p-4 sm:p-5">
+              <h2 className="flex items-center gap-1.5 text-sm font-bold text-[#0B2447]">
+                <Ban className="h-4 w-4" /> Reserva cancelada
+              </h2>
+              <p className="mt-2 text-sm text-slate-600">{rotuloQuemCancelou(quemCancelou, 'equipe')}.</p>
+              {quemCancelou.motivo && <p className="mt-1 text-xs text-slate-500">Motivo: “{quemCancelou.motivo}”</p>}
+            </section>
+          )}
+
+          {naoCompareceu && (
+            <NaoCompareceuPainel
+              reservaId={r.id}
+              situacao={naoCompareceu}
+              registrar={registrarNaoCompareceuEquipe}
+              desfazer={desfazerNaoCompareceuEquipe}
+            />
+          )}
+
+          {cancelarSituacao && (
+            <CancelarReservaPainel
+              reservaId={r.id}
+              situacao={cancelarSituacao}
+              mensagemBloqueio={bloqueioCancelar}
+              modo="equipe"
+              cancelar={cancelarReservaEquipe}
+            />
           )}
 
           {(r.status === 'confirmada' || r.status === 'aguardando_pagamento') && (

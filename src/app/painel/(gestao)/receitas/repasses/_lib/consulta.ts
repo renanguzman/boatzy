@@ -45,13 +45,14 @@ export async function totaisDeRepasse(gestorId: string): Promise<TotaisRepasse> 
 export type PedidoDoGestor = Pick<
   LinhaView,
   'pedido_id' | 'numero' | 'tipo' | 'situacao' | 'valor_repassar' | 'fim_passeio' | 'liberado_em' | 'repasse_id' | 'repasse_numero' | 'repasse_pago_em'
+  | 'reembolso_id' | 'reembolso_status' | 'valor_itens'
 > & { item_nome: string; cliente_nome: string };
 
 export async function carregarPedidosDoGestor(gestorId: string, aba: AbaGestor): Promise<{ linhas: PedidoDoGestor[]; truncado: boolean }> {
   const LIMITE = 500;
   let q = supabaseAdmin
     .from('pedido_repasse_situacao')
-    .select('pedido_id, numero, tipo, situacao, valor_repassar, fim_passeio, liberado_em, repasse_id, repasse_numero, repasse_pago_em, reserva_id, cliente_id')
+    .select('pedido_id, numero, tipo, situacao, valor_repassar, fim_passeio, liberado_em, repasse_id, repasse_numero, repasse_pago_em, reserva_id, cliente_id, reembolso_id, reembolso_status, valor_itens')
     .eq('gestor_id', gestorId)
     .order('fim_passeio', { ascending: false, nullsFirst: false })
     .limit(LIMITE + 1);

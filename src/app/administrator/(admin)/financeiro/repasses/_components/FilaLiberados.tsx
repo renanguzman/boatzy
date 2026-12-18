@@ -127,6 +127,9 @@ export default function FilaLiberados({ grupos }: { grupos: GrupoGestor[] }) {
                       <td className="px-2 py-2.5">
                         <Link href={`/administrator/pedidos/${p.pedido_id}`} className="font-semibold text-[#0B3D91] hover:underline">#{p.numero}</Link>
                         {p.tipo === 'avulso' && <span className="ml-1.5 rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700">avulsa</span>}
+                        {p.reembolso_id && (
+                          <span title={`Reserva cancelada: o gestor recebe ${brl(Number(p.valor_repassar))} de ${brl(Number(p.valor_itens))} (política de cancelamento).`} className="ml-1.5 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">cancelada</span>
+                        )}
                       </td>
                       <td className="px-2 py-2.5 text-slate-700">
                         <span className="block max-w-[220px] truncate">{p.item_nome}</span>

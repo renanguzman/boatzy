@@ -3,13 +3,17 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import {
   Anchor, ArrowLeft, CalendarDays, HandCoins, MapPin, MessageSquare, Receipt, ShieldCheck, ShoppingCart, Ship, Star,
-  User, Users, Wallet, Handshake,
+  Undo2, User, Users, Wallet, Handshake,
 } from 'lucide-react';
 import { supabaseAdmin } from '@/lib/supabase';
 import { getTranslations } from 'next-intl/server';
 import { COLUNAS_POLITICA_RESERVA, politicaDaReserva, type LinhaPoliticaReserva } from '@/lib/cancelamento/server';
 import { rotulosFaixas } from '@/lib/cancelamento/publico';
 import { textoAntecedencia } from '@/lib/cancelamento/descricao';
+import { quemCancelouReserva, reembolsoDaReserva } from '@/lib/cancelamento/cancelar';
+import { rotuloQuemCancelou, textoRegraReembolso } from '@/lib/cancelamento/rotulos';
+import { prazosDeJson } from '@/lib/cancelamento/server';
+import CancelarReservaSuporte from './_components/CancelarReservaSuporte';
 import { formatCurrencyPrecise } from '@/lib/utils';
 import { formatarDataHoraBR } from '@/lib/termos/formato';
 import { formatarData } from '@/lib/datas';
@@ -161,10 +165,20 @@ export default async function AdminReservaDetalhePage({ params }: { params: Prom
 
   // Política de cancelamento congelada na solicitação + prova do aceite (SPEC §125.6). IP e navegador
   // em leitura à parte: sem a migration 20261218 aplicada, a página segue sem eles.
-  const [politica, { data: provaAceite }] = await Promise.all([
+  // Cancelamento (SPEC §127): quem cancelou, motivo e reembolso — também em leitura à parte.
+  // C4 (SPEC §130): quem cancelou (nome, em nome de quem) e o registro de não comparecimento.
+  const [politica, { data: provaAceite }, cancelamento, reembolso, { data: naoCompareceu }] = await Promise.all([
     politicaDaReserva(data as unknown as LinhaPoliticaReserva & { id: string }, 'pt-BR'),
     supabaseAdmin.from('reserva').select('politica_aceite_ip, politica_aceite_user_agent').eq('id', id).maybeSingle(),
+    r.status === 'cancelada' ? quemCancelouReserva(id) : Promise.resolve(null),
+    r.status === 'cancelada' ? reembolsoDaReserva(id) : Promise.resolve(null),
+    supabaseAdmin
+      .from('reserva')
+      .select('nao_compareceu_em, nao_compareceu_por_nome, nao_compareceu_membro_id, nao_compareceu_obs')
+      .eq('id', id)
+      .maybeSingle(),
   ]);
+  const podeCancelarSuporte = ['pendente', 'aguardando_pagamento', 'confirmada', 'concluida'].includes(r.status);
   const tCanc = politica ? await getTranslations({ locale: 'pt-BR', namespace: 'Cancelamento' }) : null;
   const periodosPolitica = politica && tCanc
     ? rotulosFaixas(
@@ -278,10 +292,39 @@ export default async function AdminReservaDetalhePage({ params }: { params: Prom
               <Campo label="Respondida em">{dh(r.respondido_em)}</Campo>
               <Campo label="Aceita em">{dh(r.aceita_em)}</Campo>
               {r.cancelada_em && <Campo label="Cancelada em">{dh(r.cancelada_em)}</Campo>}
+              {cancelamento && <div className="col-span-2"><Campo label="Quem cancelou">{rotuloQuemCancelou(cancelamento, 'admin')}</Campo></div>}
+              {cancelamento?.motivo && (
+                <div className="col-span-2"><Campo label="Motivo do cancelamento">{cancelamento.motivo}</Campo></div>
+              )}
+              {naoCompareceu?.nao_compareceu_em && (
+                <div className="col-span-2">
+                  <Campo label="Cliente não compareceu">
+                    Registrado{naoCompareceu.nao_compareceu_por_nome ? ` por ${naoCompareceu.nao_compareceu_por_nome}${naoCompareceu.nao_compareceu_membro_id ? ' (equipe)' : ' (gestor)'}` : ''} em {dh(naoCompareceu.nao_compareceu_em)}
+                    {naoCompareceu.nao_compareceu_obs ? ` · “${naoCompareceu.nao_compareceu_obs}”` : ''}
+                  </Campo>
+                </div>
+              )}
               {r.expirada_em && <Campo label="Expirada em">{dh(r.expirada_em)}</Campo>}
               <Campo label="ID da reserva"><CopiarValor valor={r.id} curto /></Campo>
             </div>
           </Card>
+
+          {reembolso && (
+            <Card titulo="Reembolso" icon={Undo2}>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <Campo label="Pago">{formatCurrencyPrecise(reembolso.valorPago)}</Campo>
+                <Campo label="Ao cliente">{formatCurrencyPrecise(reembolso.valorCliente)}</Campo>
+                <Campo label="Gestor ainda recebe">{formatCurrencyPrecise(reembolso.gestorMantido)}</Campo>
+                <Campo label="Situação">
+                  {reembolso.concluido ? `Concluído${reembolso.concluidoEm ? ` em ${dh(reembolso.concluidoEm)}` : ''}` : 'Pendente'}
+                </Campo>
+              </div>
+              <p className="mt-3 text-xs text-slate-500">
+                {textoRegraReembolso(reembolso.regra, reembolso.percentual, cancelamento?.por ?? null)}{' '}
+                <Link href="/administrator/cancelamento/reembolsos?filtro=todos" className="font-semibold text-[#0B2447] hover:underline">Ver na fila de reembolsos</Link>
+              </p>
+            </Card>
+          )}
 
           {politica && (
             <Card titulo="Política de cancelamento" icon={ShieldCheck}>
@@ -319,6 +362,9 @@ export default async function AdminReservaDetalhePage({ params }: { params: Prom
         </div>
 
         <div className="space-y-6">
+          {podeCancelarSuporte && (
+            <CancelarReservaSuporte reservaId={r.id} temPolitica={!!prazosDeJson((data as unknown as LinhaPoliticaReserva).politica_prazos)} />
+          )}
           <Card titulo="Cliente" icon={User}><DadosPessoa u={r.cliente} papel="Cliente" /></Card>
           <Card titulo="Gestor (dono da embarcação)" icon={Anchor}><DadosPessoa u={r.owner} papel="Gestor" /></Card>
 

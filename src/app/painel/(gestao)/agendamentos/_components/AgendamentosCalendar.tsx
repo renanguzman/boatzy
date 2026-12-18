@@ -39,7 +39,7 @@ export const STATUS = {
   aguardando_pagamento: { label: 'Aguardando pagamento', dot: 'bg-violet-500', chip: 'bg-violet-50 text-violet-800 border-violet-200', bar: 'bg-violet-500' },
   confirmada: { label: 'Confirmada', dot: 'bg-emerald-500', chip: 'bg-emerald-50 text-emerald-800 border-emerald-200', bar: 'bg-emerald-500' },
   recusada: { label: 'Recusada', dot: 'bg-red-500', chip: 'bg-red-50 text-red-700 border-red-200', bar: 'bg-red-500' },
-  cancelada: { label: 'Cancelada pelo cliente', dot: 'bg-slate-400', chip: 'bg-slate-50 text-slate-500 border-slate-200', bar: 'bg-slate-400' },
+  cancelada: { label: 'Cancelada', dot: 'bg-slate-400', chip: 'bg-slate-50 text-slate-500 border-slate-200', bar: 'bg-slate-400' },
   concluida: { label: 'Concluída', dot: 'bg-sky-500', chip: 'bg-sky-50 text-sky-800 border-sky-200', bar: 'bg-sky-500' },
   expirada: { label: 'Pagamento expirado', dot: 'bg-slate-300', chip: 'bg-slate-50 text-slate-400 border-slate-200', bar: 'bg-slate-300' },
 } as const;

@@ -86,6 +86,7 @@ export async function exportarDemonstrativo(querystring: string): Promise<Result
       'CPF/CNPJ': l.documento ?? '',
       Pedidos: l.pedidos,
       'Bruto pago pelos clientes (R$)': l.bruto,
+      'Reembolsado aos clientes (R$)': l.reembolsado,
       'Tarifas dos gateways (R$)': l.tarifa,
       'Descontos — cupons + Pix (R$)': l.desconto,
       'Comissão Boatzy (R$)': l.comissao,
@@ -113,8 +114,13 @@ export async function exportarDetalhePedidos(querystring: string): Promise<Resul
       // "cobrado − total" misturaria os dois.
       const juros = Number(p.valor_juros);
       const descontoPix = Number(p.valor_desconto_pix);
+      // Cancelamento com reembolso (SPEC §129): o Boatzy fica com o que sobra do pagamento depois do
+      // cliente e do gestor (valor pago = ao cliente + gestor + Boatzy).
+      const boatzyBruto = p.reembolso_id
+        ? Number(p.pagamento_valor) - Number(p.reembolso_valor_cliente ?? 0) - Number(p.gestor_mantido ?? 0)
+        : Number(p.valor_comissao) - Number(p.valor_desconto) - descontoPix + juros;
       const receitaLiquida = p.valor_tarifa != null
-        ? Math.round((Number(p.valor_comissao) - Number(p.valor_desconto) - descontoPix + juros - Number(p.valor_tarifa)) * 100) / 100
+        ? Math.round((boatzyBruto - Number(p.valor_tarifa)) * 100) / 100
         : '';
       return {
         Pedido: p.numero,
@@ -134,6 +140,9 @@ export async function exportarDetalhePedidos(querystring: string): Promise<Resul
         'Tarifa do gateway (R$)': tarifa,
         'Líquido recebido (R$)': p.valor_liquido != null ? Number(p.valor_liquido) : '',
         'Valor do gestor (R$)': Number(p.valor_itens),
+        // Cancelamento com reembolso (SPEC §129): devolvido ao cliente e o que o gestor ainda recebe.
+        'Reembolsado ao cliente (R$)': p.reembolso_id ? Number(p.reembolso_valor_cliente ?? 0) : '',
+        'Gestor recebe (R$)': Number(p.valor_repassar),
         'Comissão Boatzy (R$)': Number(p.valor_comissao),
         'Desconto/cupom (R$)': Number(p.valor_desconto),
         'Desconto Pix (R$)': descontoPix,

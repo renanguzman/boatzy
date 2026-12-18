@@ -2,9 +2,9 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Webhook, Loader2, Play, Plus, TriangleAlert } from 'lucide-react';
+import { Webhook, Loader2, Play, Plus, RefreshCw, TriangleAlert } from 'lucide-react';
 import type { AsaasWebhookConfig } from '@/lib/asaas/tipos';
-import { cadastrarWebhookAsaas, reativarWebhookAsaas } from '../actions';
+import { atualizarEventosWebhookAsaas, cadastrarWebhookAsaas, reativarWebhookAsaas } from '../actions';
 
 type Props = {
   habilitado: boolean;
@@ -13,6 +13,8 @@ type Props = {
   urlSugerida: string;
   emailSugerido: string;
   tokenWebhookConfigurado: boolean;
+  /** Eventos que o Boatzy trata (`EVENTOS_ASSINADOS`) — para avisar quando o webhook cadastrado está desatualizado. */
+  eventosBoatzy: string[];
 };
 
 const inputCls =
@@ -33,7 +35,7 @@ function SituacaoBadge({ w }: { w: AsaasWebhookConfig }) {
 }
 
 export default function WebhooksAsaasCard({
-  habilitado, webhooks, erro, urlSugerida, emailSugerido, tokenWebhookConfigurado,
+  habilitado, webhooks, erro, urlSugerida, emailSugerido, tokenWebhookConfigurado, eventosBoatzy,
 }: Props) {
   const router = useRouter();
   const [formAberto, setFormAberto] = useState(false);
@@ -41,6 +43,7 @@ export default function WebhooksAsaasCard({
   const [email, setEmail] = useState(emailSugerido);
   const [salvando, setSalvando] = useState(false);
   const [reativando, setReativando] = useState<string | null>(null);
+  const [atualizando, setAtualizando] = useState<string | null>(null);
   const [mensagem, setMensagem] = useState<{ ok: boolean; texto: string } | null>(null);
 
   async function handleCadastrar(e: React.FormEvent) {
@@ -66,6 +69,19 @@ export default function WebhooksAsaasCard({
     setReativando(null);
     if (r.ok) {
       setMensagem({ ok: true, texto: 'Fila reativada.' });
+      router.refresh();
+    } else {
+      setMensagem({ ok: false, texto: r.error });
+    }
+  }
+
+  async function handleAtualizarEventos(id: string) {
+    setAtualizando(id);
+    setMensagem(null);
+    const r = await atualizarEventosWebhookAsaas(id);
+    setAtualizando(null);
+    if (r.ok) {
+      setMensagem({ ok: true, texto: 'Eventos do webhook atualizados.' });
       router.refresh();
     } else {
       setMensagem({ ok: false, texto: r.error });
@@ -121,6 +137,30 @@ export default function WebhooksAsaasCard({
               {semWww(w.url) !== semWww(urlSugerida) && (
                 <p className="text-[11px] text-slate-400 mt-1">URL diferente da deste ambiente ({urlSugerida}).</p>
               )}
+              {(() => {
+                const faltando = eventosBoatzy.filter((e) => !w.events.includes(e));
+                if (faltando.length === 0) return null;
+                return (
+                  <div className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-amber-50 px-3 py-2">
+                    <span className="flex items-start gap-1.5 text-xs text-amber-800">
+                      <TriangleAlert className="mt-px w-3.5 h-3.5 flex-shrink-0" />
+                      <span>
+                        {faltando.length === 1 ? 'Falta 1 evento' : `Faltam ${faltando.length} eventos`} que o Boatzy trata:{' '}
+                        <code className="text-[11px]">{faltando.join(', ')}</code>
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleAtualizarEventos(w.id)}
+                      disabled={atualizando === w.id}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800 hover:text-amber-900 disabled:opacity-50 whitespace-nowrap"
+                    >
+                      {atualizando === w.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+                      Atualizar eventos
+                    </button>
+                  </div>
+                );
+              })()}
               {w.interrupted && (
                 <div className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-red-50 px-3 py-2">
                   <span className="flex items-center gap-1.5 text-xs text-red-700">

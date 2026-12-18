@@ -2,13 +2,21 @@
 
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { createClient } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { cancelarPedidoAguardando } from '@/lib/pagamentos/pedidos';
 import { cancelarAvulsasDaReserva } from '@/lib/pagamentos/avulso';
 import { emailReservaCancelada } from '@/lib/emails/reserva-cliente';
 import { emailGestorReservaCancelada } from '@/lib/emails/reserva-gestor';
+import {
+  cancelarReservaPagaCliente,
+  previaCancelamentoCliente,
+  type BloqueioCancelamento,
+  type PreviaCancelamento,
+} from '@/lib/cancelamento/cancelar';
+import { processarReembolsos } from '@/lib/cancelamento/estorno';
+import { isIdioma, IDIOMA_PADRAO, type Idioma } from '@/i18n/config';
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -60,7 +68,7 @@ export async function cancelarReserva(reservaId: string): Promise<ActionResult> 
 
   const { error } = await supabaseAdmin
     .from('reserva')
-    .update({ status: 'cancelada', cancelada_em: new Date().toISOString() })
+    .update({ status: 'cancelada', cancelada_em: new Date().toISOString(), cancelada_por: 'cliente', cancelada_por_usuario: user.id })
     .eq('id', reservaId)
     .eq('status', reserva.status);
 
@@ -76,6 +84,74 @@ export async function cancelarReserva(reservaId: string): Promise<ActionResult> 
   revalidatePath('/minhas-reservas');
   revalidatePath(`/minhas-reservas/${reservaId}`);
   revalidatePath('/painel/agendamentos');
+  return { ok: true };
+}
+
+// ─── Reserva paga: cancelamento com reembolso (SPEC §127) ────────────────────
+
+type ResultadoPrevia = { ok: true; previa: PreviaCancelamento } | { ok: false; error: string };
+
+async function idiomaAtual(): Promise<Idioma> {
+  const locale = await getLocale();
+  return isIdioma(locale) ? locale : IDIOMA_PADRAO;
+}
+
+async function mensagemBloqueio(motivo: BloqueioCancelamento | 'mudou' | 'falha'): Promise<string> {
+  const t = await getTranslations('Cancelamento.cancelar.erros');
+  return t(motivo);
+}
+
+/** Quanto volta se o cliente cancelar agora (calculado no servidor, na hora). */
+export async function previaCancelamento(reservaId: string): Promise<ResultadoPrevia> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: await mensagemBloqueio('nao_encontrada') };
+  const r = await previaCancelamentoCliente(reservaId, user.id, await idiomaAtual());
+  return r.ok ? r : { ok: false, error: await mensagemBloqueio(r.motivo) };
+}
+
+type ResultadoCancelarPaga =
+  | { ok: true }
+  | { ok: false; error: string; previa?: PreviaCancelamento };
+
+/**
+ * Cancela a reserva paga com o reembolso da política. `valorEsperado` é o que a tela mostrou: se
+ * um prazo passou nesse meio tempo, devolve a prévia nova para o cliente confirmar de novo.
+ */
+export async function cancelarReservaPaga(
+  reservaId: string,
+  valorEsperado: number,
+  motivo: string,
+): Promise<ResultadoCancelarPaga> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: await mensagemBloqueio('nao_encontrada') };
+
+  const r = await cancelarReservaPagaCliente({
+    reservaId, clienteId: user.id, valorEsperado, motivo: motivo || null, idioma: await idiomaAtual(),
+  });
+  if (!r.ok) {
+    if (r.motivo === 'valor_mudou') {
+      const t = await getTranslations('Cancelamento.cancelar');
+      return { ok: false, error: t('valorMudou'), previa: r.previa };
+    }
+    return { ok: false, error: await mensagemBloqueio(r.motivo) };
+  }
+
+  // E-mails do cancelamento e o estorno automático (SPEC §128) — depois da resposta ao cliente.
+  const reembolsoIds = r.reembolsoIds;
+  after(() =>
+    Promise.all([
+      emailReservaCancelada(reservaId),
+      emailGestorReservaCancelada(reservaId),
+      processarReembolsos(reembolsoIds),
+    ]),
+  );
+
+  revalidatePath('/minhas-reservas');
+  revalidatePath(`/minhas-reservas/${reservaId}`);
+  revalidatePath('/painel/agendamentos');
+  revalidatePath('/administrator/cancelamento/reembolsos');
   return { ok: true };
 }
 

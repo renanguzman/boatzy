@@ -128,7 +128,8 @@
       },
       "cancelar": {
         "pergunta": "Can I cancel a booking after requesting it?",
-        "resposta": "Yes. In <reservas>My bookings</reservas> you'll find the \"Cancel booking\" button, available while it's <b>Awaiting confirmation</b> or <b>Awaiting payment</b> (nothing is charged). To cancel a booking that's already paid, contact support through the <contato>contact page</contato>: the refund follows the <politica>cancellation policy</politica> accepted in the booking, with the deadlines shown in My bookings."
+        "resposta": "Yes. In <reservas>My bookings</reservas> you'll find the \"Cancel booking\" button, available while it's <b>Awaiting confirmation</b> or <b>Awaiting payment</b> (nothing is charged). To cancel a booking that's already paid, contact support through the <contato>contact page</contato>: the refund follows the <politica>cancellation policy</politica> accepted in the booking, with the deadlines shown in My bookings.",
+        "respostaSite": "Yes. In <reservas>My bookings</reservas>, open the booking and use the \"Cancel booking\" button. Before payment, nothing is charged. After payment, the page shows how much you get back before you confirm: the refund follows the <politica>cancellation policy</politica> accepted in the booking and goes back to the same payment method. If the trip has already started, contact support through the <contato>contact page</contato>."
       },
       "politicaCancelamento": {
         "pergunta": "How does the cancellation policy work?",

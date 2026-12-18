@@ -157,7 +157,14 @@ function montarLinhaDoTempo(d: DetalhePedido): ItemTempo[] {
     itens.push({
       em: e.criado_em,
       titulo: e.evento === 'link_copiado' && dados.canal === 'whatsapp' ? 'Gestor enviou o link pelo WhatsApp' : titulo,
-      detalhe: [e.ator?.name, typeof dados.para === 'string' ? dados.para : null, typeof dados.motivo === 'string' ? dados.motivo : null]
+      detalhe: [
+        e.ator?.name,
+        typeof dados.para === 'string' ? dados.para : null,
+        typeof dados.valor_cliente === 'number' ? `ao cliente: ${formatCurrencyPrecise(dados.valor_cliente)}` : null,
+        typeof dados.valor === 'number' && e.evento === 'reembolso_concluido' ? formatCurrencyPrecise(dados.valor) : null,
+        typeof dados.motivo === 'string' ? dados.motivo : null,
+        typeof dados.obs === 'string' ? dados.obs : null,
+      ]
         .filter(Boolean).join(' · ') || undefined,
       origem: e.ator_papel === 'gestor' ? 'gestor' : e.ator_papel === 'cliente' ? 'cliente' : e.ator_papel === 'admin' ? 'admin' : 'sistema',
     });
@@ -210,6 +217,10 @@ const EVENTO_PEDIDO_LABEL: Record<string, string> = {
   email_enviado: 'E-mail da cobrança enviado ao cliente',
   cancelado: 'Gestor cancelou a cobrança',
   pago_apos_encerramento: 'ATENÇÃO: pagamento confirmado depois do pedido encerrado — estorne ou reative',
+  cancelamento_reembolso: 'Reserva cancelada com reembolso (ver Cancelamento → Reembolsos)',
+  nao_compareceu: 'Gestor/equipe registrou: cliente não compareceu',
+  nao_compareceu_desfeito: 'Registro de não comparecimento desfeito',
+  reembolso_concluido: 'Reembolso ao cliente concluído',
 };
 
 const TIPO_ITEM_LABEL: Record<string, string> = { produto: 'Produto', servico: 'Serviço', taxa: 'Taxa', outro: 'Outro' };
@@ -489,7 +500,13 @@ export default async function AdminPedidoDetalhePage({ params }: { params: Promi
   const descontoPix = Number(pagamentoPago?.valor_desconto_pix ?? 0);
   const tarifa = pagamentoPago?.valor_tarifa != null ? Number(pagamentoPago.valor_tarifa) : null;
   const receitaBoatzy = Number(p.valor_comissao) - Number(p.valor_desconto) - descontoPix;
-  const margem = tarifa != null ? receitaBoatzy + juros - tarifa : null;
+  // Cancelamento com reembolso (SPEC §129): o Boatzy fica com o que sobra do pagamento depois do
+  // cliente e do gestor (já inclui a parte proporcional dos juros).
+  const rpReembolso = d.repasse?.reembolso_id ? d.repasse : null;
+  const boatzyRetido = rpReembolso && pagamentoPago
+    ? Number(pagamentoPago.valor) - Number(rpReembolso.reembolso_valor_cliente ?? 0) - rpReembolso.valor_repassar
+    : null;
+  const margem = tarifa != null ? (boatzyRetido ?? receitaBoatzy + juros) - tarifa : null;
   const aguardandoLiquidacao = !!pagamentoPago && pagamentoPago.valor_liquido == null;
   const gateways = [...new Set(d.pagamentos.map((pg) => pg.gateway))];
   const clientesPagarme = [...new Map(
@@ -649,14 +666,27 @@ export default async function AdminPedidoDetalhePage({ params }: { params: Promi
                   valor={tarifa != null ? `−${brl(tarifa)}` : aguardandoLiquidacao ? 'a apurar' : '—'}
                   cor="text-amber-600"
                 />
-                <Linha label="Repasse ao gestor" valor={brl(p.valor_itens)} cor="text-sky-700" />
+                {d.repasse?.reembolso_id ? (
+                  <>
+                    <Linha label="Reembolso ao cliente (cancelamento)" valor={`−${brl(d.repasse.reembolso_valor_cliente)}`} cor="text-red-600" />
+                    <Linha label="Repasse ao gestor (parte dele)" valor={brl(d.repasse.valor_repassar)} cor="text-sky-700" />
+                  </>
+                ) : (
+                  <Linha label="Repasse ao gestor" valor={brl(p.valor_itens)} cor="text-sky-700" />
+                )}
+                {boatzyRetido != null ? (
+                  <Linha label="Receita Boatzy retida no cancelamento" valor={brl(boatzyRetido)} />
+                ) : (
+                  <>
+                    <Linha
+                      label={descontoPix > 0 ? 'Receita Boatzy (comissão − cupom − desconto Pix)' : 'Receita Boatzy (comissão − desconto)'}
+                      valor={brl(receitaBoatzy)}
+                    />
+                    {juros > 0 && <Linha label="Juros do parcelado (receita)" valor={`+${brl(juros)}`} />}
+                  </>
+                )}
                 <Linha
-                  label={descontoPix > 0 ? 'Receita Boatzy (comissão − cupom − desconto Pix)' : 'Receita Boatzy (comissão − desconto)'}
-                  valor={brl(receitaBoatzy)}
-                />
-                {juros > 0 && <Linha label="Juros do parcelado (receita)" valor={`+${brl(juros)}`} />}
-                <Linha
-                  label={juros > 0 ? 'Margem Boatzy (+ juros − tarifa)' : 'Margem Boatzy (− tarifa)'}
+                  label={boatzyRetido != null ? 'Margem Boatzy (retido − tarifa)' : juros > 0 ? 'Margem Boatzy (+ juros − tarifa)' : 'Margem Boatzy (− tarifa)'}
                   valor={margem != null ? brl(margem) : pagamentoPago ? 'após a liquidação' : 'após o pagamento'}
                   destaque
                 />
@@ -710,6 +740,18 @@ export default async function AdminPedidoDetalhePage({ params }: { params: Promi
                   </p>
                   {!rp.lancado && pagamentoPago?.status === 'recebido' && (
                     <p className="mt-1 text-xs text-amber-700">Recebimento ainda sem lançamento contábil — verifique na conciliação.</p>
+                  )}
+                  {rp.reembolso_id && (
+                    <p className="mt-1 text-xs text-slate-500">
+                      Reserva cancelada com reembolso: o gestor recebe {brl(rp.valor_repassar)} de {brl(p.valor_itens)}
+                      {rp.reembolso_status !== 'concluido'
+                        ? ' quando o reembolso ao cliente concluir.'
+                        : rp.estornoLancado
+                          ? ' · estorno contábil lançado.'
+                          : rp.lancado
+                            ? <> · <b className="text-amber-700">estorno contábil pendente</b> (veja a conciliação).</>
+                            : ' · o estorno contábil entra junto com o lançamento do recebimento.'}
+                    </p>
                   )}
                 </div>
               );

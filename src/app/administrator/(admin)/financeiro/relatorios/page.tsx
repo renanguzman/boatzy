@@ -141,22 +141,24 @@ export default async function AdminRelatoriosPage({ searchParams }: { searchPara
             ))}
           </div>
           <div className="overflow-x-auto rounded-2xl border border-slate-100 bg-white shadow-sm">
-            <table className="w-full min-w-[960px] text-left text-sm">
+            <table className="w-full min-w-[1060px] text-left text-sm">
               <thead><tr className="border-b border-slate-100">
                 <th className={th}>Gestor</th><th className={`${th} text-right`}>Pedidos</th><th className={`${th} text-right`}>Bruto</th>
+                <th className={`${th} text-right`} title="Devolvido aos clientes em cancelamentos (o razão estorna a obrigação e a comissão na proporção)">Reembolsado</th>
                 <th className={`${th} text-right`}>Tarifas (Asaas + Stone)</th><th className={`${th} text-right`} title="Cupons + desconto Pix (pagos pelo Boatzy)">Descontos (cupom + Pix)</th>
                 <th className={`${th} text-right`}>Comissão</th><th className={`${th} text-right`}>Devido ao gestor</th>
                 <th className={`${th} text-right`}>Repassado</th><th className={`${th} text-right`}>Saldo do período</th>
               </tr></thead>
               <tbody className="divide-y divide-slate-50">
                 {demonstrativo.linhas.length === 0 && (
-                  <tr><td colSpan={9} className="px-4 py-10 text-center text-sm text-slate-400">Sem lançamentos neste período.</td></tr>
+                  <tr><td colSpan={10} className="px-4 py-10 text-center text-sm text-slate-400">Sem lançamentos neste período.</td></tr>
                 )}
                 {demonstrativo.linhas.map((l) => (
                   <tr key={l.gestor_id}>
                     <td className="px-4 py-3"><span className="font-semibold text-slate-800">{l.nome}</span><span className="block text-xs text-slate-400">{l.documento ?? ''}</span></td>
                     <td className="px-4 py-3 text-right text-slate-600">{l.pedidos}</td>
                     <td className="px-4 py-3 text-right text-slate-700">{brl(l.bruto)}</td>
+                    <td className="px-4 py-3 text-right text-red-700">{l.reembolsado > 0 ? `−${brl(l.reembolsado)}` : brl(0)}</td>
                     <td className="px-4 py-3 text-right text-amber-700">{brl(l.tarifa)}</td>
                     <td className="px-4 py-3 text-right text-slate-600">{brl(l.desconto)}</td>
                     <td className="px-4 py-3 text-right text-slate-700">{brl(l.comissao)}</td>
@@ -169,7 +171,9 @@ export default async function AdminRelatoriosPage({ searchParams }: { searchPara
               {demonstrativo.linhas.length > 0 && (
                 <tfoot><tr className="border-t border-slate-200 bg-slate-50/60 font-bold text-[#0B2447]">
                   <td className="px-4 py-3">Total</td><td className="px-4 py-3 text-right">{demonstrativo.totais.pedidos}</td>
-                  <td className="px-4 py-3 text-right">{brl(demonstrativo.totais.bruto)}</td><td className="px-4 py-3 text-right">{brl(demonstrativo.totais.tarifa)}</td>
+                  <td className="px-4 py-3 text-right">{brl(demonstrativo.totais.bruto)}</td>
+                  <td className="px-4 py-3 text-right">{demonstrativo.totais.reembolsado > 0 ? `−${brl(demonstrativo.totais.reembolsado)}` : brl(0)}</td>
+                  <td className="px-4 py-3 text-right">{brl(demonstrativo.totais.tarifa)}</td>
                   <td className="px-4 py-3 text-right">{brl(demonstrativo.totais.desconto)}</td><td className="px-4 py-3 text-right">{brl(demonstrativo.totais.comissao)}</td>
                   <td className="px-4 py-3 text-right">{brl(demonstrativo.totais.devido)}</td><td className="px-4 py-3 text-right">{brl(demonstrativo.totais.repassado)}</td>
                   <td className="px-4 py-3 text-right">{brl(demonstrativo.totais.devido - demonstrativo.totais.repassado)}</td>

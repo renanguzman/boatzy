@@ -11,6 +11,11 @@ import {
   type AtorResposta,
   type ReservaParaChecagem,
 } from '@/lib/resposta-reserva';
+import {
+  cancelarPeloPainel,
+  desfazerNaoCompareceuPeloPainel,
+  registrarNaoCompareceuPeloPainel,
+} from '@/lib/cancelamento/painel';
 
 /**
  * Ações do GESTOR sobre as próprias reservas. O núcleo (aceite com/sem pagamento, conflito de
@@ -88,4 +93,31 @@ export async function definirAtendentes(
   revalidatePath(`/painel/agendamentos/${reservaId}`);
   revalidatePath('/painel/atendimentos');
   return { ok: true };
+}
+
+// ─── Cancelamento e não comparecimento (SPEC §130) ───────────────────────────
+
+type Resultado = { ok: true } | { ok: false; error: string };
+
+/**
+ * O gestor cancela a reserva aceita (aguardando pagamento ou confirmada). Paga → o cliente recebe
+ * 100% (D26). `valorEsperado` = total pago mostrado no aviso (0 sem pagamento).
+ */
+export async function cancelarReservaGestor(reservaId: string, motivo: string, valorEsperado: number): Promise<Resultado> {
+  const ator = await atorGestor();
+  if ('erro' in ator) return { ok: false, error: ator.erro };
+  return cancelarPeloPainel(ator, reservaId, motivo, valorEsperado);
+}
+
+/** "Cliente não compareceu" (D25): só registro, de 30 min a 72 h depois da saída. */
+export async function registrarNaoCompareceuGestor(reservaId: string, obs: string): Promise<Resultado> {
+  const ator = await atorGestor();
+  if ('erro' in ator) return { ok: false, error: ator.erro };
+  return registrarNaoCompareceuPeloPainel(ator, reservaId, obs || null);
+}
+
+export async function desfazerNaoCompareceuGestor(reservaId: string): Promise<Resultado> {
+  const ator = await atorGestor();
+  if ('erro' in ator) return { ok: false, error: ator.erro };
+  return desfazerNaoCompareceuPeloPainel(ator, reservaId);
 }

@@ -179,7 +179,12 @@ export default async function AdminRepassesPage({ searchParams }: { searchParams
                 const s = SITUACAO_ADMIN[p.situacao];
                 return (
                   <tr key={p.pedido_id}>
-                    <td className="px-4 py-3"><Link href={`/administrator/pedidos/${p.pedido_id}`} className="font-semibold text-[#0B3D91] hover:underline">#{p.numero}</Link></td>
+                    <td className="px-4 py-3">
+                      <Link href={`/administrator/pedidos/${p.pedido_id}`} className="font-semibold text-[#0B3D91] hover:underline">#{p.numero}</Link>
+                      {p.reembolso_id && (
+                        <span title={`Reserva cancelada: o gestor recebe ${brl(Number(p.valor_repassar))} de ${brl(Number(p.valor_itens))}${p.reembolso_status !== 'concluido' ? ' quando o reembolso ao cliente concluir' : ''}.`} className="ml-1.5 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">cancelada</span>
+                      )}
+                    </td>
                     <td className="px-4 py-3 text-slate-700">{p.gestor_nome}</td>
                     <td className="px-4 py-3 text-slate-600"><span className="block max-w-[220px] truncate">{p.item_nome}</span><span className="text-xs text-slate-400">{p.fim_passeio ? formatarData(p.fim_passeio) : '—'}</span></td>
                     <td className="px-4 py-3"><span title={s.dica} className={`inline-block rounded-full px-2.5 py-1 text-[11px] font-semibold ${s.cls}`}>{s.label}</span></td>

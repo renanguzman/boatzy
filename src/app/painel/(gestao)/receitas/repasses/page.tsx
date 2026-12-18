@@ -104,10 +104,18 @@ export default async function RepassesPage({ searchParams }: { searchParams: Pro
                       <p className="truncate text-sm font-semibold text-slate-800">
                         {p.item_nome}
                         {p.tipo === 'avulso' && <span className="ml-2 rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700">cobrança adicional</span>}
+                        {p.reembolso_id && <span className="ml-2 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">reserva cancelada</span>}
                       </p>
                       <p className="mt-0.5 text-xs text-slate-500">
                         {p.cliente_nome} · passeio em {p.fim_passeio ? formatarData(p.fim_passeio) : '—'} · pedido #{p.numero}
                       </p>
+                      {p.reembolso_id && (
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          {Number(p.valor_repassar) > 0
+                            ? `Você recebe ${brl(Number(p.valor_repassar))} de ${brl(Number(p.valor_itens))} pela política de cancelamento${p.reembolso_status !== 'concluido' ? ', depois que o reembolso ao cliente for concluído' : ''}.`
+                            : 'O cliente recebeu o valor integral de volta: não há repasse.'}
+                        </p>
+                      )}
                       <p className="mt-0.5 text-xs text-slate-400">
                         {p.repasse_id && p.repasse_numero != null
                           ? <Link href={`/painel/receitas/repasses/${p.repasse_id}`} className="font-semibold text-[#0B3D91] hover:underline">Repasse #{p.repasse_numero}{p.repasse_pago_em ? ` · pago em ${formatarData(p.repasse_pago_em)}` : ''}</Link>

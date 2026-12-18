@@ -18,6 +18,15 @@ import { getDatasReservadasEmbarcacao, haConflitoReservaRoteiro } from '@/lib/re
 import { getAtendenteOptions, getAtendentesDaReserva, resolveEmbarcacaoIdDaReserva } from '@/lib/equipe';
 import ReservaAcoes from './_components/ReservaAcoes';
 import PoliticaReservaGestor from '@/components/painel/cancelamento/PoliticaReservaGestor';
+import ReembolsoReservaGestor from '@/components/painel/cancelamento/ReembolsoReservaGestor';
+import { quemCancelouReserva, reembolsoDaReserva } from '@/lib/cancelamento/cancelar';
+import {
+  MENSAGEM_BLOQUEIO_PAINEL, situacaoCancelamentoPainel, situacaoNaoCompareceu, type AtorPainel,
+} from '@/lib/cancelamento/painel';
+import { rotuloQuemCancelou } from '@/lib/cancelamento/rotulos';
+import CancelarReservaPainel from '@/components/painel/cancelamento/CancelarReservaPainel';
+import NaoCompareceuPainel from '@/components/painel/cancelamento/NaoCompareceuPainel';
+import { cancelarReservaGestor, desfazerNaoCompareceuGestor, registrarNaoCompareceuGestor } from '../actions';
 import { COLUNAS_POLITICA_RESERVA, politicaDaReserva, type LinhaPoliticaReserva } from '@/lib/cancelamento/server';
 import AdicionarAoCalendario from './_components/AdicionarAoCalendario';
 import CobrancasAvulsas from './_components/CobrancasAvulsas';
@@ -99,7 +108,7 @@ const STATUS: Record<ReservaStatus, { label: string; badge: string }> = {
   expirada: { label: 'Pagamento expirado', badge: 'bg-slate-100 text-slate-500' },
   confirmada: { label: 'Confirmada', badge: 'bg-emerald-100 text-emerald-700' },
   recusada: { label: 'Recusada', badge: 'bg-red-100 text-red-600' },
-  cancelada: { label: 'Cancelada pelo cliente', badge: 'bg-slate-200 text-slate-600' },
+  cancelada: { label: 'Cancelada', badge: 'bg-slate-200 text-slate-600' },
   concluida: { label: 'Concluída', badge: 'bg-sky-100 text-sky-700' },
 };
 
@@ -158,6 +167,23 @@ export default async function ReservaDetalhePage({ params }: { params: Promise<{
   // Política de cancelamento congelada na solicitação e quanto fica com o gestor (SPEC §125.6).
   const politica = ['pendente', 'aguardando_pagamento', 'confirmada'].includes(r.status)
     ? await politicaDaReserva(data as unknown as LinhaPoliticaReserva & { id: string }, 'pt-BR')
+    : null;
+  // Reserva cancelada (SPEC §127/§130): quem cancelou, o motivo e, se paga, quanto volta ao cliente
+  // e quanto o gestor ainda recebe.
+  const [reembolso, quemCancelou] = r.status === 'cancelada'
+    ? await Promise.all([pedido ? reembolsoDaReserva(r.id) : Promise.resolve(null), quemCancelouReserva(r.id)])
+    : [null, null];
+  // Cancelar pelo painel (D24/D26) e "cliente não compareceu" (D25) — SPEC §130.
+  const ator: AtorPainel = { userId: user.id, ownerId: user.id, membroId: null, nome: '' };
+  const [cancelarSituacao, naoCompareceu] = await Promise.all([
+    r.status === 'aguardando_pagamento' || r.status === 'confirmada'
+      ? situacaoCancelamentoPainel(r.id, ator)
+      : Promise.resolve(null),
+    situacaoNaoCompareceu(r.id, user.id),
+  ]);
+  const bloqueioCancelar = cancelarSituacao && !cancelarSituacao.pode
+    && ['desligado', 'sem_politica', 'pedido', 'existente', 'repassado'].includes(cancelarSituacao.motivo)
+    ? MENSAGEM_BLOQUEIO_PAINEL[cancelarSituacao.motivo]
     : null;
   const valorGestor = pedido
     ? Number(pedido.valor_itens)
@@ -607,7 +633,8 @@ export default async function ReservaDetalhePage({ params }: { params: Promise<{
             </section>
           )}
 
-          {politica && <PoliticaReservaGestor politica={politica} valorGestor={valorGestor} />}
+          {politica && <PoliticaReservaGestor politica={politica} valorGestor={valorGestor} totalAdicionais={Number(r.total_adicionais)} />}
+          {reembolso && <ReembolsoReservaGestor reembolso={reembolso} motivo={quemCancelou?.motivo ?? null} quem={quemCancelou} />}
 
           <ReservaAcoes
             reservaId={r.id}
@@ -617,6 +644,9 @@ export default async function ReservaDetalhePage({ params }: { params: Promise<{
               : undefined}
             atendenteOptions={atendenteOptions}
             atendentesAtuais={atendentesAtuaisIds}
+            cancelamento={quemCancelou
+              ? { rotulo: rotuloQuemCancelou(quemCancelou, 'gestor'), motivo: reembolso ? null : quemCancelou.motivo }
+              : null}
             aceite={{
               exigirPagamento,
               horasPrazoPagamento,
@@ -629,6 +659,25 @@ export default async function ReservaDetalhePage({ params }: { params: Promise<{
               descontoPixPercentual: exigirPagamento && r.status === 'pendente' ? await getDescontoPixPercentual() : 0,
             }}
           />
+
+          {naoCompareceu && (
+            <NaoCompareceuPainel
+              reservaId={r.id}
+              situacao={naoCompareceu}
+              registrar={registrarNaoCompareceuGestor}
+              desfazer={desfazerNaoCompareceuGestor}
+            />
+          )}
+
+          {cancelarSituacao && (
+            <CancelarReservaPainel
+              reservaId={r.id}
+              situacao={cancelarSituacao}
+              mensagemBloqueio={bloqueioCancelar}
+              modo="gestor"
+              cancelar={cancelarReservaGestor}
+            />
+          )}
 
           <AdicionarAoCalendario
             titulo={tituloEvento}

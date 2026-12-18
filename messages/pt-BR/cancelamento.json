@@ -24,8 +24,8 @@
       "relEntre": "De {de} a {ate} antes",
       "relMenos": "Com menos de {prazo} de antecedência",
       "integral": "Reembolso integral",
-      "parcial": "{percentual}% do valor pago",
-      "nenhum": "Sem reembolso",
+      "parcial": "{percentual}% do valor do passeio",
+      "nenhum": "Sem reembolso do passeio",
       "naoComparecimento": "inclui não comparecimento"
     },
     "escolhaData": "Escolha a data para ver os prazos com dia e hora.",
@@ -36,7 +36,7 @@
       "clima": "Mau tempo ou proibição da autoridade marítima: você escolhe entre reembolso integral e remarcação.",
       "dono": "Se o dono cancelar o passeio, você recebe 100% do valor pago.",
       "naoComparecimento": "Não comparecimento: tolerância de 30 minutos após o horário de saída. Depois disso, vale a última faixa da política.",
-      "opcionais": "Opcional pago e não fornecido: devolvido integralmente."
+      "opcionais": "Opcionais pagos voltam 100% em qualquer faixa: o percentual da política vale para o passeio."
     },
     "politicaCompleta": "Ler a política completa",
     "comoCancelar": "Para cancelar uma reserva já paga, fale com o suporte do Boatzy pela <contato>página de contato</contato>. O reembolso segue a política aceita na reserva.",
@@ -77,9 +77,68 @@
       "cancelar": {
         "titulo": "Como cancelar",
         "p1": "Antes do pagamento, você cancela a solicitação em <reservas>Minhas Reservas</reservas>, sem custo.",
-        "p2": "Para cancelar uma reserva já paga, fale com o suporte pela <contato>página de contato</contato>. O reembolso segue a política gravada na reserva e volta pelo mesmo meio de pagamento."
+        "p2": "Para cancelar uma reserva já paga, fale com o suporte pela <contato>página de contato</contato>. O reembolso segue a política gravada na reserva e volta pelo mesmo meio de pagamento.",
+        "p2Site": "Depois do pagamento, você também cancela em <reservas>Minhas Reservas</reservas>: a tela mostra quanto volta antes de você confirmar. O reembolso segue a política gravada na reserva e volta pelo mesmo meio de pagamento."
       },
       "juridico": "Texto completo"
+    },
+    "cancelar": {
+      "botao": "Cancelar reserva",
+      "titulo": "Cancelar reserva",
+      "calculando": "Calculando o reembolso…",
+      "voceRecebe": "Se cancelar agora, você recebe",
+      "deTotal": "de {total} pagos",
+      "semValor": "Pela política desta reserva, não há valor a devolver se cancelar agora.",
+      "arrependimento": "Você está no prazo de arrependimento: o valor pago volta inteiro.",
+      "linhaPasseio": "Passeio ({percentual}%)",
+      "linhaOpcionais": "Opcionais (100%)",
+      "linhaAvulsas": "Cobranças adicionais (100%)",
+      "validoAte": "Este valor vale até {quando}. Depois disso: {resultado}.",
+      "comoVolta": "O valor volta pelo mesmo meio de pagamento ({forma}). Avisamos por e-mail quando o estorno for feito.",
+      "comoVoltaCartao": "No cartão, o estorno pode levar até duas faturas para aparecer, conforme o banco.",
+      "formas": {
+        "pix": "Pix",
+        "cartao_credito": "cartão de crédito"
+      },
+      "motivo": "Quer contar o motivo? (opcional)",
+      "motivoPlaceholder": "Ex.: mudança de planos",
+      "naoDesfaz": "O cancelamento não pode ser desfeito, e a data volta a ficar disponível para outras pessoas.",
+      "confirmar": "Confirmar cancelamento",
+      "valorMudou": "Um prazo da política passou enquanto você decidia. Confira o novo valor e confirme de novo.",
+      "erros": {
+        "desligado": "Esta reserva já foi paga: o cancelamento é feito pelo suporte do Boatzy, pela página de contato.",
+        "nao_encontrada": "Reserva não encontrada.",
+        "sem_politica": "Esta reserva é anterior às políticas de cancelamento: o cancelamento é feito pelo suporte do Boatzy, pela página de contato.",
+        "status": "Esta reserva não pode mais ser cancelada.",
+        "ja_comecou": "O passeio já começou, então o cancelamento não é mais possível pelo site. Fale com o suporte do Boatzy.",
+        "pedido": "Não conseguimos calcular o reembolso desta reserva pelo site. Fale com o suporte do Boatzy pela página de contato.",
+        "existente": "Esta reserva já tem um reembolso registrado.",
+        "mudou": "A reserva mudou enquanto a tela estava aberta. Atualize a página.",
+        "falha": "Não foi possível cancelar agora. Tente de novo em instantes.",
+        "repassado": "O repasse desta reserva ao gestor já foi feito: fale com o suporte do Boatzy pela página de contato."
+      }
+    },
+    "reembolso": {
+      "pendente": "Reembolso de {valor} em andamento",
+      "concluido": "Reembolso de {valor} feito",
+      "semValor": "Sem valor a devolver pela política",
+      "detalhe": "Pelo mesmo meio de pagamento",
+      "titulo": "Reembolso",
+      "devolver": "A devolver",
+      "devolvido": "Devolvido",
+      "pago": "Valor pago",
+      "emAndamento": "Estamos processando o estorno. Avisamos por e-mail quando for feito.",
+      "feitoEm": "Estorno feito em {data}.",
+      "semValorCancelamento": "Sem valor a devolver"
+    },
+    "email": {
+      "reembolso": "Pela política de cancelamento da reserva, você recebe {valor} de volta (de {total} pagos). O valor volta pelo mesmo meio de pagamento, e avisamos por e-mail quando o estorno for feito.",
+      "semReembolso": "Pela política de cancelamento da reserva, não há valor a devolver neste cancelamento.",
+      "rotuloReembolso": "Reembolso",
+      "rotuloPago": "Valor pago",
+      "reembolsoIntegral": "Você recebe de volta tudo o que pagou: {valor}. O valor volta pelo mesmo meio de pagamento, e avisamos por e-mail quando o estorno for feito.",
+      "reembolsoValor": "Você recebe {valor} de volta (de {total} pagos). O valor volta pelo mesmo meio de pagamento, e avisamos por e-mail quando o estorno for feito.",
+      "semReembolsoValor": "Não há valor a devolver neste cancelamento."
     }
   }
 }

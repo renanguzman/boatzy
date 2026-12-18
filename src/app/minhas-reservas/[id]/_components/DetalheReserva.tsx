@@ -28,6 +28,7 @@ import type {
   ReservaModalidadePreco, ReservaStatus,
 } from '@/types/supabase';
 import CancelarReservaButton from '../../_components/CancelarReservaButton';
+import CancelarReservaPaga from '../../_components/CancelarReservaPaga';
 import AvaliacaoReserva from '../../_components/AvaliacaoReserva';
 import { STATUS } from '../../_lib/status';
 import BotaoImprimir from './BotaoImprimir';
@@ -35,6 +36,9 @@ import ConversarDonoReserva from '../../_components/ConversarDonoReserva';
 import CobrancasAdicionais from '../../_components/CobrancasAdicionais';
 import ResumoPoliticaReserva from '@/components/cancelamento/ResumoPoliticaReserva';
 import { COLUNAS_POLITICA_RESERVA, politicaDaReserva, type LinhaPoliticaReserva } from '@/lib/cancelamento/server';
+import {
+  podeCancelarComReembolso, quemCancelouReserva, reembolsoDaReserva, type QuemCancelouReserva, type ResumoReembolsoReserva,
+} from '@/lib/cancelamento/cancelar';
 import { listarCobrancasDaReserva } from '@/lib/pagamentos/avulso';
 import { documentoMascarado, documentoTomador, enderecoTomador, type TomadorRegistro } from '@/lib/pagamentos/tomador';
 import ComunicacoesReserva from '@/components/comunicacao/ComunicacoesReserva';
@@ -146,6 +150,7 @@ function dataLonga(iso: string, f: Formatos): string {
 }
 
 type TradutorDetalhe = Awaited<ReturnType<typeof getTranslations<'DetalheReserva'>>>;
+type TradutorCancelamento = Awaited<ReturnType<typeof getTranslations<'Cancelamento'>>>;
 
 /** Código curto da reserva, para citar no chat/suporte. */
 const codigoReserva = (id: string) => id.slice(0, 8).toUpperCase();
@@ -170,8 +175,33 @@ type EtapaEstado = 'feito' | 'atual' | 'falhou' | 'futuro';
 type Etapa = { titulo: string; detalhe: string | null; estado: EtapaEstado };
 
 /** Linha do tempo da reserva, do ponto de vista do cliente. */
-function montarEtapas(r: ReservaDetalhe, pedido: PedidoDetalhe | null, t: TradutorDetalhe, f: Formatos): Etapa[] {
+function montarEtapas(
+  r: ReservaDetalhe,
+  pedido: PedidoDetalhe | null,
+  t: TradutorDetalhe,
+  f: Formatos,
+  reembolso: { resumo: ResumoReembolsoReserva; tCanc: TradutorCancelamento } | null = null,
+  quem: QuemCancelouReserva | null = null,
+): Etapa[] {
   const quando = (iso: string | null) => (iso ? f.dataHora(iso) : null);
+  // Quem cancelou (SPEC §130): a equipe aparece como o gestor para o cliente.
+  const tituloCancelada = quem?.por === 'gestor' || quem?.por === 'equipe'
+    ? t('etapas.canceladaPeloGestor')
+    : quem?.por === 'suporte'
+      ? t('etapas.canceladaPeloSuporte')
+      : quem?.por === 'clima'
+        ? t('etapas.canceladaPorClima')
+        : t('etapas.canceladaPorVoce');
+  // Reserva paga cancelada com reembolso (SPEC §127): cancelamento + andamento do reembolso.
+  const etapaReembolso = (): Etapa | null => {
+    if (!reembolso) return null;
+    const { resumo, tCanc } = reembolso;
+    if (resumo.valorCliente <= 0) return { titulo: tCanc('reembolso.semValor'), detalhe: null, estado: 'feito' };
+    const valor = f.moedaCentavos(resumo.valorCliente);
+    return resumo.concluido
+      ? { titulo: tCanc('reembolso.concluido', { valor }), detalhe: quando(resumo.concluidoEm), estado: 'feito' }
+      : { titulo: tCanc('reembolso.pendente', { valor }), detalhe: tCanc('reembolso.detalhe'), estado: 'atual' };
+  };
   const etapas: Etapa[] = [
     { titulo: t('etapas.solicitacaoEnviada'), detalhe: f.dataHora(r.solicitado_em), estado: 'feito' },
   ];
@@ -183,7 +213,7 @@ function montarEtapas(r: ReservaDetalhe, pedido: PedidoDetalhe | null, t: Tradut
     etapas.push({ titulo: t('etapas.naoAceita'), detalhe: quando(r.respondido_em), estado: 'falhou' });
     return etapas;
   } else if (r.status === 'cancelada' && !r.respondido_em) {
-    etapas.push({ titulo: t('etapas.canceladaPorVoce'), detalhe: quando(r.cancelada_em), estado: 'falhou' });
+    etapas.push({ titulo: tituloCancelada, detalhe: quando(r.cancelada_em), estado: 'falhou' });
     return etapas;
   } else {
     etapas.push({
@@ -207,10 +237,15 @@ function montarEtapas(r: ReservaDetalhe, pedido: PedidoDetalhe | null, t: Tradut
       etapas.push({ titulo: t('etapas.prazoExpirou'), detalhe: quando(r.expirada_em), estado: 'falhou' });
       return etapas;
     } else if (pedido.status === 'cancelado') {
-      etapas.push({ titulo: t('etapas.canceladaPorVoce'), detalhe: quando(r.cancelada_em), estado: 'falhou' });
+      etapas.push({ titulo: tituloCancelada, detalhe: quando(r.cancelada_em), estado: 'falhou' });
       return etapas;
     } else {
       etapas.push({ titulo: t('etapas.pagamentoAprovado'), detalhe: quando(pedido.pago_em), estado: 'feito' });
+      const etapa = r.status === 'cancelada' ? etapaReembolso() : null;
+      if (etapa) {
+        etapas.push({ titulo: tituloCancelada, detalhe: quando(r.cancelada_em), estado: 'falhou' }, etapa);
+        return etapas;
+      }
       if (pedido.status === 'reembolsado' || pedido.status === 'reembolsado_parcial') {
         etapas.push({ titulo: pedido.status === 'reembolsado' ? t('etapas.reembolsado') : t('etapas.reembolsoParcial'), detalhe: null, estado: 'falhou' });
         return etapas;
@@ -219,7 +254,7 @@ function montarEtapas(r: ReservaDetalhe, pedido: PedidoDetalhe | null, t: Tradut
   }
 
   if (r.status === 'cancelada') {
-    etapas.push({ titulo: t('etapas.canceladaPorVoce'), detalhe: quando(r.cancelada_em), estado: 'falhou' });
+    etapas.push({ titulo: tituloCancelada, detalhe: quando(r.cancelada_em), estado: 'falhou' });
     return etapas;
   }
 
@@ -292,6 +327,16 @@ export default async function DetalheReserva({ reservaId: id, clienteId }: { res
   const politica = await politicaDaReserva(data as unknown as LinhaPoliticaReserva & { id: string }, f.idioma);
   const pedido = um(r.pedido);
   const avaliacao = um(r.avaliacao);
+  // Cancelamento com reembolso (SPEC §127): botão na reserva paga; andamento na cancelada.
+  const [cancelamentoPago, reembolso] = await Promise.all([
+    politica && r.status === 'confirmada' && r.pagamento_exigido && pedido?.status === 'pago'
+      ? podeCancelarComReembolso(r.id, clienteId)
+      : Promise.resolve(false),
+    r.status === 'cancelada' && pedido ? reembolsoDaReserva(r.id) : Promise.resolve(null),
+  ]);
+  // Quem cancelou e o motivo (SPEC §130) — o motivo só aparece quando não foi o próprio cliente.
+  const quemCancelou = r.status === 'cancelada' ? await quemCancelouReserva(r.id) : null;
+  const motivoCancelamento = quemCancelou && quemCancelou.por !== 'cliente' ? quemCancelou.motivo : null;
 
   const [{ data: pagamentosData }, { data: cliente }, { data: dono }, { data: aceite }, { data: naoLidasRows }, cobrancas] = await Promise.all([
     pedido
@@ -394,7 +439,11 @@ export default async function DetalheReserva({ reservaId: id, clienteId }: { res
       : t('linhaPasseio');
   const duracao = f.duracao(r.roteiro?.duracao_horas);
 
-  const etapas = montarEtapas(r, pedido, t, f);
+  // Nota da situação: na cancelada, diz quem cancelou (SPEC §130).
+  const notaStatus = r.status === 'cancelada' && quemCancelou && quemCancelou.por !== 'cliente'
+    ? tStatus(quemCancelou.por === 'suporte' ? 'cancelada.noteSuporte' : quemCancelou.por === 'clima' ? 'cancelada.noteClima' : 'cancelada.noteGestor')
+    : tStatus(`${r.status}.note`);
+  const etapas = montarEtapas(r, pedido, t, f, reembolso ? { resumo: reembolso, tCanc } : null, quemCancelou);
 
   return (
     <div className="min-h-screen flex flex-col bg-areia print:bg-white">
@@ -551,7 +600,15 @@ export default async function DetalheReserva({ reservaId: id, clienteId }: { res
                   {r.respondido_em && <p className="mt-2 text-xs text-slate-400">{tMR('respondidaEm', { data: f.dataHora(r.respondido_em) })}</p>}
                 </div>
               ) : (
-                <div className={`mt-3 rounded-xl border p-3 text-sm font-medium ${s.noteClass}`}>{tStatus(`${r.status}.note`)}</div>
+                <div className={`mt-3 rounded-xl border p-3 text-sm font-medium ${s.noteClass}`}>{notaStatus}</div>
+              )}
+              {r.observacao_gestor && quemCancelou && quemCancelou.por !== 'cliente' && (
+                <div className={`mt-3 rounded-xl border p-3 text-sm font-medium ${s.noteClass}`}>{notaStatus}</div>
+              )}
+              {motivoCancelamento && (
+                <p className="mt-2 text-sm text-slate-600">
+                  <span className="font-semibold">{t('motivoCancelamento')}:</span> {motivoCancelamento}
+                </p>
               )}
 
               {mostrarAtendentes && (
@@ -652,6 +709,27 @@ export default async function DetalheReserva({ reservaId: id, clienteId }: { res
               <StatusPagamento r={r} pedido={pedido} pagamento={pagamento} descontoPix={descontoPix} />
             </section>
 
+            {/* Reembolso do cancelamento (SPEC §127) */}
+            {reembolso && (
+              <section className="rounded-2xl border border-slate-200 bg-white shadow-sm p-5">
+                <h2 className="text-base font-bold text-marinho">{tCanc('reembolso.titulo')}</h2>
+                <div className="mt-3 space-y-2 text-sm">
+                  <Linha rotulo={tCanc('reembolso.pago')} valor={reembolso.valorPago} />
+                  <div className="flex justify-between gap-3 border-t border-slate-100 pt-2 font-bold text-marinho">
+                    <span>{reembolso.concluido ? tCanc('reembolso.devolvido') : tCanc('reembolso.devolver')}</span>
+                    <span className="tabular-nums">{f.moedaCentavos(reembolso.valorCliente)}</span>
+                  </div>
+                </div>
+                <p className="mt-2 text-xs text-slate-500">
+                  {reembolso.valorCliente <= 0
+                    ? tCanc('reembolso.semValor')
+                    : reembolso.concluido && reembolso.concluidoEm
+                      ? tCanc('reembolso.feitoEm', { data: f.dataHora(reembolso.concluidoEm) })
+                      : tCanc('reembolso.emAndamento')}
+                </p>
+              </section>
+            )}
+
             {/* Cobranças avulsas do proprietário (SPEC §34.16) */}
             <CobrancasAdicionais cobrancas={cobrancas} />
 
@@ -660,7 +738,7 @@ export default async function DetalheReserva({ reservaId: id, clienteId }: { res
               <ResumoPoliticaReserva
                 politica={politica}
                 mostrarAgora={r.status === 'confirmada'}
-                mostrarComoCancelar={r.status === 'confirmada'}
+                mostrarComoCancelar={r.status === 'confirmada' && r.pagamento_exigido && !cancelamentoPago}
                 className="print:hidden shadow-sm"
               />
             )}
@@ -689,6 +767,11 @@ export default async function DetalheReserva({ reservaId: id, clienteId }: { res
               {podeCancelar && (
                 <div className="flex justify-center pt-1">
                   <CancelarReservaButton reservaId={r.id} />
+                </div>
+              )}
+              {cancelamentoPago && (
+                <div className="flex justify-center pt-1">
+                  <CancelarReservaPaga reservaId={r.id} />
                 </div>
               )}
             </section>

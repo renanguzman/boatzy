@@ -19,7 +19,8 @@ export async function registrarRecadoReservaNoChat(params: {
   reservaId: string;
   gestorId: string;
   texto: string | null | undefined;
-  resposta: 'aceita' | 'recusada';
+  /** `cancelada`: o gestor (ou a equipe) cancelou a reserva já aceita — SPEC §130. */
+  resposta: 'aceita' | 'recusada' | 'cancelada';
 }): Promise<void> {
   const texto = params.texto?.trim();
   if (!texto) return;
@@ -70,7 +71,9 @@ export async function registrarRecadoReservaNoChat(params: {
 
     const contexto = params.resposta === 'aceita'
       ? `Sobre sua reserva de "${item}" para ${periodo} — aceita:`
-      : `Sobre sua solicitação de "${item}" para ${periodo} — não aceita:`;
+      : params.resposta === 'cancelada'
+        ? `Sobre sua reserva de "${item}" para ${periodo} — cancelada:`
+        : `Sobre sua solicitação de "${item}" para ${periodo} — não aceita:`;
     const conteudo = `${contexto}\n\n${mascararTelefones(texto)}`.slice(0, MAX_MENSAGEM);
 
     const { error } = await supabaseAdmin

@@ -5,9 +5,13 @@ política. O gestor pode escolher uma política diferente para um passeio espec�
 mantidas no admin: começamos com três (Flexível, Moderada e Rígida), e o admin pode criar outras com as mesmas
 regras. O texto jurídico final ainda vem do advogado (A22 e A23); os percentuais das três políticas iniciais não mudam.
 
-> Status: **Fases A e B implementadas** (17/12/2026) — aplicar as migrations `20261217_politicas_cancelamento.sql` e
-> `20261218_aceite_politica_reserva.sql` antes do deploy. Próxima: Fase C (cancelamento com reembolso). Detalhes
-> técnicos em SPEC §125 (A) e §126 (B). Decisões na seção "Decisões" do plano de implementação, no fim deste arquivo.
+> Status: **Fases A, B e C (C1 a C4) implementadas** (17/12/2026) — aplicar as migrations, nesta ordem,
+> `20261217_politicas_cancelamento.sql`, `20261218_aceite_politica_reserva.sql`, `20261219_cancelamento_reembolso.sql`,
+> `20261220_reembolso_automatico.sql`, `20261221_cancelamento_repasse_contabil.sql` e
+> `20261222_cancelamento_gestor_suporte.sql` antes do deploy. O cancelamento de reserva paga pelo site e pelo painel
+> fica **desligado** até o texto jurídico final (chave em Admin → Cancelamento → Reembolsos); o suporte cancela sempre.
+> Próxima: D (remarcação e Garantia Clima). Detalhes técnicos em SPEC §125 (A), §126 (B), §127 (C1), §128 (C2), §129 (C3)
+> e §130 (C4). Decisões na seção "Decisões" do plano de implementação, no fim deste arquivo.
 
 ---
 
@@ -125,8 +129,8 @@ O admin cadastra políticas novas e mantém as existentes, seguindo a mesma din�
 - [x] Resumo antes do pagamento: a mesma informação, mais o aceite da política, que o contrato exige. *(Fase B: o
   aceite fica na solicitação, que é quando a política é congelada; o pagamento mostra o resumo.)*
 - [ ] Confirmação, e-mail e "Minhas reservas": política e datas. O botão "Cancelar" mostra o valor a devolver antes
-  de confirmar, e ao lado fica o botão "Pedir remarcação". *(Fase B: política e datas ✅; botões Cancelar com valor e
-  Pedir remarcação nas fases C e D.)*
+  de confirmar, e ao lado fica o botão "Pedir remarcação". *(Fase B: política e datas ✅; C1: "Cancelar reserva" com o
+  valor a devolver ✅, atrás da chave do admin; Pedir remarcação na Fase D.)*
 - [x] Página pública /politica-de-cancelamento e Central de Ajuda.
 
 ## 8. Onde mostrar para o dono
@@ -141,7 +145,10 @@ O admin cadastra políticas novas e mantém as existentes, seguindo a mesma din�
   de 24h visível.
 - [ ] Botão "Cancelar reserva" do dono: aviso das consequências antes de confirmar. A multa só entra depois que o
   advogado confirmar (G06): 0% com mais de 30 dias, 10% de 7 a 30 dias, 20% (mínimo R$ 150) com menos de 7 dias,
-  descontada dos próximos repasses.
+  descontada dos próximos repasses. *(C4 ✅: botão no painel do gestor e da equipe, com o valor que volta ao cliente
+  (100%), o que o dono deixa de receber, motivo obrigatório e confirmação de ciência. Falta a multa — Fase E.)*
+- [x] "Cliente não compareceu": registro no painel (gestor e equipe), de 30 min a 72 h depois da saída, desfazível;
+  não muda status nem dinheiro e o cliente não vê. *(C4.)*
 - [ ] Não permitir texto próprio sobre cancelamento na descrição do anúncio.
 
 ## 9. Onde configurar no admin
@@ -150,12 +157,19 @@ O admin cadastra políticas novas e mantém as existentes, seguindo a mesma din�
 - [x] Calendário de pico: nome, início e fim de cada período.
 - [x] Conferência do comprimento da embarcação pelo documento (libera a Rígida para 36 pés ou mais).
 - [ ] Reserva: marcar "cancelada por clima ou autoridade", cancelar em nome do cliente ou do dono, reembolso de
-  opcional não fornecido; ver a política congelada, as datas-limite e o histórico de remarcações.
-- [ ] Reembolsos: cálculo, estorno no gateway e fila dos que falharam.
+  opcional não fornecido; ver a política congelada, as datas-limite e o histórico de remarcações. *(C4 ✅: cancelar
+  em nome do cliente — pela política, integral ou percentual definido —, do dono (100%) ou por clima (100%), com
+  prévia, motivo e auditoria; quem cancelou, o motivo e o não comparecimento aparecem na reserva. Faltam o reembolso
+  de opcional não fornecido e o histórico de remarcações — Fase D.)*
+- [x] Reembolsos: cálculo, estorno no gateway e fila dos que falharam. *(C1: cálculo e fila ✅; C2: estorno automático
+  — cartão pela Pagar.me, Pix pela API do Asaas —, novas tentativas, e-mail aos admins e fila "Precisam de ação" ✅.
+  Cartão parcelado no Asaas continua manual.)*
 
 ## Critérios de aceite
 
-- [ ] O reembolso calculado bate com a tabela em todas as faixas e nas regras do item 4.
+- [ ] O reembolso calculado bate com a tabela em todas as faixas e nas regras do item 4. *(C1: faixas, limite
+  inclusivo, arrependimento, opcionais e avulsas 100%, Pix com desconto e juros testados; C4: dono e clima = 100%,
+  percentual do suporte e janela do não comparecimento testados. Falta a Garantia Clima — Fase D.)*
 - [ ] Um passeio sem política própria usa a da embarcação; com política própria, usa a dele.
 - [ ] Uma política criada no admin aparece, é calculada e é congelada na reserva igual às três iniciais.
 - [ ] Uma reserva em data de pico mostra e aplica a Rígida só se o dono ligou a opção.
@@ -284,6 +298,10 @@ não cumpre o requisito de comprimento, a padrão (com aviso ao gestor).
 | **A — Base** ✅ 17/12/2026 | Regras puras; tabelas de políticas (seed das 3) e admin de políticas; calendário de pico; conferência de comprimento; atribuição na embarcação e no passeio; política efetiva; política congelada na reserva; identificador no Termos; horário de saída obrigatório | Não |
 | **B — Exibição** ✅ 17/12/2026 | Todas as telas do site e do painel, página pública, FAQ, e-mails com a política; aceite obrigatório na solicitação (IP e navegador) | Não |
 | **C — Cancelamento com reembolso** | Cliente, gestor e suporte/clima; estorno Pix e cartão; repasse, ledger e parceiros; avisos | Sim |
+| ↳ **C1** ✅ 17/12/2026 | Cálculo (D17/D23), cliente cancela a reserva paga com prévia do valor, reembolso gravado junto com o cancelamento, fila do admin (estorno do cartão pela Pagar.me ou registro manual do Pix), chave Desligado/Teste/Ligado, e-mails, painel e admin | Registra; estorno pelo admin |
+| ↳ **C2** ✅ 17/12/2026 | Estorno automático no cancelamento (cartão pela Pagar.me, Pix pela API do Asaas), conferência antes de repetir, novas tentativas em 15 min/1 h/6 h, e-mail aos admins, fila "Precisam de ação" / "Aguardando o gateway", job de pagamentos a cada 15 min (cron-job.org), evento `PAYMENT_REFUND_DENIED` | Sim |
+| ↳ **C3** ✅ 17/12/2026 | Repasse da parte do gestor (`gestor_mantido`) na data original do passeio, estorno contábil proporcional (com 3.1.05), comissão de parceiros proporcional, demonstrativo com "Reembolsado", conciliação | Sim |
+| ↳ **C4** ✅ 17/12/2026 | Gestor e equipe cancelam (100% ao cliente), suporte em nome de alguém (política, integral ou percentual), clima (100%), "Cliente não compareceu", avisos por quem cancelou | Sim |
 | **D — Remarcação** | Pedido, prazo de 24h, diferença de preço, limite de 1, Garantia Clima, lembretes reagendados | Sim |
 | **E — Depois** | Opção de crédito (quando definida), multa do dono (G06), texto jurídico final | Sim |
 
@@ -309,14 +327,14 @@ não cumpre o requisito de comprimento, a padrão (com aviso ao gestor).
 | D14 | Aceite da política: caixa de seleção gravada na reserva (versão, data/hora, IP) | ✅ 17/12/2026 — sim |
 | D15 | Pico: aviso acima de ~20 dias/ano; várias diárias = vale a data de início; menu CANCELAMENTO no admin (Políticas · Calendário de pico) | ✅ 17/12/2026 — sim |
 | D16 | Texto jurídico provisório como rascunho; reembolso só vai ao ar com o texto final? | ✅ 17/12/2026 — sim (rascunho provisório no Termos) |
-| D17 | Base do percentual: valor pago (com desconto Pix e juros); retido dividido em proporção gestor × Boatzy; no 100% o Boatzy absorve as tarifas | ⏳ (sim) |
+| D17 | Base do percentual: valor pago (com desconto Pix e juros); retido dividido em proporção gestor × Boatzy; no 100% o Boatzy absorve as tarifas | ✅ 17/12/2026 — sim |
 | D18 | Remarcação mais cara: diferença cobrada no aceite; a data só muda após o pagamento; sem pagamento, nada muda. Mais barata: diferença devolvida | ⏳ (sim) |
 | D19 | Após remarcação recusada/expirada, o cliente tem 48h para cancelar pela data do pedido | ⏳ (sim) |
 | D20 | Remarcação para data de pico reaplica a política de pico (mostrado antes de confirmar) | ⏳ (sim) |
 | D21 | Garantia Clima: 7 dias para escolher; sem escolha, reembolso integral automático | ⏳ (sim) |
-| D22 | Reembolso automático no gateway; falhas em fila no admin | ⏳ (sim) |
-| D23 | Cancelamento do passeio: opcionais e cobranças avulsas pagas voltam 100%; a faixa incide só sobre o passeio | ⏳ (confirmar) |
-| D24 | Só o gestor responde remarcação e cancela; a equipe só vê | ⏳ (sim) |
-| D25 | Botão "Cliente não compareceu" (após 30 min), só registro | ⏳ (sim) |
-| D26 | Multa do dono depois do advogado (G06); agora só o aviso + 100% ao cliente | ⏳ (sim) |
-| D27 | Reservas pagas antes do recurso: cancelamento só pelo suporte | ⏳ (sim) |
+| D22 | Reembolso automático no gateway; falhas em fila no admin | ✅ 17/12/2026 — sim (feito na C2) |
+| D23 | Cancelamento do passeio: opcionais e cobranças avulsas pagas voltam 100%; a faixa incide só sobre o passeio | ✅ 17/12/2026 — sim |
+| D24 | Só o gestor responde remarcação e cancela; a equipe só vê | ✅ 17/12/2026 — **todo mundo pode cancelar** (gestor e equipe com acesso ao painel). Resposta à remarcação: confirmar na Fase D |
+| D25 | Botão "Cliente não compareceu" (após 30 min), só registro | ✅ 17/12/2026 — sim, só no painel (o cliente não vê); **gestor e equipe** podem marcar (confirmado) |
+| D26 | Multa do dono depois do advogado (G06); agora só o aviso + 100% ao cliente | ✅ 17/12/2026 — sim |
+| D27 | Reservas pagas antes do recurso: cancelamento só pelo suporte | ✅ 17/12/2026 — sim (reserva sem política congelada) |

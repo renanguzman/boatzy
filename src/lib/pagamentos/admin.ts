@@ -4,7 +4,7 @@ import { supabaseAdmin } from '@/lib/supabase';
 import { AsaasError, mensagemErroAsaas } from '@/lib/asaas/client';
 import { consultarCobranca, listarCobrancasDoParcelamento, removerCobranca } from '@/lib/asaas/cobrancas';
 import type { AsaasCobranca } from '@/lib/asaas/tipos';
-import type { Json, PagamentoStatus, PedidoTipo } from '@/types/supabase';
+import type { Json, PagamentoEstornoOrigem, PagamentoStatus, PedidoTipo } from '@/types/supabase';
 import { getDescontoPixPercentual, getFinanceiroConfig } from '@/lib/financeiro/config';
 import { descontoPixDoPedido } from './valores';
 import { emailPagamentoConfirmado, emailPagamentoPendente } from './emails';
@@ -198,8 +198,12 @@ export async function estornarPagamentoCartao(input: {
   pagamentoId: string;
   valor: number | null;
   motivo: string;
-  adminId: string;
-}): Promise<{ ok: true; pedidoId: string; valor: number; status: PagamentoStatus | null } | { ok: false; erro: string }> {
+  /** null = estorno automático do reembolso de cancelamento (SPEC §128). */
+  adminId: string | null;
+  origem?: PagamentoEstornoOrigem;
+}): Promise<
+  { ok: true; pedidoId: string; valor: number; status: PagamentoStatus | null; estornoId: string | null } | { ok: false; erro: string }
+> {
   const { data: p } = await supabaseAdmin
     .from('pagamento')
     .select('id, pedido_id, status, valor, gateway, gateway_cobranca_id, gateway_pedido_id, pagamento_estorno ( valor, status )')
@@ -227,21 +231,21 @@ export async function estornarPagamentoCartao(input: {
     return { ok: false, erro: `A Pagar.me recusou o estorno: ${mensagemErroPagarme(err)}` };
   }
 
-  await supabaseAdmin.from('pagamento_estorno').insert({
+  const { data: estorno } = await supabaseAdmin.from('pagamento_estorno').insert({
     pagamento_id: p.id,
     valor,
     motivo: input.motivo,
-    origem: 'admin',
+    origem: input.origem ?? 'admin',
     status: 'concluido',
     solicitado_por: input.adminId,
     concluido_em: new Date().toISOString(),
     payload: resposta as unknown as Json,
-  });
+  }).select('id').maybeSingle();
   const r = await sincronizarPagamentoPagarme(p.gateway_pedido_id).catch((err) => {
     console.error('[pagamentos/admin] estorno feito, mas a sincronização falhou', p.id, mensagemErroPagarme(err));
     return null;
   });
-  return { ok: true, pedidoId: p.pedido_id, valor, status: r?.statusNovo ?? null };
+  return { ok: true, pedidoId: p.pedido_id, valor, status: r?.statusNovo ?? null, estornoId: estorno?.id ?? null };
 }
 
 /**

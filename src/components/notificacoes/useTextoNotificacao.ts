@@ -20,6 +20,8 @@ type DadosNotificacao = {
   /** Lembrete do passeio (SPEC §96): marco e horário de saída 'HH:MM' (null se o roteiro não tem). */
   marco?: 'd1' | 'h3' | null;
   horario?: string | null;
+  /** Reserva cancelada (SPEC §130): quem cancelou — a equipe aparece como 'gestor'. */
+  por?: 'cliente' | 'gestor' | 'suporte' | 'clima' | null;
 };
 
 function lerDados(n: Notificacao): DadosNotificacao | null {
@@ -55,8 +57,13 @@ export function useTextoNotificacao() {
           mensagem: t('textos.reserva_recusada.mensagem', { item, data })
             + (d.recado ? t('textos.reserva_recusada.recado', { recado: d.recado }) : ''),
         };
-      case 'reserva_cancelada':
-        return { titulo: t('textos.reserva_cancelada.titulo'), mensagem: t('textos.reserva_cancelada.mensagem', { item, data }) };
+      case 'reserva_cancelada': {
+        const chave = d.por === 'gestor' ? 'mensagemGestor'
+          : d.por === 'suporte' ? 'mensagemSuporte'
+          : d.por === 'clima' ? 'mensagemClima'
+          : 'mensagem';
+        return { titulo: t('textos.reserva_cancelada.titulo'), mensagem: t(`textos.reserva_cancelada.${chave}`, { item, data }) };
+      }
       case 'reserva_expirada':
         return { titulo: t('textos.reserva_expirada.titulo'), mensagem: t('textos.reserva_expirada.mensagem', { item, data }) };
       case 'reserva_concluida':

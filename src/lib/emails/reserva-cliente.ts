@@ -4,6 +4,8 @@ import { supabaseAdmin } from '@/lib/supabase';
 import { baseUrl, enviarEmail, montarEmailHtml } from './layout';
 import { contextoEmailCliente, html, n } from './idioma';
 import { isIdioma, IDIOMA_PADRAO } from '@/i18n/config';
+import { getTranslations } from 'next-intl/server';
+import { quemCancelouReserva, reembolsoDaReserva } from '@/lib/cancelamento/cancelar';
 
 /**
  * E-mails ao cliente sobre a reserva que não passam pelo pagamento online
@@ -65,13 +67,45 @@ export async function emailReservaConfirmada(reservaId: string) {
   );
 }
 
-/** Cancelamento da reserva (comprovante para o cliente). */
+/**
+ * Cancelamento da reserva (comprovante para o cliente). C4 (SPEC §130): o texto muda conforme quem
+ * cancelou — o próprio cliente, o gestor (ou a equipe dele), o suporte ou clima/autoridade — e o
+ * motivo vai junto quando não foi o cliente.
+ */
 export async function emailReservaCancelada(reservaId: string) {
   const r = await carregar(reservaId);
   if (!r) return;
-  const c = await contextoEmailCliente('EmailReserva', isIdioma(r.cliente?.idioma) ? r.cliente.idioma : IDIOMA_PADRAO);
+  const idioma = isIdioma(r.cliente?.idioma) ? r.cliente.idioma : IDIOMA_PADRAO;
+  const [c, tc, reembolso, quem] = await Promise.all([
+    contextoEmailCliente('EmailReserva', idioma),
+    getTranslations({ locale: idioma, namespace: 'Cancelamento.email' }),
+    reembolsoDaReserva(reservaId),
+    quemCancelouReserva(reservaId),
+  ]);
   const { t } = c;
   const item = r.roteiro?.nome ?? r.item_nome;
+  const por = quem?.por === 'equipe' ? 'gestor' : (quem?.por ?? 'cliente');
+  const pela = por === 'cliente' || (por === 'suporte' && quem?.emNomeDe === 'cliente' && reembolso?.regra !== 'manual');
+  // Reserva paga cancelada com reembolso (SPEC §127): quanto volta, em vez de "nada foi cobrado".
+  const sobreValor = !reembolso
+    ? t('cancelada.nada')
+    : reembolso.valorCliente <= 0
+      ? (pela ? tc('semReembolso') : tc('semReembolsoValor'))
+      : reembolso.valorCliente >= reembolso.valorPago
+        ? tc('reembolsoIntegral', { valor: n(c.moeda(reembolso.valorCliente)) })
+        : pela
+          ? tc('reembolso', { valor: n(c.moeda(reembolso.valorCliente)), total: n(c.moeda(reembolso.valorPago)) })
+          : tc('reembolsoValor', { valor: n(c.moeda(reembolso.valorCliente)), total: n(c.moeda(reembolso.valorPago)) });
+  const intro = {
+    cliente: 'cancelada.intro',
+    gestor: 'cancelada.introGestor',
+    suporte: 'cancelada.introSuporte',
+    clima: 'cancelada.introClima',
+  } as const;
+  const linhas: [string, string][] = [[t('rotulos.passeio'), item], [t('rotulos.data'), periodo(r, c)]];
+  if (reembolso) {
+    linhas.push([tc('rotuloPago'), c.moeda(reembolso.valorPago)], [tc('rotuloReembolso'), c.moeda(reembolso.valorCliente)]);
+  }
   await enviarEmail(
     r.cliente?.email,
     t('cancelada.assunto', { item }),
@@ -79,9 +113,15 @@ export async function emailReservaCancelada(reservaId: string) {
       lang: c.lang,
       saudacao: c.saudacao,
       nome: r.cliente?.name ?? '',
-      paragrafos: [html(t('cancelada.intro', { item: n(item), periodo: n(periodo(r, c)) })), html(t('cancelada.nada'))],
-      blocos: [{ linhas: [[t('rotulos.passeio'), item], [t('rotulos.data'), periodo(r, c)]] }],
-      botao: { texto: t('botoes.buscarPasseios'), url: `${baseUrl()}/buscar` },
+      paragrafos: [
+        html(t(intro[por], { item: n(item), periodo: n(periodo(r, c)) })),
+        ...(por !== 'cliente' && quem?.motivo ? [html(t('cancelada.motivo', { motivo: quem.motivo }))] : []),
+        html(sobreValor),
+      ],
+      blocos: [{ linhas }],
+      botao: reembolso
+        ? { texto: t('botoes.verReserva'), url: `${baseUrl()}/minhas-reservas/${reservaId}` }
+        : { texto: t('botoes.buscarPasseios'), url: `${baseUrl()}/buscar` },
       rodape: t('rodape.tinha'),
     }),
     'reserva cancelada',

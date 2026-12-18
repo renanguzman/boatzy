@@ -1,18 +1,22 @@
 import Link from 'next/link';
-import { CalendarRange, ListChecks, Scale } from 'lucide-react';
+import { CalendarRange, ListChecks, Scale, Undo2 } from 'lucide-react';
+import { contarReembolsosPendentes } from '@/lib/cancelamento/reembolsos-admin';
 
 const ABAS = [
   { chave: 'politicas', href: '/administrator/cancelamento', label: 'Políticas', icon: Scale },
   { chave: 'pico', href: '/administrator/cancelamento/pico', label: 'Calendário de pico', icon: CalendarRange },
   { chave: 'conferencias', href: '/administrator/cancelamento/conferencias', label: 'Conferências', icon: ListChecks },
+  { chave: 'reembolsos', href: '/administrator/cancelamento/reembolsos', label: 'Reembolsos', icon: Undo2 },
 ] as const;
 
-/** Abas do módulo Cancelamento (SPEC §125). */
-export default function CancelamentoAbas({ ativa, conferencias = 0 }: {
+/** Abas do módulo Cancelamento (SPEC §125/§127). */
+export default async function CancelamentoAbas({ ativa, conferencias = 0 }: {
   ativa: (typeof ABAS)[number]['chave'];
   /** Pedidos de política aguardando a conferência do comprimento. */
   conferencias?: number;
 }) {
+  const reembolsos = await contarReembolsosPendentes();
+  const badge: Partial<Record<(typeof ABAS)[number]['chave'], number>> = { conferencias, reembolsos };
   return (
     <nav className="flex gap-1 border-b border-slate-200 mb-6 overflow-x-auto">
       {ABAS.map(({ chave, href, label, icon: Icon }) => (
@@ -27,9 +31,9 @@ export default function CancelamentoAbas({ ativa, conferencias = 0 }: {
         >
           <Icon className="w-4 h-4" />
           {label}
-          {chave === 'conferencias' && conferencias > 0 && (
+          {(badge[chave] ?? 0) > 0 && (
             <span className="min-w-5 rounded-full bg-amber-500 px-1.5 py-0.5 text-center text-[10px] font-bold text-white">
-              {conferencias}
+              {badge[chave]}
             </span>
           )}
         </Link>
@@ -48,8 +52,8 @@ export function CabecalhoCancelamento({ acao }: { acao?: React.ReactNode }) {
         <div>
           <h1 className="text-2xl font-bold text-[#0B2447]">Cancelamento</h1>
           <p className="text-sm text-slate-500">
-            Políticas de cancelamento que os gestores escolhem por embarcação ou passeio, datas de pico e
-            conferência do comprimento.
+            Políticas de cancelamento que os gestores escolhem por embarcação ou passeio, datas de pico,
+            conferência do comprimento e reembolsos.
           </p>
         </div>
       </div>

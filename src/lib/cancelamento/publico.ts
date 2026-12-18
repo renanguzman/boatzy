@@ -219,7 +219,7 @@ export function rotulosFaixas(
 
 type PrazoFaixaLike = Faixa & { ate?: string | null };
 
-/** "Reembolso integral" · "50% do valor pago" · "Sem reembolso". */
+/** "Reembolso integral" · "50% do valor do passeio" · "Sem reembolso do passeio". */
 export function rotuloReembolso(
   percentual: number,
   t: (chave: ChaveReembolso, vars?: Record<string, string>) => string,

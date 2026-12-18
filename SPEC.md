@@ -5035,7 +5035,7 @@ ASAAS_WEBHOOK_TOKEN=...           # 32–255 caracteres, sem espaços (ex.: open
 | `client.ts` | `asaasRequest<T>(caminho, { metodo, corpo, query, timeoutMs })` — headers `access_token` + `User-Agent: Boatzy/1.0 (Next.js; <ambiente>)`, timeout 15s, `cache: 'no-store'`. Erros viram `AsaasError { status, codigo, erros[], esperarSegundos }`: `429` não repete (lê `RateLimit-Reset`); timeout → `codigo = 'timeout'` (em POST, **consultar antes de repetir**). Nunca loga chave nem corpo. `mensagemErroAsaas(err)` para exibir ao admin |
 | `tipos.ts` | `AsaasLista<T>`, `AsaasSaldo`, `AsaasWebhookConfig`, `AsaasEventoPayload` |
 | `financeiro.ts` | `consultarSaldo()` → `GET /finance/balance` |
-| `webhooks.ts` | `EVENTOS_ASSINADOS` (PAYMENT_* e TRANSFER_* relevantes), `listarWebhooks()` (`GET /webhooks`), `criarWebhook({ url, email, authToken })` (`POST /webhooks`, `sendType: SEQUENTIALLY`, `apiVersion: 3`), `reativarFilaWebhook(id)` (`PUT /webhooks/{id}` com `interrupted: false`) |
+| `webhooks.ts` | `EVENTOS_ASSINADOS` (PAYMENT_* e TRANSFER_* relevantes), `listarWebhooks()` (`GET /webhooks`), `criarWebhook({ url, email, authToken })` (`POST /webhooks`, `sendType: SEQUENTIALLY`, `apiVersion: 3`), `reativarFilaWebhook(id)` (`PUT /webhooks/{id}` com `interrupted: false`), `atualizarEventosWebhook(id)` (`PUT /webhooks/{id}` com `events` = lista do Boatzy — §128) |
 | `eventos.ts` | Fila de eventos — ver §34.4 |
 
 ### 34.3 Tabela `asaas_webhook_evento` — migration `20260930_asaas_webhook_evento.sql`
@@ -5103,8 +5103,9 @@ Tipo TS: `AsaasWebhookEventoStatus` e a tabela/função em `src/types/supabase.t
 (Substituiu `/api/cron/asaas-webhooks` na Fase 1.3 — uma rota só, para não passar do número de crons
 do plano Hobby.) Mesmo padrão de `/api/cron/notificar-conversas` (`Authorization: Bearer
 <CRON_SECRET>`, fail-safe sem secret). Em ordem: `reprocessarPendentes()` (webhooks — antes, para um
-pagamento já confirmado não virar "expirado") e `expirarPedidosVencidos()` (§34.11). Responde
-`{ ok, webhooks: { total, processados, ignorados, erros }, pedidosExpirados }`. Agendado em
+pagamento já confirmado não virar "expirado"), `expirarPedidosVencidos()` (§34.11) e, desde a C2 do cancelamento,
+`processarReembolsosAgendados()` (§128). Responde `{ ok, webhooks: { total, processados, ignorados, erros },
+webhooksPagarme, pedidosExpirados, reembolsos: { processados, conferidos } }`. Agendado em
 `vercel.json` **1×/dia** (`30 9 * * *`) — limite do plano Hobby. **Pendência:** agendador do
 Supabase (`pg_cron` + `pg_net`) a cada ~10 min. Até lá a expiração também roda de forma lazy ao
 abrir `/minhas-reservas`, `/reservas/[id]/pagar`, `/painel/agendamentos` (+ detalhe) e antes da
@@ -9730,7 +9731,7 @@ Abas novas **Repasses** e **Relatórios**; `/administrator/financeiro` agora abr
 ### 101.6 Pendências
 - **Aplicar `20261104_repasses.sql` no Supabase** (inclui backfill) e conferir se o CORS do bucket privado de documentos aceita o PUT do `/administrator`.
 - Plano de contas e regime (competência × caixa, D2) a validar com o contador; cartão só reconhece/repassa quando liquida (D+32; parcelado, todas as parcelas).
-- Fora do escopo: transferência automática via API do Asaas e validação de saque (D1/D4); confirmação de realização pelo gestor (D6); estorno contábil de reembolsos (Fase 2 — a conciliação sinaliza); verificação/carência na troca de chave Pix; status do repasse no detalhe do agendamento do gestor.
+- Fora do escopo: transferência automática via API do Asaas e validação de saque (D1/D4); confirmação de realização pelo gestor (D6); estorno contábil de reembolsos (**feito para o reembolso de cancelamento — §129**; estorno manual fora desse fluxo a conciliação sinaliza); verificação/carência na troca de chave Pix; status do repasse no detalhe do agendamento do gestor.
 
 
 
@@ -10086,7 +10087,8 @@ estorno). **F4 pendente** (liquidação/tarifa da conta Gateway → `recebido` +
 - **F4**: liquidação/tarifa na conta Gateway (`/payables` ou API de conciliação da Stone; senão tabela de MDR +
   "captura + N dias") → `valor_liquido`, `recebido`, `pagamento_parcela`, `lancarRecebimento`. Até lá, pagamentos de
   cartão da Pagar.me ficam `confirmado` e o repasse em "aguardando recebimento".
-- Estorno contábil (ledger) e ajuste de repasse após estorno: Fase 2 (cancelamentos).
+- Estorno contábil (ledger) e ajuste de repasse após estorno: feitos para o reembolso de cancelamento (§129); no cartão da
+  Pagar.me o estorno contábil espera o recebimento (F4).
 - Validar no sandbox: endpoint de tokens (`/tokens?appId=`), `billing_address` dentro de `card` com `card_token`,
   `PASSPORT` com DNI/cédula, códigos de recusa, formato dos webhooks.
 - Filtro por gateway na lista de Pedidos (a forma de pagamento já separa Pix × cartão).
@@ -10829,7 +10831,7 @@ pagamento.valor = pedido.valor_total − pagamento.valor_desconto_pix + pagament
 
 - Aplicar a migration no Supabase. Validar no sandbox: Pix com desconto → webhook → `lancar_recebimento_pagamento`
   fechando (débito = crédito) → demonstrativo e detalhe por pedido.
-- Estorno contábil (Fase 2): reverter também a conta 3.1.05.
+- ~~Estorno contábil (Fase 2): reverter também a conta 3.1.05~~ — feito no estorno do reembolso (§129).
 - Selo nos cards de busca/home: não incluído.
 
 ## 125. Políticas de cancelamento — Fase A (17/12/2026)
@@ -11020,8 +11022,8 @@ pelo suporte (Fase C).
 ### 126.6 E-mails
 
 - `src/lib/emails/politica-reserva.ts` → `politicaEmailDaReserva(reservaId, idioma, {gestor})` = `{bloco, nota}` (null
-  sem política; nunca lança). Cliente: faixas com datas no idioma; gestor (pt-BR): "Cliente recebe X% · você fica com
-  Y%". Nota: arrependimento (data, se já gravada) + pico.
+  sem política; nunca lança). Cliente: faixas com datas no idioma; gestor (pt-BR): "Cliente recebe X% do passeio · você
+  fica com Y% do passeio" (+ nota "opcionais voltam 100%", §127). Nota: arrependimento (data, se já gravada) + pico.
 - `montarEmailHtml` + `aposBlocos?: string[]` (parágrafos pequenos depois dos blocos). `montarHtml` dos e-mails de
   pagamento + `politica?`.
 - Com o bloco: `emailSolicitacaoRecebida` (cliente), `notificarGestorNovaSolicitacao` (gestor),
@@ -11031,7 +11033,395 @@ pelo suporte (Fase C).
 
 - `/painel/agendamentos/[id]`: `PoliticaReservaGestor` (`src/components/painel/cancelamento/`, servidor) na lateral,
   para pendente/aguardando/confirmada: faixas com datas e, em cada uma, quanto fica com o gestor (percentual e valor
-  sobre `pedido.valor_itens`, ou preço × multiplicador + opcionais sem pedido) — D17 ainda pendente (recomendação:
-  retido proporcional); arrependimento, regras gerais e "mudanças valem só para reservas novas".
+  sobre `pedido.valor_itens`, ou preço × multiplicador + opcionais sem pedido) — D17 confirmada (retido proporcional);
+  desde a C1 (§127) o valor é sobre o passeio (`gestorRecebeNaFaixa`: opcionais voltam 100%, D23); arrependimento,
+  regras gerais e "mudanças valem só para reservas novas".
 - `/administrator/reservas/[id]`: cartão "Política de cancelamento" (faixas com data, início considerado,
   arrependimento, aceite, IP e navegador — lidos à parte para não quebrar sem a migration 20261218).
+
+## 127. Cancelamento com reembolso — Fase C1: cálculo, cancelamento pelo cliente e fila de reembolsos (17/12/2026)
+
+PRD §6.18 · plano `docs/planejamento-cancelamento.md` (Fase C). Decisões de 17/12/2026: **D17** (base = valor pago, com
+desconto Pix e juros; o que não volta é dividido na proporção gestor × Boatzy; tarifas do gateway são do Boatzy), **D22**
+(estorno automático com fila de falhas — automação na C2), **D23** (opcionais e cobranças avulsas pagas voltam 100%; a
+faixa incide só sobre o passeio), **D24** (todo mundo pode cancelar — gestor e equipe na C4), **D26** (gestor cancela:
+cliente recebe 100%; multa depois do advogado), **D27** (reserva sem política congelada: só pelo suporte).
+
+Escopo da C1: o **cliente** cancela a reserva paga pelo site; o reembolso é calculado, gravado e entra numa **fila do
+admin**, que estorna o cartão pela Pagar.me (botão) ou registra o estorno do Pix feito no painel do Asaas. Fica para
+depois: estorno automático e Pix pela API do Asaas (C2); repasse, ledger e parceiros (C3); gestor, equipe, suporte,
+clima e "cliente não compareceu" (C4).
+
+### 127.1 Banco — migration `20261219_cancelamento_reembolso.sql` (**aplicar antes do deploy**)
+- `financeiro_config.cancelamento_reembolso_modo text NOT NULL DEFAULT 'desligado'` (CHECK `desligado|teste|ligado`).
+  `teste` = só contas com papel `admin` veem o botão nas próprias reservas pagas.
+- `reserva`: `cancelada_por` (CHECK `cliente|gestor|equipe|suporte|clima`), `cancelada_por_usuario` (→ users, SET NULL),
+  `cancelamento_motivo` (≤ 500). Backfill: canceladas antigas = `cliente`. O cancelamento sem pagamento
+  (`cancelarReserva`) também grava `cancelada_por`/`cancelada_por_usuario`.
+- **`reembolso`**: `numero` (identity desde 1001), `reserva_id`, `pedido_id`, `pagamento_id`, `cliente_id`, `gestor_id`
+  (do pedido), `origem` (= quem cancelou), `item` (`reserva|avulsa`), `regra` (`arrependimento|faixa|integral`),
+  `percentual` (sobre o passeio), `valor_pago`, `valor_itens`, `valor_cliente`, `gestor_mantido`, `boatzy_mantido`,
+  `calculo jsonb` (o `CalculoReembolso` inteiro), `status` (`pendente|processando|concluido|falhou|cancelado`),
+  `solicitado_em/por`, `concluido_em/por`, `metodo` (`gateway|manual`), `referencia`, `pagamento_estorno_id`, `erro`,
+  `tentativas`, `observacao`. CHECKs: `valor_pago = valor_cliente + gestor_mantido + boatzy_mantido`, valores ≥ 0,
+  `gestor_mantido ≤ valor_itens`, `concluido ⇔ concluido_em`. Índice único parcial `(pedido_id) WHERE status <> 'cancelado'`
+  (um vigente por pedido). Trigger `financeiro_set_atualizado_em`. RLS: `service_role_all`; cliente e gestor leem os
+  próprios. GRANTs na tabela e na sequence `reembolso_numero_seq`.
+- **`cancelar_reserva_com_reembolso(p_reserva, p_status_esperado, p_cancelada_por, p_usuario, p_motivo, p_reembolsos jsonb)
+  → uuid[]`** (SECURITY DEFINER, EXECUTE só `service_role`): trava a reserva (`reserva_mudou` se saiu do status esperado),
+  cancela com quem/motivo, trava cada pedido (`pedido_mudou` se não está `pago`) e insere os reembolsos numa só
+  transação. Reembolso de R$ 0 nasce `concluido` (a divisão fica registrada). O trigger `notificacao_reserva` continua
+  gerando os avisos do sino.
+- Validada no PGlite: idempotência, backfill, status/pedido mudou, soma que não fecha (nada muda), um vigente por pedido,
+  R$ 0 concluído, motivo vazio → NULL.
+
+### 127.2 Regras puras — `src/lib/cancelamento/reembolso.ts`
+- `calcularReembolso(entrada)` → `CalculoReembolso { regra, percentual, faixa, instante, valorPago, valorItens, passeio,
+  opcionais, valorCliente, gestorMantido, boatzyMantido }`, em centavos. Entrada: `valorPago` (pagamento.valor),
+  `valorItens` (pedido.valor_itens), `totalAdicionais` (reserva.total_adicionais; 0 na avulsa), `instante` e
+  `{ integral: true }` ou `{ prazos, arrependimentoAte }`. Até `arrependimento_ate` → 100%; senão `faixaNoInstante`
+  (limite inclusivo). Parte paga dos opcionais = pago × adicionais / itens (volta 100%); do passeio volta o percentual;
+  o gestor fica com (100 − %) do passeio (≤ o que não voltou); o Boatzy com o resto.
+- `gestorRecebeNaFaixa(percentual, valorItens, totalAdicionais)` — painel e e-mail do gestor (Fase B ajustada ao D23).
+- `proximaMudancaReembolso(prazos, arrependimentoAte, agora)` → `{ ate, percentual } | null` ("este valor vale até…").
+
+### 127.3 Servidor — `src/lib/cancelamento/cancelar.ts` (`server-only`)
+- `modoCancelamentoReembolso()` (sem a migration = `desligado`), `cancelamentoPagoLiberado(userId)`.
+- `carregarContexto` (interno): reserva do cliente `confirmada`, com política congelada (`sem_politica`), antes do início
+  (`ja_comecou`), pedido `pago` com exatamente um pagamento pago (`pedido`), sem reembolso vigente (`existente`), avulsas
+  sem disputa. Calcula a reserva + cada cobrança avulsa paga (`integral`).
+- `previaCancelamentoCliente(reservaId, clienteId, idioma)` → `PreviaCancelamento { politicaNome, regra, percentual,
+  valorPago, valorCliente, passeio, opcionais, avulsas, validoAte, depois, formaPagamento, calculadoEm }`.
+- `podeCancelarComReembolso(reservaId, clienteId)` (mostra o botão).
+- `cancelarReservaPagaCliente({ reservaId, clienteId, valorEsperado, motivo, idioma })`: recalcula; diferença ≥ R$ 0,01
+  do valor mostrado → `valor_mudou` + prévia nova (não cancela); chama a função do banco; registra `pedido_evento`
+  `cancelamento_reembolso` em cada pedido; cancela as cobranças avulsas em aberto.
+- `reembolsoDaReserva(reservaId)` → `ResumoReembolsoReserva { valorPago, valorCliente, gestorMantido, concluido,
+  concluidoEm, regra, percentual }` (soma dos vigentes; null sem reembolso ou sem a migration).
+- `src/lib/cancelamento/reembolsos-admin.ts`: `listarReembolsos(filtro)`, `contarReembolsosPendentes()`,
+  `concluirReembolsoManual(...)` (`concluido`/`manual` + referência; registra `pedido_evento` `reembolso_concluido`).
+  O estorno pelo gateway saiu daqui na C2 (§128). O e-mail "reembolso feito" continua saindo do efeito do estorno no
+  pedido (`aplicarEfeitosNoPedido`).
+- `cancelarReservaPagaCliente` devolve `reembolsoIds` (C2: a action dispara o estorno com eles).
+
+### 127.4 Site (pt-BR, en-US, es)
+- Actions em `src/app/minhas-reservas/actions.ts`: `previaCancelamento(reservaId)` e `cancelarReservaPaga(reservaId,
+  valorEsperado, motivo)` (mensagens `Cancelamento.cancelar.erros.*`; `valor_mudou` devolve a prévia nova).
+- `CancelarReservaPaga.tsx` (modal): "Se cancelar agora, você recebe R$ X de R$ Y pagos", arrependimento, detalhe
+  (passeio %, opcionais 100%, cobranças adicionais 100%), "vale até… depois: …", como volta (Pix/cartão), motivo opcional,
+  confirmação. `DetalheReserva`: botão quando `podeCancelarComReembolso`; "como cancelar pelo suporte" some quando o
+  botão aparece; reserva cancelada com reembolso → etapas "Cancelada por você" + "Reembolso de R$ X em andamento/feito"
+  e quadro **Reembolso** (pago, a devolver/devolvido, situação).
+- Textos: `Cancelamento.cancelar.*`, `Cancelamento.reembolso.*`, `Cancelamento.email.*`; faixas agora dizem "X% do valor do
+  passeio" / "Sem reembolso do passeio" e a regra geral dos opcionais diz que voltam 100% (D23). Com o modo `ligado`,
+  `/politica-de-cancelamento` usa `pagina.cancelar.p2Site` e a Central de Ajuda `Ajuda.faq.cancelar.respostaSite`
+  (`FaqContent` prop `cancelamentoPeloSite`).
+- E-mails de cancelamento: cliente (`emailReservaCancelada`) com "você recebe R$ X de volta (de R$ Y pagos)" ou "sem valor
+  a devolver" e botão "Ver reserva"; gestor (`emailGestorReservaCancelada`) com reembolso ao cliente, "você recebe R$ Z no
+  repasse" e o motivo.
+
+### 127.5 Painel e admin
+- Painel `/painel/agendamentos/[id]`: `ReembolsoReservaGestor` (reserva paga cancelada: regra, motivo, reembolso ao
+  cliente, quanto o gestor recebe, situação do estorno). `PoliticaReservaGestor` usa `gestorRecebeNaFaixa` (opcionais
+  voltam 100%).
+- Admin → Cancelamento → aba **Reembolsos** (`/administrator/cancelamento/reembolsos`, badge com os pendentes):
+  `ModoCancelamento` (Desligado / Teste / Ligado; aviso do D16 e de que o repasse só é ajustado na C3) e
+  `FilaReembolsos` (valores pago, gestor, gestor ainda recebe, Boatzy; filtros e ações da C2 em §128.5). Ações
+  `salvarModoCancelamento` e `marcarReembolsoFeito` com auditoria (`cancelamento.modo`, `reembolso.concluir_manual`).
+- Admin → reserva: "Cancelada por", motivo e cartão **Reembolso**. Admin → pedido: eventos `cancelamento_reembolso` e
+  `reembolso_concluido` na linha do tempo.
+
+### 127.6 Pendências
+- **Aplicar `20261219_cancelamento_reembolso.sql`** (o cancelamento sem pagamento também grava `cancelada_por`).
+- Não ligar o modo `ligado` antes da C3: a view `pedido_repasse_situacao` ainda marca como **retido** todo pedido de
+  reserva cancelada, então a parte do gestor (`gestor_mantido`) não é repassada sozinha. E, pelo D16, só com o texto
+  jurídico final publicado.
+- ~~C2: Pix pela API do Asaas, estorno automático, fila só com falhas~~ — feito (§128).
+- ~~C3: repasse de `gestor_mantido`, estorno contábil e comissão de parceiros proporcional~~ — feito (§129).
+- ~~C4: cancelamento pelo gestor/equipe (100%), suporte em nome de alguém, clima, "Cliente não compareceu"; avisos por
+  `cancelada_por`~~ — feito (§130).
+
+## 128. Cancelamento com reembolso — Fase C2: estorno automático (17/12/2026)
+
+PRD §6.18 · plano `docs/planejamento-cancelamento.md` (Fase C) · decisão **D22** (estorno automático; falhas em fila no
+admin). O estorno sai sozinho logo depois do cancelamento: **cartão pela Pagar.me** (síncrono → concluído na hora) e
+**Pix pela API do Asaas** (o Asaas aceita o pedido e devolve depois → `processando` até o webhook). O job de pagamentos
+tenta de novo as falhas e confere os que ficaram parados; quando não há mais tentativa automática, os admins recebem
+e-mail e o reembolso fica na fila "Precisam de ação".
+
+### 128.1 Banco — migration `20261220_reembolso_automatico.sql` (**aplicar depois da 20261219**)
+- `reembolso.proxima_tentativa_em timestamptz`: quando o job tenta de novo (`falhou`) ou confere no gateway
+  (`processando`). NULL = nada agendado (concluído ou precisa do admin).
+- Índice parcial `reembolso_agenda_idx (proxima_tentativa_em) WHERE status IN ('pendente','processando','falhou') AND
+  proxima_tentativa_em IS NOT NULL`. Idempotente; validada no PGlite (trava de concorrência, agenda, CHECKs da C1).
+
+### 128.2 Gateway
+- Asaas (`src/lib/asaas/cobrancas.ts`): `estornarCobrancaAsaas(paymentId, { valor?, descricao? })` →
+  `POST /v3/payments/{id}/refund` (sem `value` = total; Pix aceita parciais) e devolve a cobrança;
+  `somaEstornosAsaas(cobranca)` → `{ feitos, emAndamento, cancelados }` a partir de `refunds[]` (só `DONE` é estorno
+  feito; `CANCELLED` foi negado/cancelado; o resto está andando).
+- Asaas (`src/lib/asaas/webhooks.ts`): `PAYMENT_REFUND_DENIED` entra em `EVENTOS_ASSINADOS` (motivo em
+  `additionalInfo.denialReason`, tipo de transação `estorno_negado`); `atualizarEventosWebhook(id)` (`PUT
+  /webhooks/{id}` com a lista do Boatzy). Admin → Financeiro → Integração: o card de webhooks mostra os eventos que
+  faltam no webhook cadastrado e o botão **Atualizar eventos** (action `atualizarEventosWebhookAsaas`).
+- Webhook Asaas (`src/lib/pagamentos/webhook.ts`): `aplicarCobranca` aceita `motivoEstornoNegado`; cobrança
+  RECEIVED/CONFIRMED com estorno `DONE` vira `estornado_parcial` (uma consulta depois não volta o pagamento para
+  "recebido"); no fim chama `sincronizarReembolsosDaCobranca` (pagamento à vista).
+- Pagar.me (`src/lib/pagamentos/admin.ts`): `estornarPagamentoCartao` aceita `adminId: null` e `origem`
+  (`PagamentoEstornoOrigem`, padrão `admin`) e devolve `estornoId`.
+
+### 128.3 Estado do reembolso — `src/lib/cancelamento/reembolso-gateway.ts` (`server-only`)
+Separado do orquestrador para o webhook chamar sem dependência circular; nunca lança.
+- `concluirReembolsoGateway(id, { pagamentoEstornoId?, metodo? })`: `concluido` (+ `concluido_em`, limpa erro e agenda),
+  `pagamento_estorno` vinculado → `concluido`, `pedido_evento` `reembolso_concluido` (ator `sistema`).
+- `falharReembolso(id, erro, proxima, { avisarAdmins? })`: `falhou` + erro + `proxima_tentativa_em`; estorno vinculado
+  em aberto → `cancelado`; sem `proxima`, e-mail aos admins (`notificarAdminsReembolsoFalhou`, em
+  `src/lib/emails/reembolso-admin.ts`, todos os `user_roles` admin; nunca lança) — menos quando foi o admin quem tentou.
+- `sincronizarReembolsosDaCobranca({ pagamentoId, cobranca, evento, motivoNegado })`: cobrança `REFUNDED` ou estornos
+  `DONE` ≥ valor → conclui; `PAYMENT_REFUND_DENIED` (ou estorno `CANCELLED` sem outro que cubra) num `processando` →
+  falha com o motivo do Asaas, sem nova tentativa automática. Resposta sem `refunds` não conta como negada.
+
+### 128.4 Orquestrador — `src/lib/cancelamento/estorno.ts` (`server-only`)
+- `processarReembolso(id, { porAdmin? })` → `ResultadoEstorno` (`{ ok, situacao: concluido|processando }` ou erro;
+  nunca lança). Só `pendente`/`falhou`; R$ 0 conclui sem gateway. **Trava**: `UPDATE … SET status='processando',
+  tentativas+1, proxima_tentativa_em=agora+15min WHERE status IN ('pendente','falhou')` — dois disparos ao mesmo tempo
+  estornam uma vez só; se o processo cair no meio, o job confere em 15 min.
+  - **Cartão (Pagar.me)**: confere o ambiente (`lerPagarmeConfig().config.ambiente` = `pagamento.ambiente`); da 2ª
+    tentativa em diante sincroniza o pedido antes e, se `canceled_amount` já cobre o reembolso, registra o
+    `pagamento_estorno` e conclui sem estornar de novo; pagamento já estornado/em disputa ou fora de
+    `confirmado|recebido` → admin; senão `estornarPagamentoCartao({ adminId: null, origem })` → concluído.
+  - **Asaas (Pix; cartão à vista)**: confere o ambiente; parcelado → admin (estorno pelo painel do Asaas). Sempre
+    consulta a cobrança antes de pedir: se estornos feitos + em andamento já cobrem o valor (timeout anterior, estorno
+    pelo painel), só aplica a cobrança e não pede de novo. Senão `estornarCobrancaAsaas` (sem valor quando é o total
+    e não houve estorno antes), grava `pagamento_estorno` `em_andamento` vinculado, aplica a cobrança devolvida e fica
+    `processando` (conclui na hora se o Asaas já marcou `DONE`).
+  - Origem do estorno: cliente → `cliente`; gestor/equipe → `gestor`; suporte/clima → `admin`. Descrição
+    "Reembolso #N — cancelamento da reserva XXXXXXXX (Boatzy)".
+  - **Falha**: novas tentativas automáticas em 15 min, 1 h e 6 h (4 no total); depois, admin por e-mail. Timeout/rede/5xx
+    do Asaas = inconclusivo (a próxima tentativa confere antes). Ambiente diferente, cobrança sem id, parcelado,
+    disputa → direto ao admin.
+- `verificarReembolso(id, { porAdmin? })`: só `processando`. Asaas: consulta + `aplicarCobranca` (conclui ou falha pelo
+  `refunds`); sem pedido de estorno no Asaas → nova tentativa; ainda andando → próxima conferência em 1 h; mais de 7
+  dias sem confirmação → admin. Pagar.me (tentativa interrompida): estorno encontrado → conclui; sem estorno →
+  nova tentativa; pagamento em outro status → admin.
+- `processarReembolsos(ids)`: em sequência, logo depois do cancelamento (`after()` da action `cancelarReservaPaga`, junto
+  com os e-mails).
+- `processarReembolsosAgendados(limite = 20)` → `{ processados, conferidos }`: `pendente` há mais de 5 min (o `after()`
+  caiu), `falhou` e `processando` com `proxima_tentativa_em` vencida. Sem a migration, não faz nada.
+
+### 128.5 Admin e job
+- Fila (`/administrator/cancelamento/reembolsos`): filtros **Precisam de ação** (`pendente`/`falhou`, padrão; é o número
+  do badge), **Aguardando o gateway** (`processando`), Concluídos, Todos. Cada reembolso mostra tentativas e a próxima
+  tentativa/conferência. Ações: **Estornar agora** / **Tentar de novo** (`tentarReembolsoDeNovo`, auditoria
+  `reembolso.tentar`), **Verificar agora** (`verificarReembolsoAgora`) e **Marcar como feito** (agora também em
+  `processando`; limpa a agenda).
+- `/api/cron/pagamentos` chama `processarReembolsosAgendados()` depois de reprocessar webhooks e expirar pedidos
+  (resposta ganha `reembolsos`). O `vercel.json` só roda 1×/dia (09:30 UTC): **cadastrar no cron-job.org** a URL
+  `https://boatzy.app/api/cron/pagamentos` (sem www), GET, header `Authorization: Bearer <CRON_SECRET>`, a cada 15 min,
+  timeout 60 s. Idempotente.
+- Simulação com gateways falsos (45 cenários: cartão, Pix total/parcial, negado, timeout, 400, parcelado, ambiente,
+  disputa, trava, R$ 0, conferências e agenda) — todos passaram.
+
+### 128.6 Pendências
+- **Aplicar `20261220_reembolso_automatico.sql`**; no Asaas, **Atualizar eventos** do webhook (recebe
+  `PAYMENT_REFUND_DENIED`); cadastrar o job no cron-job.org.
+- Não ligar o modo `ligado` antes da C3 (repasse de `gestor_mantido`) e do texto jurídico final (D16).
+- Cartão parcelado no Asaas continua manual (`POST /installments/{id}/refund` estorna o parcelamento todo).
+
+## 129. Cancelamento com reembolso — Fase C3: repasse, contabilidade e parceiros (17/12/2026)
+
+PRD §6.18 · plano `docs/planejamento-cancelamento.md` (Fase C) · decisão **D17** (o que não volta ao cliente é dividido
+gestor × Boatzy; tarifas do gateway são do Boatzy). Quando o reembolso de um cancelamento **conclui**, o financeiro
+passa a refletir a divisão gravada no reembolso (`valor_pago = valor_cliente + gestor_mantido + boatzy_mantido`):
+o gestor recebe a parte dele no repasse, o razão recebe o estorno e a comissão do parceiro fica proporcional.
+
+### 129.1 Banco — migration `20261221_cancelamento_repasse_contabil.sql` (**aplicar depois da 20261220**)
+Numa transação (`BEGIN … COMMIT`); idempotente. Validada no PGlite com as migrations reais de repasse (20261104),
+parceiros (20261209), desconto Pix (20261210) e reembolso (20261219/20261220): 39 verificações.
+- `comissao_parceiro`: `reembolso_id` (→ reembolso), `proporcao_retida numeric(9,6)` (0–1), `valor_integral`,
+  `comissao_boatzy_integral` (valores antes do ajuste). CHECK: proporção só com reembolso.
+- **`lancar_estorno_reembolso(reembolso) → uuid`** (SECURITY DEFINER, fuso de Brasília): reembolso `concluido` com
+  `valor_cliente > 0` → lote `estorno` `reembolso:<id>` (idempotente), `estorno_de` = o recebimento do pedido. Lê os
+  valores do **próprio lote do recebimento** (itens 2.1.01, comissão 4.1.01, juros 4.1.02, cupom 3.1.02, desconto Pix
+  3.1.05, caixa 1.1.01/1.1.03). Partidas: **D 2.1.01** (itens − `gestor_mantido`) · **D 4.1.01 / D 4.1.02 / C 3.1.02 /
+  C 3.1.05** na proporção `f = parte do Boatzy que voltou ÷ parte do Boatzy no pagamento` (a comissão fecha o
+  arredondamento; negativa vira crédito) · **C caixa do gateway** (`valor_cliente`). A tarifa não volta. Competência =
+  a do recebimento (o passeio); caixa = dia em que o reembolso concluiu. Sem recebimento lançado (cartão da Pagar.me
+  antes da liquidação — F4) devolve NULL e espera. Valores incoerentes (`gestor_mantido` > itens lançados, parte do
+  Boatzy fora de 0..total) → `estorno_incoerente` (nada gravado).
+- **`aplicar_reembolso_comissao_parceiro(reembolso) → boolean`**: só item `reserva`, comissão ainda não paga e não
+  ajustada. `proporcao_retida = boatzy_mantido ÷ (valor_pago − valor_itens)` (0 se o Boatzy não tinha parte);
+  `comissao_boatzy` e `valor` × proporção (vale para fixa e percentual); guarda os integrais e recalcula
+  `acima_da_comissao`.
+- **Gatilho `reembolso_concluido_efeitos`** (AFTER INSERT OR UPDATE OF status em `reembolso`): ao virar `concluido`
+  (inclusive o de R$ 0, que nasce concluído) chama as duas funções, cada uma num bloco com `EXCEPTION` — erro vira
+  `WARNING` no log e **nunca impede concluir o reembolso**.
+- **`processar_efeitos_reembolsos() → integer`**: refaz estornos que faltam (reembolso concluído, recebimento lançado,
+  sem lote `reembolso:<id>`) e comissões não ajustadas; devolve quantos fez. Também roda no fim da migration.
+- **View `pedido_repasse_situacao`** (recriada; colunas novas no fim: `reembolso_id`, `reembolso_status`,
+  `reembolso_valor_cliente`, `gestor_mantido`): com reembolso de cancelamento vigente, `valor_repassar = gestor_mantido`
+  e a situação é `retido` (reembolso ainda não concluído ou pedido em disputa) › `reembolsado` (`gestor_mantido = 0`) ›
+  a cadeia de sempre (liquidação, **data original do passeio** + prazo). Sem reembolso, a regra de antes não muda.
+  `liquidado` passa a valer também quando o recebimento já foi lançado (o estorno parcial tira o pagamento de
+  `recebido`).
+- **View `comissao_parceiro_situacao`** (recriada; colunas novas `reembolso_id`, `proporcao_retida`, `valor_integral`):
+  ajustada pelo reembolso → `cancelada` se o valor zerou, `retida` se o pedido saiu de `pago`/`reembolsado_parcial`,
+  senão segue liquidação e liberação. Antes de o reembolso concluir, a reserva cancelada deixa a comissão `retida`.
+- `sincronizar_comissoes_parceiro()` (redefinida a partir de 20261210): cria também para pedido `reembolsado_parcial`
+  com reembolso concluído; lê o desconto Pix de pagamento já estornado; a regra fixa que chega depois ("sem regra") é
+  multiplicada pela proporção; no fim aplica a proporção às comissões de reembolsos concluídos.
+- `demonstrativo_gestores(de, ate, base)` (recriada — muda o retorno): coluna nova **`reembolsado`** (C do caixa nos
+  lotes `estorno` com pagamento) e `devido`, `comissao`, `desconto` líquidos dos estornos.
+- Permissões: funções só `service_role`.
+
+### 129.2 Código
+- `src/lib/cancelamento/contabil.ts`: `processarEfeitosReembolsos()` (RPC; nunca lança; sem a migration = 0). Chamado
+  pelo `/api/cron/pagamentos` (resposta ganha `efeitosReembolso`) e no início de `carregarConciliacao`.
+- Tipos (`src/types/supabase.ts`): colunas novas de `comissao_parceiro` e das duas views; funções novas; `reembolsado`
+  no demonstrativo.
+- **Conciliação** (`financeiro/relatorios/_lib/consulta.ts`): "Valor líquido" considera também pagamentos já
+  estornados/em disputa (o estorno credita o caixa e não mexe nos débitos); "Obrigações" usa `valor_itens` enquanto o
+  reembolso não conclui e só aponta reembolsado sem reembolso de cancelamento (estorno manual); item novo
+  **"Reembolsos de cancelamento sem estorno contábil"** (concluído, recebimento lançado, sem lote).
+- **Demonstrativo**: coluna "Reembolsado" na tela e na exportação. **Detalhe por pedido** (contador): "Reembolsado ao
+  cliente" e "Gestor recebe"; a receita líquida do Boatzy num pedido cancelado é `valor pago − cliente − gestor −
+  tarifa`.
+- **Admin → pedido**: com reembolso, o resultado mostra "Reembolso ao cliente", "Repasse ao gestor (parte dele)",
+  "Receita Boatzy retida no cancelamento" e a margem (retido − tarifa); o bloco do repasse diz quanto o gestor recebe e
+  se o estorno contábil foi lançado.
+- **Repasses**: selo "cancelada" no pedido (filas do admin e lista do gestor, com "Você recebe R$ X de R$ Y pela
+  política de cancelamento" ou "não há repasse"). Rótulo `retido` do admin com a dica nova.
+- **Comissões de parceiros**: selo "cancelada · proporcional" com a proporção e o valor original.
+- Chave do cancelamento (Admin → Cancelamento → Reembolsos): o aviso do modo "Ligado" deixou de dizer que o repasse é
+  ajustado à mão.
+
+### 129.3 Pendências
+- **Aplicar `20261221_cancelamento_repasse_contabil.sql`** (depois da 20261220).
+- Cartão da Pagar.me: o estorno contábil espera a liquidação (F4), como o recebimento.
+- `/painel/receitas` (indicadores de receita do gestor por reserva) ainda não soma a parte retida de reservas
+  canceladas; o valor aparece nos repasses.
+- Plano de contas e tratamento do estorno a validar com o contador (D2).
+
+## 130. Cancelamento com reembolso — Fase C4: gestor, equipe, suporte, clima e "Cliente não compareceu" (17/12/2026)
+
+PRD §6.18 · plano `docs/planejamento-cancelamento.md` (Fase C, itens 8 e 9) · decisões **D24** (gestor e equipe com
+acesso ao painel podem cancelar), **D25** ("Cliente não compareceu" é só registro, no painel, por gestor ou equipe),
+**D26** (gestor/equipe cancelou → o cliente recebe 100%; multa ao gestor só depois do advogado, G06) e **D27** (reserva
+paga sem política congelada → só o suporte cancela).
+
+### 130.1 Banco — migration `20261222_cancelamento_gestor_suporte.sql` (**aplicar depois da 20261221**)
+Numa transação; idempotente. Validada no PGlite junto com 20261104, 20261209, 20261210 e 20261219–20261221: 34
+verificações (assinatura antiga, gestor, equipe, suporte, clima, regra manual, repasse feito, sem pagamento, pendente,
+concluída, constraints e permissões). Os testes da C1, C2 e C3 continuam passando.
+- `reserva`, colunas novas:
+  - `cancelada_por_nome` (≤ 120): nome de quem cancelou, gravado na hora.
+  - `cancelada_por_membro_id` (→ `equipe_membro`, `ON DELETE SET NULL`).
+  - `cancelada_em_nome_de` (`cliente` | `gestor`): só com `cancelada_por = 'suporte'`.
+  - `nao_compareceu_em`, `nao_compareceu_por` (→ `users`), `nao_compareceu_membro_id`, `nao_compareceu_por_nome`
+    (≤ 120) e `nao_compareceu_obs` (≤ 500).
+- CHECKs: `reserva_cancelada_em_nome_de_valido`, `reserva_cancelada_por_nome_tamanho`,
+  `reserva_nao_compareceu_coerente` (sem `nao_compareceu_em`, os demais campos são nulos) e
+  `reserva_nao_compareceu_textos`.
+- `reembolso_regra_valida` aceita **`manual`** (percentual do passeio definido pelo suporte).
+- **`cancelar_reserva_com_reembolso(…, p_quem jsonb DEFAULT '{}')`**: a assinatura de 6 argumentos foi substituída
+  (quem chama sem `p_quem` continua funcionando). `p_quem = { nome, membro_id, em_nome_de }`, todos opcionais;
+  `em_nome_de` só é gravado para o suporte. Recusa com **`pedido_repassado`** se o pedido já tem `repasse_item` não
+  cancelado. Só `service_role`.
+- **`trg_notificacao_reserva`** (recriada a partir da 20261026b), ramo `cancelada` por `cancelada_por` (nulo = cliente):
+  - Cliente: `dados.por` = `cliente` | `gestor` (a equipe aparece como gestor) | `suporte` | `clima`, com texto pt-BR
+    próprio; o sino traduz por `dados.por`.
+  - Gestor: nada quando ele mesmo cancelou; "Reserva cancelada pela equipe" (com o nome do membro), "pelo suporte",
+    "por clima ou autoridade" ou "pelo cliente" (como antes).
+  - Registrar ou desfazer o não comparecimento não mexe no status e não gera aviso.
+
+### 130.2 Regras
+- `src/lib/cancelamento/reembolso.ts`: `EntradaReembolso` ganhou `{ percentualManual }` → regra `manual` (0–100,
+  limitado); opcionais e avulsas pagas continuam voltando 100%.
+- `src/lib/cancelamento/regras.ts`: `NAO_COMPARECEU_TOLERANCIA_MIN = 30`, `NAO_COMPARECEU_PRAZO_HORAS = 72` e
+  `janelaNaoCompareceu(inicio) → { de, ate }`.
+- `src/lib/cancelamento/rotulos.ts` (puro): `rotuloQuemCancelou(quem, 'gestor' | 'equipe' | 'admin')` e
+  `textoRegraReembolso(regra, percentual, por)`.
+
+### 130.3 Servidor
+- **`cancelar.ts`** (refatorado; o fluxo do cliente não mudou):
+  - `calcularItensPagos(reserva, agora, regime)` com `RegimeReembolso` = `politica` | `integral` | `manual`; bloqueio
+    novo `repassado`.
+  - `executarCancelamento({ reserva, quem, motivo, itens, avulsasAbertas })`: cancela antes a cobrança em aberto
+    (`cancelarPedidoAguardando`, com o ator certo no evento), chama a RPC, grava o evento `cancelamento_reembolso`
+    (com `cancelada_por`, nome e em nome de quem) e cancela as avulsas abertas. Erros: `mudou` | `repassado` |
+    `cobranca` | `falha`.
+  - `quemCancelouReserva(id)` → `{ por, nome, emNomeDe, motivo }` (sem a migration lê só `cancelada_por` e o motivo).
+- **`painel.ts`** (gestor e equipe):
+  - `situacaoCancelamentoPainel(reservaId, ator)` → `sem_pagamento` | `aguardando_pagamento` | `pago`, com valor pago
+    e quanto o gestor deixa de receber (zerados para a equipe) ou o motivo do bloqueio (`MENSAGEM_BLOQUEIO_PAINEL`).
+  - Pode cancelar `aguardando_pagamento` e `confirmada`, inclusive depois do início do passeio. A `pendente` segue
+    pela recusa.
+  - Reserva paga: reembolso **integral**. Exige política congelada (D27) e a chave do cancelamento ligada (`teste` só
+    para contas admin); repasse já feito bloqueia.
+  - `cancelarReservaPainel` / `cancelarPeloPainel(ator, reservaId, motivo, valorEsperado)`:
+    - Motivo obrigatório, de 10 a 500 caracteres; vai ao cliente (e-mail, chat, detalhe da reserva).
+    - `valorEsperado` (gestor) confere o total pago da tela; a equipe manda `null`.
+    - `cancelada_por` = `equipe` quando há `membroId`, senão `gestor`; papel do evento: `gestor`.
+    - Em `after()`: e-mails, `processarReembolsos` e recado no chat (`registrarRecadoReservaNoChat`, resposta
+      `cancelada`).
+  - Não comparecimento:
+    - `situacaoNaoCompareceu(reservaId, ownerId)`: o início vem de `inicio_passeio_em` ou da data + horário de saída.
+      Registra de 30 min a 72 h depois da saída, com a reserva `confirmada` ou `concluida`. Desfaz dentro da mesma
+      janela. Aviso "a partir das HH:MM" desde 12 h antes da saída.
+    - `registrarNaoCompareceu` / `desfazerNaoCompareceu`: update condicional e evento do pedido `nao_compareceu` /
+      `nao_compareceu_desfeito` (papel `gestor`, com nome e observação).
+    - Não bloqueia avaliação nem convite.
+- **`suporte.ts`** (admin):
+  - `previaCancelamentoSuporte(reservaId, escolha)` e `cancelarReservaSuporte({ reservaId, adminId, adminNome, escolha,
+    motivo, valorEsperado })`.
+  - Status aceitos: `pendente`, `aguardando_pagamento`, `confirmada` e `concluida`.
+  - `escolha.quem`:
+    - `cliente`: regime `politica` (se houver política congelada), `integral` ou `manual`. Depois do início vale a
+      última faixa.
+    - `gestor` e `clima`: sempre integral.
+  - Grava `cancelada_por` = `suporte` (com `cancelada_em_nome_de`) ou `clima`; papel `admin`. Não depende da chave do
+    cancelamento.
+  - Na falta de `valorEsperado`, confere o valor ao cliente da prévia.
+- `pedidos.ts`: `cancelarPedidoAguardando(reservaId, motivo, ator)` (ator padrão: cliente).
+
+### 130.4 Telas
+- **Painel do gestor** (`/painel/agendamentos/[id]`):
+  - `NaoCompareceuPainel` e `CancelarReservaPainel`. Este último abre no clique, mostra o valor que volta ao cliente
+    e o que o gestor deixa de receber, e pede o motivo e a confirmação de ciência.
+  - Reserva cancelada: "Cancelada por…" e o motivo (`ReservaAcoes.cancelamento`).
+  - `ReembolsoReservaGestor` mostra quem cancelou e a regra.
+  - Actions: `cancelarReservaGestor`, `registrarNaoCompareceuGestor` e `desfazerNaoCompareceuGestor`.
+- **Painel da equipe** (`/painel/atendimentos/[id]`):
+  - Os mesmos componentes em `modo="equipe"`, sem valores.
+  - Seção "Reserva cancelada".
+  - Actions: `cancelarReservaEquipe`, `registrarNaoCompareceuEquipe` e `desfazerNaoCompareceuEquipe`.
+- Status `cancelada` passou de "Cancelada pelo cliente" para **"Cancelada"** no painel, no calendário e no admin.
+- **Admin → reserva** (`/administrator/reservas/[id]`):
+  - Cartão `CancelarReservaSuporte`, com quem pediu, regime, prévia ao vivo, motivo e confirmação. Se o valor mudou,
+    a prévia é refeita.
+  - Campos "Quem cancelou", "Motivo do cancelamento" e "Cliente não compareceu".
+  - Actions `previaCancelamentoAdmin` e `cancelarReservaAdmin`, com auditoria `reserva.cancelar`.
+- **Admin → pedido**: eventos `nao_compareceu` e `nao_compareceu_desfeito` (com a observação); o rótulo
+  `cancelamento_reembolso` ficou genérico.
+- **Admin → Cancelamento → Reembolsos**: regra `manual` = "Definido pelo suporte · X% do passeio".
+- **Site** (`/minhas-reservas/[id]`, 3 idiomas):
+  - A etapa, a nota do status e o motivo variam por quem cancelou: gestor, suporte ou clima.
+  - O cliente nunca vê a equipe nem o não comparecimento.
+
+### 130.5 Avisos
+- E-mail ao cliente (`emailReservaCancelada`):
+  - Intro por quem cancelou (`introGestor`, `introSuporte`, `introClima`).
+  - Motivo, quando não foi o cliente.
+  - Valor: `reembolsoIntegral`, `reembolso` (pela política), `reembolsoValor` (manual), `semReembolso` ou
+    `semReembolsoValor`.
+- E-mail ao gestor (`emailGestorReservaCancelada`): assunto e intro por quem cancelou ("Você cancelou…" quando foi ele)
+  e o motivo; com reembolso integral, "o cliente recebe de volta tudo o que pagou".
+- Sino: `Notificacoes.textos.reserva_cancelada.mensagemGestor`, `mensagemSuporte` e `mensagemClima`.
+- Sem e-mail ao admin quando o gestor cancela; WhatsApp fora do escopo.
+
+### 130.6 Pendências
+- **Aplicar `20261222_cancelamento_gestor_suporte.sql`** (depois da 20261221). Sem ela, o cancelamento pelo painel e
+  pelo suporte falha (a RPC não tem `p_quem`), e o botão "Cliente não compareceu" não aparece.
+- Remarcação e escolha da Garantia Clima: Fase D. Hoje "clima" = cancelamento com 100% pelo suporte.
+- Multa ao gestor que cancela (G06) e texto jurídico final (D16): Fase E.
+- Reembolso de opcional não fornecido: não entrou.

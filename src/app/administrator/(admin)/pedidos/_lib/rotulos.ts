@@ -59,7 +59,7 @@ export const RESERVA_STATUS: Record<ReservaStatus, Rotulo> = {
   aguardando_pagamento: { label: 'Aguardando pagamento', cls: 'bg-violet-50 text-violet-700' },
   confirmada: { label: 'Confirmada', cls: 'bg-emerald-50 text-emerald-700' },
   recusada: { label: 'Recusada', cls: 'bg-red-50 text-red-700' },
-  cancelada: { label: 'Cancelada pelo cliente', cls: 'bg-slate-100 text-slate-500' },
+  cancelada: { label: 'Cancelada', cls: 'bg-slate-100 text-slate-500' },
   concluida: { label: 'Concluída', cls: 'bg-sky-50 text-sky-700' },
   expirada: { label: 'Pagamento expirado', cls: 'bg-slate-100 text-slate-500' },
 };

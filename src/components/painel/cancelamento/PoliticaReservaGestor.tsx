@@ -4,19 +4,24 @@ import { formatarData, formatarDataHora, formatarHora } from '@/lib/datas';
 import { formatCurrencyPrecise } from '@/lib/utils';
 import { textoAntecedencia } from '@/lib/cancelamento/descricao';
 import { rotulosFaixas, type PoliticaReservaPublica } from '@/lib/cancelamento/publico';
+import { gestorRecebeNaFaixa } from '@/lib/cancelamento/reembolso';
 
 /**
  * Painel → reserva: a política congelada na solicitação e, em cada faixa, quanto volta ao cliente
- * e quanto fica com o gestor se o cliente cancelar (SPEC §125.6). O que fica é a parte do gestor
- * na mesma proporção (D17, recomendação: o retido é dividido entre gestor e Boatzy).
+ * e quanto fica com o gestor se o cliente cancelar (SPEC §125.6). O que não volta é dividido na
+ * proporção da venda (D17); os opcionais voltam 100% ao cliente, então o gestor fica com a parte
+ * do passeio (D23).
  */
 export default async function PoliticaReservaGestor({
   politica,
   valorGestor,
+  totalAdicionais = 0,
 }: {
   politica: PoliticaReservaPublica;
   /** Valor do gestor (passeio + opcionais) — com ele, a faixa mostra o valor em reais. */
   valorGestor: number | null;
+  /** Parte de `valorGestor` que é de opcionais (voltam 100% ao cliente). */
+  totalAdicionais?: number;
 }) {
   const t = await getTranslations({ locale: 'pt-BR', namespace: 'Cancelamento' });
   const quando = (iso: string) =>
@@ -45,7 +50,7 @@ export default async function PoliticaReservaGestor({
                 Cliente recebe {pct(f.percentual)} · você fica com{' '}
                 <span className="font-semibold text-emerald-700">
                   {pct(fica)}
-                  {valorGestor != null && fica > 0 && ` (${formatCurrencyPrecise((valorGestor * fica) / 100)})`}
+                  {valorGestor != null && fica > 0 && ` (${formatCurrencyPrecise(gestorRecebeNaFaixa(f.percentual, valorGestor, totalAdicionais))})`}
                 </span>
               </p>
             </li>
@@ -57,6 +62,7 @@ export default async function PoliticaReservaGestor({
         {politica.arrependimentoAte && (
           <p>Arrependimento: até {formatarDataHora(politica.arrependimentoAte)} o cliente recebe 100%.</p>
         )}
+        {totalAdicionais > 0 && <p>Os opcionais voltam 100% ao cliente em qualquer faixa; o percentual vale para o passeio.</p>}
         <p>Se você cancelar, o cliente recebe 100%. Mau tempo ou ordem da autoridade marítima: reembolso integral ou remarcação.</p>
         <p>Mudanças na política valem só para reservas novas — esta reserva segue a política acima.</p>
       </div>
