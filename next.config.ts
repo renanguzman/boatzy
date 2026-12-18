@@ -31,6 +31,11 @@ const nextConfig: NextConfig = {
         protocol: 'https',
         hostname: '*.r2.dev',
       },
+      {
+        // Miniaturas dos vídeos do YouTube nas experiências (SPEC §131).
+        protocol: 'https',
+        hostname: 'i.ytimg.com',
+      },
     ],
   },
 };

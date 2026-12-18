@@ -69,7 +69,7 @@ function putNoStorage(url: string, file: File, onProgresso: (pct: number) => voi
  * função da Vercel, limitada a 4,5 MB): pede a URL assinada, faz o PUT e pede
  * ao servidor para conferir o conteúdo gravado.
  */
-async function enviarImagem(
+export async function enviarImagem(
   file: File, endpoint: string, entidadeId: string, onProgresso: (pct: number) => void,
 ): Promise<ResultadoEnvio> {
   const preparo = await chamarRota<{ uploadUrl: string; key: string }>(endpoint, {

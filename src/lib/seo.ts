@@ -61,25 +61,41 @@ export async function metadadosPagina(opts: {
   tipo?: 'website' | 'article';
   /** false = noindex (a página continua acessível, só fica fora da busca). */
   indexar?: boolean;
+  /** `<meta name="keywords">` (o Google ignora; Bing e outros buscadores ainda leem). */
+  palavrasChave?: string[];
+  /** Matéria (`tipo: 'article'`): datas, seção e tags do Open Graph. */
+  artigo?: { publicadoEm?: string | null; atualizadoEm?: string | null; secao?: string; tags?: string[] };
 }): Promise<Metadata> {
   const locale = await getLocale();
   const descricao = resumirTexto(opts.descricao, 160);
   const imagem: ImagemSeo = opts.imagem?.url
     ? opts.imagem
     : { url: IMAGEM_OG_PADRAO, width: 1200, height: 630, alt: opts.titulo };
+  const og = {
+    title: opts.titulo,
+    description: descricao,
+    url: opts.caminho,
+    siteName: NOME_SITE,
+    locale: LOCALE_OPEN_GRAPH[isIdioma(locale) ? locale : IDIOMA_PADRAO],
+    images: [{ ...imagem, alt: imagem.alt ?? opts.titulo }],
+  };
+  const artigo = opts.artigo;
   return {
     title: { absolute: opts.titulo },
     description: descricao,
+    ...(opts.palavrasChave?.length ? { keywords: opts.palavrasChave } : {}),
     alternates: { canonical: opts.caminho },
-    openGraph: {
-      title: opts.titulo,
-      description: descricao,
-      url: opts.caminho,
-      siteName: NOME_SITE,
-      locale: LOCALE_OPEN_GRAPH[isIdioma(locale) ? locale : IDIOMA_PADRAO],
-      type: opts.tipo ?? 'website',
-      images: [{ ...imagem, alt: imagem.alt ?? opts.titulo }],
-    },
+    openGraph: opts.tipo === 'article'
+      ? {
+          ...og,
+          type: 'article',
+          ...(artigo?.publicadoEm ? { publishedTime: artigo.publicadoEm } : {}),
+          ...(artigo?.atualizadoEm ? { modifiedTime: artigo.atualizadoEm } : {}),
+          ...(artigo?.secao ? { section: artigo.secao } : {}),
+          ...(artigo?.tags?.length ? { tags: artigo.tags } : {}),
+          authors: [NOME_SITE],
+        }
+      : { ...og, type: 'website' },
     twitter: {
       card: 'summary_large_image',
       title: opts.titulo,

@@ -1,13 +1,15 @@
 import type { MetadataRoute } from 'next';
 import { supabaseAdmin } from '@/lib/supabase';
 import { SITE_URL, urlAbsoluta } from '@/lib/seo';
-import { PASSEIOS_DESTAQUE } from '@/lib/passeios';
+import { listarExperienciasPublicadas } from '@/lib/experiencias/server';
+import { urlsDeImagens } from '@/lib/experiencias/modelo';
 import { REGIOES_LANCHA } from '@/lib/passeio-de-lancha';
 import { listarOperadoresPublicos } from '@/lib/operador';
 
 /**
  * sitemap.xml (SPEC §123.2): páginas institucionais, páginas-pilar de passeio de
- * lancha, artigos de destino e o catálogo vivo (roteiros e embarcações ativos,
+ * lancha, experiências publicadas (SPEC §131, com a data da última edição e todas as
+ * imagens da matéria) e o catálogo vivo (roteiros e embarcações ativos,
  * operadores aprovados, anúncios de venda ativos). Regenerado a cada hora.
  */
 export const revalidate = 3600;
@@ -32,13 +34,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     })),
     { url: urlAbsoluta('/buscar'), lastModified: agora, changeFrequency: 'daily', priority: 0.9 },
     { url: urlAbsoluta('/experiencias'), lastModified: agora, changeFrequency: 'weekly', priority: 0.8 },
-    ...PASSEIOS_DESTAQUE.map((p) => ({
-      url: urlAbsoluta(`/passeios/${p.slug}`),
-      lastModified: agora,
-      changeFrequency: 'monthly' as const,
-      priority: 0.8,
-      images: [urlAbsoluta(`/images/og/${p.slug}.jpg`)],
-    })),
     { url: urlAbsoluta('/vendas'), lastModified: agora, changeFrequency: 'daily', priority: 0.6 },
     { url: urlAbsoluta('/sobre'), changeFrequency: 'yearly', priority: 0.5 },
     { url: urlAbsoluta('/help'), changeFrequency: 'monthly', priority: 0.4 },
@@ -48,14 +43,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: urlAbsoluta('/privacy'), changeFrequency: 'yearly', priority: 0.2 },
   ];
 
-  const [roteiros, embarcacoes, anuncios, operadores] = await Promise.all([
+  const [roteiros, embarcacoes, anuncios, operadores, experiencias] = await Promise.all([
     supabaseAdmin.from('roteiro').select('id, updated_at, roteiro_imagens ( url_imagem, principal )').eq('ativo', true),
     supabaseAdmin.from('embarcacao').select('id, updated_at, embarcacao_imagens ( url_imagem, principal )').eq('status', 'ativo'),
     supabaseAdmin.from('anuncio_venda').select('id, updated_at').eq('status', 'ativo'),
     listarOperadoresPublicos(),
+    listarExperienciasPublicadas(),
   ]);
 
   const dinamicas: MetadataRoute.Sitemap = [
+    ...experiencias.map((e) => ({
+      url: urlAbsoluta(`/passeios/${e.slug}`),
+      lastModified: new Date(e.atualizadoEm),
+      changeFrequency: 'monthly' as const,
+      priority: 0.8,
+      images: urlsDeImagens(e).map(urlAbsoluta),
+    })),
     ...((roteiros.data ?? []) as unknown as { id: string; updated_at: string; roteiro_imagens: Imagem[] }[]).map((r) => ({
       url: urlAbsoluta(`/roteiros/${r.id}`),
       lastModified: new Date(r.updated_at),

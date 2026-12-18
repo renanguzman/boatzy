@@ -4,27 +4,18 @@ import { supabaseAdmin } from '@/lib/supabase';
 import { getAvaliacoesResumoPorRoteiro } from '@/lib/avaliacoes';
 import type { RoteiroCardData } from '@/app/buscar/_components/RoteiroCard';
 import type { RoteiroTopCard } from '@/lib/roteiros-top';
-import type { SlugPasseio } from '@/lib/passeios';
 
 /**
  * Roteiros ativos para as páginas de conteúdo (SPEC §123.4–5): páginas-pilar
- * `/passeio-de-lancha/<regiao>` e artigos `/passeios/<slug>`. Filtra pela cidade
- * ou UF de saída e põe primeiro os que citam o destino no nome.
+ * `/passeio-de-lancha/<regiao>` e experiências `/passeios/<slug>`. Filtra pela cidade
+ * ou UF de saída e põe primeiro os que citam o destino no nome (nas experiências, os
+ * "termos dos passeios relacionados" cadastrados no admin — SPEC §131).
  */
 
 const SELECT = `id, nome, descricao, quantidade_pessoas, preco_minimo_cliente, preco_minimo_modelo, duracao, duracao_horas,
    municipios ( nome, estados ( uf ) ),
    roteiro_imagens ( url_imagem, principal ),
    embarcacao ( embarcacao_tipo ( nome ) )`;
-
-/** Trechos do nome do roteiro que indicam cada destino dos artigos. */
-export const TERMOS_DESTINO: Record<SlugPasseio, string[]> = {
-  'ilha-do-campeche': ['campeche'],
-  'costa-da-lagoa': ['costa da lagoa', 'lagoa da conceicao'],
-  'caixa-d-aco': ['caixa d', 'porto belo'],
-  'praia-do-tingua': ['tingua'],
-  'praia-de-palmas': ['palmas'],
-};
 
 function normalizar(texto: string): string {
   return texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();

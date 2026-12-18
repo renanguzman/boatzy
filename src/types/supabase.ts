@@ -156,6 +156,9 @@ export type PagamentoTomadorTipo = 'proprio' | 'cpf' | 'cnpj';
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
+/** Situação de uma matéria de Conteúdo do site → Experiências (SPEC §131). */
+export type ExperienciaStatus = 'rascunho' | 'publicado';
+
 export type Database = {
   public: {
     Tables: {
@@ -2813,6 +2816,88 @@ export type Database = {
             referencedColumns: ['id'];
           },
         ];
+      };
+      experiencia: {
+        Row: {
+          id: string;
+          slug: string;
+          slugs_anteriores: string[];
+          status: ExperienciaStatus;
+          ordem: number;
+          mostrar_na_home: boolean;
+          regioes_pilar: string[];
+          destino: string;
+          cidade: string | null;
+          uf: string | null;
+          latitude: number | null;
+          longitude: number | null;
+          termos_roteiros: string[];
+          imagem_capa: string | null;
+          imagem_capa_largura: number | null;
+          imagem_capa_altura: number | null;
+          imagem_og: string | null;
+          imagem_og_largura: number | null;
+          imagem_og_altura: number | null;
+          textos: Json;
+          blocos: Json;
+          titulo: string | null;
+          publicado_em: string | null;
+          criado_em: string;
+          atualizado_em: string;
+          criado_por: string | null;
+          atualizado_por: string | null;
+        };
+        Insert: {
+          id?: string;
+          slug: string;
+          slugs_anteriores?: string[];
+          status?: ExperienciaStatus;
+          ordem?: number;
+          mostrar_na_home?: boolean;
+          regioes_pilar?: string[];
+          destino: string;
+          cidade?: string | null;
+          uf?: string | null;
+          latitude?: number | null;
+          longitude?: number | null;
+          termos_roteiros?: string[];
+          imagem_capa?: string | null;
+          imagem_capa_largura?: number | null;
+          imagem_capa_altura?: number | null;
+          imagem_og?: string | null;
+          imagem_og_largura?: number | null;
+          imagem_og_altura?: number | null;
+          textos?: Json;
+          blocos?: Json;
+          publicado_em?: string | null;
+          criado_por?: string | null;
+          atualizado_por?: string | null;
+        };
+        Update: {
+          slug?: string;
+          slugs_anteriores?: string[];
+          status?: ExperienciaStatus;
+          ordem?: number;
+          mostrar_na_home?: boolean;
+          regioes_pilar?: string[];
+          destino?: string;
+          cidade?: string | null;
+          uf?: string | null;
+          latitude?: number | null;
+          longitude?: number | null;
+          termos_roteiros?: string[];
+          imagem_capa?: string | null;
+          imagem_capa_largura?: number | null;
+          imagem_capa_altura?: number | null;
+          imagem_og?: string | null;
+          imagem_og_largura?: number | null;
+          imagem_og_altura?: number | null;
+          textos?: Json;
+          blocos?: Json;
+          publicado_em?: string | null;
+          atualizado_por?: string | null;
+        };
+        Relationships: [];
       };
       periodo_pico: {
         Row: {

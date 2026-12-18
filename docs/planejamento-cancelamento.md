@@ -5,14 +5,132 @@ política. O gestor pode escolher uma política diferente para um passeio espec�
 mantidas no admin: começamos com três (Flexível, Moderada e Rígida), e o admin pode criar outras com as mesmas
 regras. O texto jurídico final ainda vem do advogado (A22 e A23); os percentuais das três políticas iniciais não mudam.
 
-> Status: **Fases A, B e C (C1 a C4) implementadas** (17/12/2026) — aplicar as migrations, nesta ordem,
-> `20261217_politicas_cancelamento.sql`, `20261218_aceite_politica_reserva.sql`, `20261219_cancelamento_reembolso.sql`,
-> `20261220_reembolso_automatico.sql`, `20261221_cancelamento_repasse_contabil.sql` e
-> `20261222_cancelamento_gestor_suporte.sql` antes do deploy. O cancelamento de reserva paga pelo site e pelo painel
-> fica **desligado** até o texto jurídico final (chave em Admin → Cancelamento → Reembolsos); o suporte cancela sempre.
-> Próxima: D (remarcação e Garantia Clima). Detalhes técnicos em SPEC §125 (A), §126 (B), §127 (C1), §128 (C2), §129 (C3)
-> e §130 (C4). Decisões na seção "Decisões" do plano de implementação, no fim deste arquivo.
+> Status em 17/12/2026: **Fases A, B e C (C1 a C4) implementadas e commitadas** (último commit: `3c5f0e8`,
+> "complemento cancelamento"). Próxima: **Fase D (remarcação e Garantia Clima)**. Para retomar, comece pela seção
+> **"Onde paramos"** logo abaixo: o que está pronto, o que falta para ir ao ar, as decisões em aberto e o que falta fazer.
 
+## Onde paramos (para retomar)
+
+### 1) O que está pronto
+
+| Fase | O que faz | Migration | Técnico |
+|---|---|---|---|
+| **A** | Políticas no admin (versões, traduções, simulador), calendário de pico, conferência dos 36 pés, política na embarcação e no passeio, política congelada na reserva, horário de saída obrigatório | `20261217_politicas_cancelamento.sql` | SPEC §125 |
+| **B** | Política em todas as telas (busca, anúncio, reserva, pagamento, Minhas reservas, painel), página `/politica-de-cancelamento`, FAQ, e-mails; aceite obrigatório na solicitação | `20261218_aceite_politica_reserva.sql` | SPEC §126 |
+| **C1** | Cliente cancela reserva paga com prévia do valor; reembolso gravado junto com o cancelamento; fila no admin; chave Desligado/Teste/Ligado | `20261219_cancelamento_reembolso.sql` | SPEC §127 |
+| **C2** | Estorno automático (cartão pela Pagar.me, Pix pela API do Asaas), novas tentativas, e-mail aos admins, fila "Precisam de ação" | `20261220_reembolso_automatico.sql` | SPEC §128 |
+| **C3** | Repasse da parte do gestor, estorno contábil, comissão de parceiro proporcional, relatórios e conciliação | `20261221_cancelamento_repasse_contabil.sql` | SPEC §129 |
+| **C4** | Gestor e equipe cancelam (100% ao cliente), suporte cancela em nome do cliente ou do gestor, clima (100%), "Cliente não compareceu", avisos por quem cancelou | `20261222_cancelamento_gestor_suporte.sql` | SPEC §130 |
+
+Produto: PRD §6.18. Validação de cada fase: `tsc`, `eslint`, checagem de traduções, `next build` e as migrations
+testadas num Postgres em memória (PGlite). Os scripts desses testes ficaram numa pasta temporária, fora do repositório.
+
+**Como funciona hoje, com a chave Desligada (padrão):**
+- O cliente cancela pelo site só a reserva sem pagamento (pendente ou aguardando pagamento), como antes.
+- Gestor e equipe cancelam pelo painel a reserva aguardando pagamento e a confirmada sem pagamento pelo Boatzy.
+  Reserva paga: o painel manda falar com o suporte.
+- O suporte cancela qualquer reserva (pendente, aguardando pagamento, confirmada ou concluída) em Admin → reserva,
+  com estorno automático. Não depende da chave.
+- "Cliente não compareceu" já funciona no painel do gestor e da equipe.
+
+**Onde está o código:**
+- `src/lib/cancelamento/`:
+  - Regras puras: `regras.ts` (faixas, prazos, janela do não comparecimento), `reembolso.ts` (cálculo),
+    `publico.ts` e `descricao.ts` (textos da política), `rotulos.ts` (quem cancelou).
+  - Servidor: `server.ts` (política efetiva e congelada), `cancelar.ts` (núcleo do cancelamento e do cliente),
+    `painel.ts` (gestor, equipe e não comparecimento), `suporte.ts` (admin), `estorno.ts` e `reembolso-gateway.ts`
+    (estorno no gateway), `contabil.ts` (efeitos no financeiro), `reembolsos-admin.ts` (fila).
+- Telas:
+  - Cliente: `src/app/minhas-reservas/`.
+  - Painel: `src/app/painel/(gestao)/agendamentos/[id]` (gestor) e `src/app/painel/(equipe)/atendimentos/[id]`
+    (equipe); componentes em `src/components/painel/cancelamento/`.
+  - Admin: `src/app/administrator/(admin)/cancelamento/` (políticas, pico, conferências, reembolsos) e
+    `src/app/administrator/(admin)/reservas/[id]` (cancelamento pelo suporte).
+- Job: `src/app/api/cron/pagamentos/route.ts` (novas tentativas de estorno e efeitos no financeiro).
+
+### 2) Para ir ao ar (checklist)
+
+- [ ] **Migrations no Supabase, nesta ordem:** 20261217 (aplicada em 17/12/2026) → 20261218 → 20261219 → 20261220 →
+  20261221 → 20261222. Sem a 20261222, o cancelamento pelo painel e pelo suporte falha. Para ver quais já estão no
+  banco (SQL Editor):
+
+  ```sql
+  SELECT '20261217' AS migration, to_regclass('public.politica_cancelamento') IS NOT NULL AS aplicada
+  UNION ALL SELECT '20261218', EXISTS (SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'reserva' AND column_name = 'politica_aceite_ip')
+  UNION ALL SELECT '20261219', to_regclass('public.reembolso') IS NOT NULL
+  UNION ALL SELECT '20261220', EXISTS (SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'reembolso' AND column_name = 'proxima_tentativa_em')
+  UNION ALL SELECT '20261221', EXISTS (SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'comissao_parceiro' AND column_name = 'reembolso_id')
+  UNION ALL SELECT '20261222', EXISTS (SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'reserva' AND column_name = 'cancelada_por_nome');
+  ```
+- [ ] Deploy do código depois das migrations.
+- [ ] **Asaas:** em Admin → Financeiro → Integração, clicar em **Atualizar eventos** do webhook (passa a receber
+  `PAYMENT_REFUND_DENIED`, estorno negado).
+- [ ] **cron-job.org:** job a cada 15 min, `GET https://boatzy.app/api/cron/pagamentos` (sem www), com o header
+  `Authorization: Bearer <CRON_SECRET>`. Conferir se já existe; a Vercel roda só 1 vez por dia.
+- [ ] **Texto jurídico final** da política (advogado, A22 e A23) publicado no Termos. É condição para ligar (D16).
+- [ ] **Contador:** validar o estorno contábil (contas 2.1.01, 4.1.01, 4.1.02, 3.1.02 e 3.1.05; competência no mês
+  do passeio, caixa no dia do reembolso).
+- [ ] **Chave em Teste** (Admin → Cancelamento → Reembolsos) e teste ponta a ponta. No modo Teste, o cancelamento
+  de reserva paga só aparece para contas que também são admin, tanto no papel de cliente quanto no de gestor.
+  - Cliente cancela reserva paga no Pix e no cartão: na faixa de 100%, na de 50%, na de 0% e dentro das 24 h de
+    arrependimento.
+  - Gestor cancela reserva paga (cliente recebe 100%). Equipe cancela sem ver valores, e o gestor é avisado com o
+    nome do membro.
+  - Suporte cancela a pedido do cliente (pela política, integral e com percentual), a pedido do gestor e por clima.
+  - Conferir em cada caso: estorno no gateway, fila de reembolsos, repasse do gestor, lançamento no razão, comissão
+    de parceiro, e-mails e sino nos 3 idiomas.
+  - "Cliente não compareceu": marcar depois de 30 min da saída, desfazer e conferir no admin.
+  - Marcar os "Critérios de aceite" (mais abaixo) que passarem.
+- [ ] **Chave em Ligado.**
+
+### 3) Decisões em aberto
+
+- **Da Fase C4:** implementadas com uma escolha padrão, falta confirmar (D28 a D35 na tabela de Decisões, no fim).
+- **Da Fase D:** D18, D19, D20, D21 e a parte de remarcação da D24 (quem responde ao pedido: só o gestor ou também a
+  equipe).
+- **Da Fase E:** G06 (multa do dono), A22 e A23 (texto jurídico) e o formato do crédito (D5).
+
+### 4) O que falta fazer
+
+**Fase D — Remarcação** (próxima; mexe em dinheiro)
+- Cliente: botão "Pedir remarcação" em Minhas reservas, com as datas livres do barco e a diferença de preço antes de
+  confirmar. Uma remarcação por reserva, exceto por clima (item 5).
+- Dono: aviso com Aceitar e Recusar e o prazo de 24 h visível. O pedido expira sozinho (job no cron-job.org mais a
+  verificação ao abrir a tela).
+- Diferença de preço: a mais é cobrada no aceite, e a data só muda depois do pagamento; a menos é devolvida (D18).
+- Recusa ou expiração: o cliente pode cancelar pela data do pedido (D19).
+- Remarcação para data de pico reaplica a Rígida, mostrada antes de confirmar (D20).
+- **Garantia Clima completa:** depois que o suporte marca "clima", o cliente escolhe entre remarcar (opção mostrada
+  primeiro) e reembolso integral. São 7 dias para escolher; sem escolha, reembolso automático (D21). Hoje o suporte
+  só cancela com 100%.
+- Na nova data: recalcular e gravar as datas-limite da política; lembretes D-1/H-3 com a data na chave.
+- Admin: histórico de remarcações na reserva.
+- Modelo previsto: tabela `reserva_remarcacao` (seção B do plano de implementação).
+
+**Fase E — Depois**
+- Multa do dono que cancela (G06): 0%, 10% ou 20% (mínimo R$ 150), descontada dos próximos repasses, só depois do
+  advogado. Hoje o botão do gestor só avisa e devolve 100% ao cliente.
+- Opção de crédito na plataforma (D5).
+- Texto jurídico final (A22 e A23).
+
+**Itens soltos (sem fase definida)**
+- Reembolso de opcional não fornecido (itens 4 e 9): devolver 100% do opcional sem cancelar a reserva.
+- Bloquear texto próprio sobre cancelamento na descrição do anúncio, nas regras a bordo, nas cortesias e no assistente
+  de descrição (item 8).
+- `/painel/receitas` ainda não soma a parte que o gestor recebe de reservas canceladas (ela aparece nos repasses).
+- Cartão parcelado no Asaas: o estorno continua manual.
+- Avisos por WhatsApp (os templates precisam de aprovação da Meta).
+
+### 5) Como retomar
+
+1. Ler esta seção e o PRD §6.18. Os detalhes técnicos estão no SPEC §125 a §130.
+2. Conferir o checklist "Para ir ao ar": migrations aplicadas, chave e cron.
+3. Responder as decisões em aberto (D18 a D21, D24 na remarcação e D28 a D35).
+4. Pedir "vamos para a Fase D". O desenho da remarcação está nas seções B, C e D do plano de implementação.
 ---
 
 ## 1. As políticas
@@ -297,12 +415,12 @@ não cumpre o requisito de comprimento, a padrão (com aviso ao gestor).
 |---|---|---|
 | **A — Base** ✅ 17/12/2026 | Regras puras; tabelas de políticas (seed das 3) e admin de políticas; calendário de pico; conferência de comprimento; atribuição na embarcação e no passeio; política efetiva; política congelada na reserva; identificador no Termos; horário de saída obrigatório | Não |
 | **B — Exibição** ✅ 17/12/2026 | Todas as telas do site e do painel, página pública, FAQ, e-mails com a política; aceite obrigatório na solicitação (IP e navegador) | Não |
-| **C — Cancelamento com reembolso** | Cliente, gestor e suporte/clima; estorno Pix e cartão; repasse, ledger e parceiros; avisos | Sim |
+| **C — Cancelamento com reembolso** ✅ 17/12/2026 | Cliente, gestor e suporte/clima; estorno Pix e cartão; repasse, ledger e parceiros; avisos | Sim |
 | ↳ **C1** ✅ 17/12/2026 | Cálculo (D17/D23), cliente cancela a reserva paga com prévia do valor, reembolso gravado junto com o cancelamento, fila do admin (estorno do cartão pela Pagar.me ou registro manual do Pix), chave Desligado/Teste/Ligado, e-mails, painel e admin | Registra; estorno pelo admin |
 | ↳ **C2** ✅ 17/12/2026 | Estorno automático no cancelamento (cartão pela Pagar.me, Pix pela API do Asaas), conferência antes de repetir, novas tentativas em 15 min/1 h/6 h, e-mail aos admins, fila "Precisam de ação" / "Aguardando o gateway", job de pagamentos a cada 15 min (cron-job.org), evento `PAYMENT_REFUND_DENIED` | Sim |
 | ↳ **C3** ✅ 17/12/2026 | Repasse da parte do gestor (`gestor_mantido`) na data original do passeio, estorno contábil proporcional (com 3.1.05), comissão de parceiros proporcional, demonstrativo com "Reembolsado", conciliação | Sim |
 | ↳ **C4** ✅ 17/12/2026 | Gestor e equipe cancelam (100% ao cliente), suporte em nome de alguém (política, integral ou percentual), clima (100%), "Cliente não compareceu", avisos por quem cancelou | Sim |
-| **D — Remarcação** | Pedido, prazo de 24h, diferença de preço, limite de 1, Garantia Clima, lembretes reagendados | Sim |
+| **D — Remarcação** ⏭️ próxima | Pedido, prazo de 24h, diferença de preço, limite de 1, Garantia Clima, lembretes reagendados | Sim |
 | **E — Depois** | Opção de crédito (quando definida), multa do dono (G06), texto jurídico final | Sim |
 
 ## E. Decisões
@@ -338,3 +456,11 @@ não cumpre o requisito de comprimento, a padrão (com aviso ao gestor).
 | D25 | Botão "Cliente não compareceu" (após 30 min), só registro | ✅ 17/12/2026 — sim, só no painel (o cliente não vê); **gestor e equipe** podem marcar (confirmado) |
 | D26 | Multa do dono depois do advogado (G06); agora só o aviso + 100% ao cliente | ✅ 17/12/2026 — sim |
 | D27 | Reservas pagas antes do recurso: cancelamento só pelo suporte | ✅ 17/12/2026 — sim (reserva sem política congelada) |
+| D28 | (C4) A chave do cancelamento (Desligado/Teste/Ligado) vale também para gestor e equipe em reserva paga; o suporte não depende dela | ⏳ implementado assim (confirmar) |
+| D29 | (C4) Gestor e equipe cancelam reserva aguardando pagamento ou confirmada, mesmo depois do início do passeio; a pendente continua sendo recusada | ⏳ implementado assim (confirmar) |
+| D30 | (C4) Motivo obrigatório no cancelamento pelo gestor, pela equipe e pelo suporte (10 a 500 caracteres), mostrado ao cliente | ⏳ implementado assim (confirmar) |
+| D31 | (C4) Repasse já feito ao gestor bloqueia o cancelamento para todos; o suporte precisa cancelar o repasse antes | ⏳ implementado assim (confirmar) |
+| D32 | (C4) O suporte cancela até reserva concluída; a pedido do cliente depois do início vale a última faixa da política | ⏳ implementado assim (confirmar) |
+| D33 | (C4) "Cliente não compareceu": de 30 min a 72 h depois da saída, pode ser desfeito na mesma janela, não muda status nem dinheiro e não bloqueia a avaliação | ⏳ implementado assim (confirmar) |
+| D34 | (C4) Para o cliente, o cancelamento feito pela equipe aparece como "o gestor cancelou" | ⏳ implementado assim (confirmar) |
+| D35 | (C4) Admins não recebem e-mail quando o gestor ou a equipe cancela (o reembolso aparece na fila do admin) | ⏳ implementado assim (confirmar) |

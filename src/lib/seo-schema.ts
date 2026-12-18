@@ -89,25 +89,99 @@ export function schemaListaItens(nome: string, itens: { nome: string; caminho: s
   };
 }
 
+/** Destino de uma matéria (`about`): lugar turístico com cidade, UF e, se houver, coordenadas. */
+export type DestinoSchema = {
+  nome: string;
+  cidade?: string | null;
+  uf?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+};
+
+function schemaDestino(d: DestinoSchema): Json {
+  const endereco = d.cidade || d.uf
+    ? {
+        address: {
+          '@type': 'PostalAddress',
+          ...(d.cidade ? { addressLocality: d.cidade } : {}),
+          ...(d.uf ? { addressRegion: d.uf } : {}),
+          addressCountry: 'BR',
+        },
+      }
+    : {};
+  return {
+    '@type': 'TouristDestination',
+    name: d.nome,
+    ...endereco,
+    ...(d.latitude != null && d.longitude != null
+      ? { geo: { '@type': 'GeoCoordinates', latitude: d.latitude, longitude: d.longitude } }
+      : {}),
+    ...(d.cidade ? { containedInPlace: { '@type': 'City', name: d.cidade } } : {}),
+  };
+}
+
+/**
+ * Matéria (Conteúdo do site → Experiências, SPEC §131.5): `Article` com datas, autor e editor
+ * (a organização), imagens, palavras-chave, destino e os vídeos da página.
+ */
 export function schemaArtigo(opts: {
   titulo: string;
   descricao: string;
   caminho: string;
-  imagem: string;
+  imagens: string[];
   idioma: string;
-  local: string;
+  destino: DestinoSchema;
+  publicadoEm?: string | null;
+  atualizadoEm?: string | null;
+  palavrasChave?: string[];
+  secao?: string;
+  palavras?: number;
+  videos?: Json[];
 }): Json {
+  const url = urlAbsoluta(opts.caminho);
+  const autor = { '@type': 'Organization', '@id': ID_ORGANIZACAO, name: NOME_SITE, url: SITE_URL };
   return {
     '@context': 'https://schema.org',
     '@type': 'Article',
-    headline: opts.titulo,
+    '@id': `${url}#artigo`,
+    headline: opts.titulo.slice(0, 110),
     description: opts.descricao,
-    image: [urlAbsoluta(opts.imagem)],
+    image: [...new Set(opts.imagens)].map(urlAbsoluta),
     inLanguage: opts.idioma,
-    mainEntityOfPage: urlAbsoluta(opts.caminho),
-    author: { '@id': ID_ORGANIZACAO },
+    url,
+    mainEntityOfPage: { '@type': 'WebPage', '@id': url },
+    isPartOf: { '@id': ID_SITE },
+    author: autor,
     publisher: { '@id': ID_ORGANIZACAO },
-    about: { '@type': 'TouristDestination', name: opts.local },
+    ...(opts.publicadoEm ? { datePublished: opts.publicadoEm } : {}),
+    ...(opts.atualizadoEm ? { dateModified: opts.atualizadoEm } : {}),
+    ...(opts.palavrasChave?.length ? { keywords: opts.palavrasChave.join(', ') } : {}),
+    ...(opts.secao ? { articleSection: opts.secao } : {}),
+    ...(opts.palavras ? { wordCount: opts.palavras } : {}),
+    about: schemaDestino(opts.destino),
+    contentLocation: schemaDestino(opts.destino),
+    ...(opts.videos?.length ? { video: opts.videos } : {}),
+  };
+}
+
+/** Vídeo incorporado na matéria (YouTube/Vimeo) — `VideoObject` (aparece na aba Vídeos do Google). */
+export function schemaVideo(opts: {
+  nome: string;
+  descricao: string;
+  miniatura: string;
+  embed: string;
+  pagina: string;
+  publicadoEm: string;
+}): Json {
+  return {
+    '@type': 'VideoObject',
+    name: opts.nome,
+    description: opts.descricao,
+    thumbnailUrl: [urlAbsoluta(opts.miniatura)],
+    uploadDate: opts.publicadoEm,
+    embedUrl: opts.embed,
+    url: opts.pagina,
+    publisher: { '@id': ID_ORGANIZACAO },
   };
 }
 

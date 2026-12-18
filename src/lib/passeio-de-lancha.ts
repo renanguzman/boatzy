@@ -1,10 +1,9 @@
-import type { SlugPasseio } from '@/lib/passeios';
-
 /**
  * Páginas-pilar de SEO `/passeio-de-lancha/<regiao>` (SPEC §123.4): miram as
  * buscas "passeio de lancha em Florianópolis" / "… em Santa Catarina". Texto em
  * `PasseioDeLancha.<regiao>` (messages/*\/passeio-de-lancha.json); os passeios
- * listados vêm do banco, filtrados pela cidade/estado de saída do roteiro.
+ * listados vêm do banco, filtrados pela cidade/estado de saída do roteiro; os guias de destino
+ * são as experiências marcadas para a região no admin (SPEC §131).
  *
  * Região nova = entrada aqui + textos nos três idiomas + imagem OG.
  */
@@ -18,8 +17,6 @@ export type ConfigRegiaoLancha = {
   imagem: string;
   /** Imagem grande do topo da página. */
   imagemHero: string;
-  /** Artigos de destino ligados a partir desta página. */
-  destinos: SlugPasseio[];
 };
 
 export const REGIOES_LANCHA: ConfigRegiaoLancha[] = [
@@ -28,14 +25,12 @@ export const REGIOES_LANCHA: ConfigRegiaoLancha[] = [
     filtro: { municipio: 'Florianópolis' },
     imagem: '/images/og/ilha-do-campeche.jpg',
     imagemHero: '/images/passeios/costa-da-lagoa.png',
-    destinos: ['ilha-do-campeche', 'costa-da-lagoa', 'praia-do-tingua', 'praia-de-palmas', 'caixa-d-aco'],
   },
   {
     regiao: 'santa-catarina',
     filtro: { uf: 'SC' },
     imagem: '/images/og/caixa-d-aco.jpg',
     imagemHero: '/images/passeios/praia-do-tingua.png',
-    destinos: ['caixa-d-aco', 'praia-do-tingua', 'praia-de-palmas', 'ilha-do-campeche', 'costa-da-lagoa'],
   },
 ];
 

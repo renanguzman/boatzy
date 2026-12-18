@@ -3,13 +3,14 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowRight, CalendarCheck, ChevronDown, ChevronRight, CreditCard, MapPin, Search } from 'lucide-react';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import JsonLd from '@/components/seo/JsonLd';
 import GradeRoteiros from '@/components/passeios/GradeRoteiros';
 import { getFormatos } from '@/i18n/formatos-servidor';
-import { PASSEIOS_DESTAQUE } from '@/lib/passeios';
+import { IDIOMA_PADRAO, isIdioma } from '@/i18n/config';
+import { cartaoExperiencia, listarExperienciasPublicadas } from '@/lib/experiencias/server';
 import { REGIOES_LANCHA, configRegiao, type RegiaoLancha } from '@/lib/passeio-de-lancha';
 import { getRoteirosParaSeo } from '@/lib/roteiros-seo';
 import { metadadosPagina } from '@/lib/seo';
@@ -18,7 +19,8 @@ import { schemaBreadcrumb, schemaFaq, schemaListaItens } from '@/lib/seo-schema'
 /**
  * Páginas-pilar de SEO (SPEC §123.4): "Passeio de lancha em Florianópolis" e
  * "… em Santa Catarina". Texto editorial (intro, como funciona, FAQ) + os
- * passeios ativos da região, vindos do banco, + links para os guias de destino.
+ * passeios ativos da região, vindos do banco, + links para os guias de destino (experiências
+ * publicadas e marcadas para a região — Conteúdo do site → Experiências, SPEC §131).
  */
 
 export const dynamicParams = false;
@@ -53,13 +55,15 @@ export default async function PasseioDeLanchaPage({ params }: Props) {
   const config = configRegiao(regiao);
   if (!config) notFound();
 
-  const [t, tLancha, tComum, tPasseios, f] = await Promise.all([
+  const [t, tLancha, tComum, f, locale, experiencias] = await Promise.all([
     getTranslations(`PasseioDeLancha.${config.regiao}`),
     getTranslations('PasseioDeLancha'),
     getTranslations('PasseioDeLancha.comum'),
-    getTranslations('Passeios'),
     getFormatos(),
+    getLocale(),
+    listarExperienciasPublicadas({ regiao: config.regiao }),
   ]);
+  const idioma = isIdioma(locale) ? locale : IDIOMA_PADRAO;
 
   const roteiros = await getRoteirosParaSeo({ ...config.filtro, limite: 12 });
   const precos = roteiros.map((r) => r.preco_minimo_cliente).filter((p): p is number => p != null && p > 0);
@@ -73,9 +77,7 @@ export default async function PasseioDeLanchaPage({ params }: Props) {
     pergunta: tLancha(`${config.regiao}.faq.${chave}.pergunta` as ChaveLancha),
     resposta: tLancha(`${config.regiao}.faq.${chave}.resposta` as ChaveLancha),
   }));
-  const destinos = config.destinos
-    .map((slug) => PASSEIOS_DESTAQUE.find((p) => p.slug === slug))
-    .filter((p) => p != null);
+  const destinos = experiencias.map((e) => cartaoExperiencia(e, idioma));
   const outras = REGIOES_LANCHA.filter((r) => r.regiao !== config.regiao);
 
   const passos = [
@@ -194,7 +196,7 @@ export default async function PasseioDeLanchaPage({ params }: Props) {
         </section>
 
         {/* Destinos (guias) */}
-        <section className="bg-slate-50">
+        {destinos.length > 0 && <section className="bg-slate-50">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
             <h2 className="text-2xl sm:text-3xl font-bold text-marinho">{tComum('destinosTitulo')}</h2>
             <p className="mt-2 text-slate-600">{tComum('destinosTexto')}</p>
@@ -205,14 +207,16 @@ export default async function PasseioDeLanchaPage({ params }: Props) {
                   href={`/passeios/${p.slug}`}
                   className="group rounded-2xl overflow-hidden bg-white border border-slate-100 shadow-sm hover:shadow-lg transition-shadow"
                 >
-                  <div className="relative h-44">
-                    <Image
-                      src={p.imagem}
-                      alt={tComum(`destinos.${p.slug}`)}
-                      fill
-                      sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-                      className="object-cover group-hover:scale-105 transition-transform duration-700"
-                    />
+                  <div className="relative h-44 bg-slate-100">
+                    {p.imagem && (
+                      <Image
+                        src={p.imagem}
+                        alt={p.alt}
+                        fill
+                        sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+                        className="object-cover group-hover:scale-105 transition-transform duration-700"
+                      />
+                    )}
                   </div>
                   <div className="p-5">
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-marinho">
@@ -220,9 +224,9 @@ export default async function PasseioDeLanchaPage({ params }: Props) {
                       {p.local}
                     </span>
                     <h3 className="mt-2 font-semibold text-marinho group-hover:text-turquesa-escuro transition-colors">
-                      {tComum(`destinos.${p.slug}`)}
+                      {p.tituloCurto}
                     </h3>
-                    <p className="mt-2 text-sm text-slate-600 line-clamp-2">{tPasseios(`${p.slug}.resumo`)}</p>
+                    <p className="mt-2 text-sm text-slate-600 line-clamp-2">{p.resumo}</p>
                     <span className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-marinho">
                       {tComum('lerGuia')}
                       <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
@@ -232,7 +236,7 @@ export default async function PasseioDeLanchaPage({ params }: Props) {
               ))}
             </div>
           </div>
-        </section>
+        </section>}
 
         {/* FAQ */}
         <section className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-12 sm:py-16">

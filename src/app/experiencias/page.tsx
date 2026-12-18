@@ -2,13 +2,17 @@ import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, MapPin } from 'lucide-react';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
-import { PASSEIOS_DESTAQUE } from '@/lib/passeios';
+import CartaoExperienciaGrade from '@/components/experiencias/CartaoExperienciaGrade';
+import { IDIOMA_PADRAO, isIdioma } from '@/i18n/config';
+import { cartaoExperiencia, listarExperienciasPublicadas } from '@/lib/experiencias/server';
 import { metadadosPagina } from '@/lib/seo';
 import JsonLd from '@/components/seo/JsonLd';
-import { schemaListaItens } from '@/lib/seo-schema';
+import { schemaBreadcrumb, schemaListaItens } from '@/lib/seo-schema';
+
+/** Listagem das experiências publicadas (SPEC §131.4): a primeira da ordem do admin em destaque. */
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('Experiencias');
@@ -16,20 +20,30 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function ExperienciasPage() {
-  const [t, tPasseios] = await Promise.all([getTranslations('Experiencias'), getTranslations('Passeios')]);
-  const [destaque, ...resto] = PASSEIOS_DESTAQUE.map((p) => ({
-    ...p,
-    titulo: tPasseios(`${p.slug}.titulo`),
-    resumo: tPasseios(`${p.slug}.resumo`),
-  }));
+  const [t, tNav, tLancha, locale, experiencias] = await Promise.all([
+    getTranslations('Experiencias'),
+    getTranslations('Navegacao'),
+    getTranslations('PasseioDeLancha.comum'),
+    getLocale(),
+    listarExperienciasPublicadas(),
+  ]);
+  const idioma = isIdioma(locale) ? locale : IDIOMA_PADRAO;
+  const imagemDe = new Map(experiencias.map((e) => [e.slug, (e.imagemOg ?? e.imagemCapa)?.url ?? null]));
+  const [destaque, ...resto] = experiencias.map((e) => cartaoExperiencia(e, idioma));
 
   return (
     <div className="min-h-screen flex flex-col">
       <JsonLd
-        dados={schemaListaItens(
-          t('metaTitulo'),
-          [destaque, ...resto].filter(Boolean).map((p) => ({ nome: p.titulo, caminho: `/passeios/${p.slug}`, imagem: `/images/og/${p.slug}.jpg` })),
-        )}
+        dados={[
+          schemaListaItens(
+            t('metaTitulo'),
+            [destaque, ...resto].filter(Boolean).map((p) => ({ nome: p.titulo, caminho: `/passeios/${p.slug}`, imagem: imagemDe.get(p.slug) })),
+          ),
+          schemaBreadcrumb([
+            { nome: tLancha('inicio'), caminho: '/' },
+            { nome: tNav('experiencias'), caminho: '/experiencias' },
+          ]),
+        ]}
       />
       <Header />
 
@@ -56,14 +70,17 @@ export default async function ExperienciasPage() {
               href={`/passeios/${destaque.slug}`}
               className="group grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-10 items-center rounded-3xl border border-slate-100 shadow-sm hover:shadow-lg transition-shadow p-3 md:p-4"
             >
-              <div className="relative h-64 md:h-96 rounded-2xl overflow-hidden">
-                <Image
-                  src={destaque.imagem}
-                  alt={destaque.titulo}
-                  fill
-                  priority
-                  className="object-cover group-hover:scale-105 transition-transform duration-700"
-                />
+              <div className="relative h-64 md:h-96 rounded-2xl overflow-hidden bg-slate-100">
+                {destaque.imagem && (
+                  <Image
+                    src={destaque.imagem}
+                    alt={destaque.alt}
+                    fill
+                    priority
+                    sizes="(min-width: 768px) 50vw, 100vw"
+                    className="object-cover group-hover:scale-105 transition-transform duration-700"
+                  />
+                )}
               </div>
               <div className="pr-2 md:pr-6 pb-2 md:pb-4">
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-marinho bg-marinho/10 px-3 py-1 rounded-full">
@@ -83,40 +100,13 @@ export default async function ExperienciasPage() {
           )}
 
           {/* Grid dos demais */}
-          <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {resto.map((passeio) => (
-              <Link
-                key={passeio.slug}
-                href={`/passeios/${passeio.slug}`}
-                className="group flex flex-col rounded-2xl border border-slate-100 shadow-sm hover:shadow-lg transition-shadow overflow-hidden"
-              >
-                <div className="relative h-52 overflow-hidden">
-                  <Image
-                    src={passeio.imagem}
-                    alt={passeio.titulo}
-                    fill
-                    className="object-cover group-hover:scale-110 transition-transform duration-700"
-                  />
-                </div>
-                <div className="flex flex-1 flex-col p-5">
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-marinho bg-marinho/10 px-2.5 py-1 rounded-full self-start">
-                    <MapPin className="h-3 w-3" />
-                    {passeio.local}
-                  </span>
-                  <h3 className="mt-3 text-base font-bold text-marinho leading-snug group-hover:text-turquesa-escuro transition-colors">
-                    {passeio.titulo}
-                  </h3>
-                  <p className="mt-2 text-sm text-slate-600 leading-relaxed flex-1">
-                    {passeio.resumo}
-                  </p>
-                  <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-marinho">
-                    {t('lerExperiencia')}
-                    <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
-                  </span>
-                </div>
-              </Link>
-            ))}
-          </div>
+          {resto.length > 0 && (
+            <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {resto.map((c) => (
+                <CartaoExperienciaGrade key={c.slug} cartao={c} rotuloLer={t('lerExperiencia')} tituloComo="h2" />
+              ))}
+            </div>
+          )}
 
           {/* CTA final */}
           <div className="mt-16 rounded-3xl bg-marinho text-white p-8 sm:p-10 text-center">

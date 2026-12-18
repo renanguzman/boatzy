@@ -872,6 +872,9 @@ cliente ao Pix (mais barato para o Boatzy que o cartão).
 
 #### ✅ Implementado — Home: "Coleção de experiências" (ex-"Curation of Moments")
 
+> **18/12/2026:** as matérias abaixo passaram a ser cadastradas no admin (Conteúdo do site → Experiências, §6.19);
+> a seção da home mostra as publicadas marcadas para a home, na ordem definida lá.
+
 - Eyebrow "Inspire-se" mantida; título trocado de "Curation of Moments" para **"Coleção de experiências"**.
 - A seção virou um **carrossel horizontal** (antes era um grid fixo de 4): mostra ~4 cards completos por vez em telas grandes, com uma fatia do próximo item à mostra indicando que há mais conteúdo, e setas de navegação (ocultas no mobile, onde a rolagem é por gesto de arrastar). Todos os cards agora são **passeios com página própria** (conteúdo editorial fixo, não mock) — clicáveis, levam a `/passeios/[slug]`. O mock antigo ("moments") não aparece mais na seção; o código continua preparado para completar slots vazios com ele automaticamente caso a lista de passeios fique com menos de 4 itens.
 - **✅ Passeio 1 — Ilha do Campeche** (`/passeios/ilha-do-campeche`): artigo completo — "Descubra o 'Caribe Brasileiro': Roteiro Exclusivo de Barco para a Ilha do Campeche". Cobre o acesso tradicional (escunas/botes) vs. a experiência premium de lancha particular, os diferenciais do Boatzy, sugestões de atividades na ilha (snorkel, churrasco a bordo, trilhas guiadas) e dicas práticas (antecedência, vento, horário de saída), fechando com CTA para `/buscar`. Duas fotos reais da ilha (capa do card/hero + imagem no meio do artigo).
@@ -1338,6 +1341,8 @@ Problema: ao clicar numa data do calendário de preços, o painel para definir o
 - Detalhes técnicos: `SPEC.md` §18.8.
 
 #### ✅ Implementado — Experiências `/experiencias`
+
+> **18/12/2026:** a lista vem das matérias publicadas no admin (§6.19), não mais de uma lista fixa no código.
 
 - Página estática, estilo editorial/blog, acessível pelo item "Experiências" no rodapé (antes um link provisório `#`, sem página própria).
 - Funciona como uma "chamada" (index) para os artigos já publicados em `/passeios/[slug]` — os mesmos 5 passeios exibidos no carrossel "Coleção de experiências" da home (`PASSEIOS_DESTAQUE`, `src/lib/passeios.ts`).
@@ -2225,6 +2230,50 @@ Pendentes: D (remarcação e Garantia Clima) e E (crédito, multa do dono, texto
     (reserva e linha do tempo do pedido).
 - **Pendente:** remarcação e Garantia Clima (Fase D); multa ao gestor que cancela (G06) e texto jurídico (Fase E);
   reembolso de opcional não fornecido.
+
+### 6.19 Conteúdo do site — Experiências (18/12/2026)
+
+Técnico em SPEC §131. **Status:** implementado. **Aplicar as migrations `20261223_experiencias.sql` e depois
+`20261223b_experiencias_conteudo.sql` antes do deploy.** Sem elas, a home e `/experiencias` ficam sem matérias e os
+guias `/passeios/...` dão "página não encontrada".
+
+**Objetivo:** a "Coleção de experiências" (home, `/experiencias` e guias de destino das páginas de passeio de lancha)
+deixa de ser fixa no código. Administradores cadastram, editam, buscam e excluem as matérias no admin, sem deploy.
+
+- **Admin → CONTEÚDO DO SITE → Experiências** (só administradores). O menu já está preparado para outras seções do site.
+  - **Lista** com busca (título, endereço, destino ou cidade), filtro (todas, publicadas ou rascunhos) e ações:
+    editar, ver no site ou pré-visualizar, e excluir (com confirmação).
+  - **Formulário**:
+    - **Capa e chamada:** imagem de capa, texto alternativo, título, título curto e resumo.
+    - **Conteúdo em blocos:** parágrafo, título de seção (H2/H3), lista, imagem com legenda, **vídeo do YouTube ou
+      Vimeo** (link externo), destaque, perguntas frequentes, "Por que o Boatzy" (lista padrão de vantagens) e chamada
+      final com o botão de busca. Os blocos podem ser movidos, duplicados e removidos. Os textos aceitam negrito,
+      itálico e links.
+    - **Google e compartilhamento:** endereço da página, título e descrição para o Google (com contador e prévia do
+      resultado), palavras-chave e imagem de compartilhamento.
+    - **Destino:** destino, cidade, UF, coordenadas e termos para mostrar passeios relacionados.
+    - **Publicação:** rascunho ou publicada, mostrar na home, ordem e em quais páginas de passeio de lancha aparece.
+  - **3 idiomas:** o português é obrigatório. Inglês e espanhol são opcionais, campo a campo; o que ficar sem tradução
+    aparece em português. O formulário mostra quantos campos faltam traduzir.
+  - **Imagens** enviadas direto ao armazenamento (JPG, PNG ou WEBP). Imagens retiradas da matéria ou de matéria
+    excluída são apagadas.
+  - Rascunho fica fora do site e do Google; o administrador pode pré-visualizar.
+  - Toda criação, edição e exclusão vai para a auditoria.
+  - Se duas pessoas editam a mesma matéria ao mesmo tempo, a segunda é avisada para recarregar.
+- **Conteúdo atual migrado:** as 5 matérias (Ilha do Campeche, Costa da Lagoa, Caixa d'Aço, Praia do Tinguá e Praia
+  e Ilha de Palmas) foram para o banco com todo o texto, as imagens e as traduções. Os endereços não mudaram.
+- **SEO** (para a matéria ser encontrada e bem apresentada nas buscas):
+  - Título e descrição próprios, endereço canônico e palavras-chave.
+  - Compartilhamento como "artigo", com datas de publicação e atualização.
+  - Dados estruturados de artigo (destino turístico com cidade, estado e coordenadas, imagens, vídeos, data, tamanho
+    do texto), trilha de navegação e perguntas frequentes.
+  - Sitemap com a data real de atualização e todas as imagens.
+  - Data e tempo de leitura visíveis, títulos de seção com âncora, "Outras experiências" e passeios relacionados
+    (links internos).
+  - Endereço trocado de uma matéria publicada redireciona do antigo para o novo (301), sem perder a posição no Google.
+  - Vídeo do YouTube carrega só no clique, para não pesar a página.
+- **Decisões a confirmar:** a mesma ordem vale para home, `/experiencias` e páginas-pilar; coordenadas das 5 matérias
+  a preencher; tradução automática para inglês/espanhol ainda não existe.
 
 ## 7. Modelagem de Dados (Simplificada)
 
@@ -4065,7 +4114,8 @@ com foco em **"passeio de lancha em Florianópolis"**, **"passeio de lancha em S
   compartilhamento (foto principal da lancha). Passeios com preço e estrelas (dados estruturados) para o Google
   mostrar no resultado.
 - **Guias de destino** (`/passeios/*`) com título focado na busca ("Passeio de Lancha na Ilha do Campeche…"), imagem
-  de compartilhamento leve e, ao final, os passeios reais daquele destino.
+  de compartilhamento leve e, ao final, os passeios reais daquele destino. *Desde 18/12/2026 são matérias editáveis
+  no admin, com SEO ampliado (§6.19).*
 - `sitemap.xml` (atualizado a cada hora com o catálogo), `robots.txt`, área logada fora dos buscadores, endereço
   canônico `boatzy.app` (sem www).
 - Robôs de busca e de redes sociais sempre recebem a versão em português.

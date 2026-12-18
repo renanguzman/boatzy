@@ -25,12 +25,22 @@ import {
   UserCheck,
   Handshake,
   CalendarX2,
+  Newspaper,
   X,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { apagarTodosRascunhos } from '@/lib/rascunhos/armazenamento';
 
-const navItems = [
+type ItemMenu = {
+  href: string;
+  label: string;
+  icon: typeof LayoutDashboard;
+  exact: boolean;
+  /** Sub-menu: aparece logo abaixo do item (ex.: Conteúdo do site → Experiências). */
+  filhos?: { href: string; label: string }[];
+};
+
+const navItems: ItemMenu[] = [
   { href: '/administrator', label: 'DASHBOARD', icon: LayoutDashboard, exact: true },
   { href: '/administrator/usuarios', label: 'USUÁRIOS', icon: Users, exact: false },
   { href: '/administrator/operadores', label: 'OPERADORES', icon: UserCheck, exact: false },
@@ -41,6 +51,13 @@ const navItems = [
   { href: '/administrator/cupons', label: 'CUPONS', icon: TicketPercent, exact: false },
   { href: '/administrator/parceiros', label: 'PARCEIROS', icon: Handshake, exact: false },
   { href: '/administrator/publicidade', label: 'PUBLICIDADE', icon: Megaphone, exact: false },
+  {
+    href: '/administrator/conteudo',
+    label: 'CONTEÚDO DO SITE',
+    icon: Newspaper,
+    exact: false,
+    filhos: [{ href: '/administrator/conteudo/experiencias', label: 'Experiências' }],
+  },
   { href: '/administrator/taxas', label: 'TAXAS', icon: Percent, exact: false },
   { href: '/administrator/cancelamento', label: 'CANCELAMENTO', icon: CalendarX2, exact: false },
   { href: '/administrator/reservas', label: 'RESERVAS', icon: CalendarCheck, exact: false },
@@ -113,37 +130,60 @@ export default function AdminSidebar({ pendentes, aberto = false, onFechar }: {
 
       {/* O menu rola por dentro: logo e "Sair" continuam visíveis em telas baixas. */}
       <nav className="min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain px-4 pb-2">
-        {navItems.map(({ href, label, icon: Icon, exact }) => {
+        {navItems.map(({ href, label, icon: Icon, exact, filhos }) => {
           const active = exact ? pathname === href : pathname.startsWith(href);
           return (
-            <Link
-              key={href}
-              href={href}
-              onClick={onFechar}
-              className={clsx(
-                'flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-semibold tracking-wide transition-all duration-150',
-                active
-                  ? 'bg-[#0B2447] text-white shadow-md shadow-[#0B2447]/20'
-                  : 'text-slate-500 hover:bg-slate-50 hover:text-[#0B2447]',
+            <div key={href}>
+              <Link
+                href={href}
+                onClick={onFechar}
+                className={clsx(
+                  'flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-semibold tracking-wide transition-all duration-150',
+                  active
+                    ? 'bg-[#0B2447] text-white shadow-md shadow-[#0B2447]/20'
+                    : 'text-slate-500 hover:bg-slate-50 hover:text-[#0B2447]',
+                )}
+              >
+                <Icon className="w-4 h-4 flex-shrink-0" />
+                <span className="flex-1">{label}</span>
+                {(() => {
+                  const n = PENDENTES_POR_HREF[href] ? pendentes?.[PENDENTES_POR_HREF[href]] ?? 0 : 0;
+                  return n > 0 ? (
+                    <span
+                      title={`${n} aguardando análise`}
+                      className={clsx(
+                        'min-w-5 rounded-full px-1.5 py-0.5 text-center text-[10px] font-bold',
+                        active ? 'bg-white text-[#0B2447]' : 'bg-amber-500 text-white',
+                      )}
+                    >
+                      {n}
+                    </span>
+                  ) : null;
+                })()}
+              </Link>
+              {filhos && (
+                <ul className="mt-0.5 mb-1 ml-5 space-y-0.5 border-l border-slate-200 pl-3">
+                  {filhos.map((filho) => {
+                    const filhoAtivo = pathname.startsWith(filho.href);
+                    return (
+                      <li key={filho.href}>
+                        <Link
+                          href={filho.href}
+                          onClick={onFechar}
+                          aria-current={filhoAtivo ? 'page' : undefined}
+                          className={clsx(
+                            'block rounded-lg px-3 py-2 text-xs font-semibold transition-colors',
+                            filhoAtivo ? 'bg-slate-100 text-[#0B2447]' : 'text-slate-500 hover:bg-slate-50 hover:text-[#0B2447]',
+                          )}
+                        >
+                          {filho.label}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
               )}
-            >
-              <Icon className="w-4 h-4 flex-shrink-0" />
-              <span className="flex-1">{label}</span>
-              {(() => {
-                const n = PENDENTES_POR_HREF[href] ? pendentes?.[PENDENTES_POR_HREF[href]] ?? 0 : 0;
-                return n > 0 ? (
-                  <span
-                    title={`${n} aguardando análise`}
-                    className={clsx(
-                      'min-w-5 rounded-full px-1.5 py-0.5 text-center text-[10px] font-bold',
-                      active ? 'bg-white text-[#0B2447]' : 'bg-amber-500 text-white',
-                    )}
-                  >
-                    {n}
-                  </span>
-                ) : null;
-              })()}
-            </Link>
+            </div>
           );
         })}
       </nav>

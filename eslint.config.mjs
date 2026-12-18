@@ -34,6 +34,7 @@ const eslintConfig = defineConfig([
       "src/app/favoritos/**/*.tsx",
       "src/app/vendas/**/*.tsx",
       "src/app/passeios/**/*.tsx",
+      "src/components/experiencias/**/*.tsx",
       "src/app/sobre/**/*.tsx",
       "src/app/help/**/*.tsx",
       "src/app/contact/**/*.tsx",

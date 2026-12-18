@@ -1998,6 +1998,9 @@ Acessada pelo link "Central de Ajuda" do `Footer` (`src/components/layout/Footer
 
 ### Experiências `/experiencias`
 
+> **18/12/2026:** a lista passou a vir do banco (`listarExperienciasPublicadas`, §131.4); `PASSEIOS_DESTAQUE` e
+> `src/lib/passeios.ts` foram removidos. O visual abaixo continua o mesmo.
+
 **Arquivo:** `src/app/experiencias/page.tsx` (Server Component estático, sem props nem fetch).
 
 - Página-índice estilo blog editorial que funciona como "chamada" para os artigos já existentes em `/passeios/[slug]` — não tem conteúdo textual próprio além dos resumos, todo card leva direto ao artigo completo. Reaproveita os mesmos 5 itens do carrossel "Coleção de experiências" da home (`PASSEIOS_DESTAQUE`, `src/lib/passeios.ts`, ver §18.9).
@@ -2124,7 +2127,10 @@ trocar a lista global pela localizada.
   `IntersectionObserver`). Antes era `threshold: 0.25` e disparava com o bloco ainda na borda de
   baixo — a animação acabava antes de o usuário olhar. Sem IO ou com `prefers-reduced-motion: reduce` → `true`
   direto. Os filhos animam com `group-data-[montado=true]/montagem:`. Reutilizável em outras seções.
-- **`MomentsSection`** (`src/components/home/MomentsSection.tsx`, `'use client'` — precisa de
+- **`MomentsSection`** — *18/12/2026: virou Server Component que lê as matérias do banco (`mostrar_na_home`, §131.4)
+  e passa para `MomentsCarrossel` (o carrossel descrito abaixo); as páginas fixas dos 5 passeios descritas a seguir
+  foram substituídas por `/passeios/[slug]` dinâmica, com o mesmo conteúdo migrado para o banco.*
+  (`src/components/home/MomentsSection.tsx`, `'use client'` — precisa de
   estado/refs para o carrossel): seção "Coleção de experiências" (eyebrow "Inspire-se" preservada;
   título trocado de "Curation of Moments"). Lista de cards (`h-64 md:h-80`) montada por `ITENS`:
   concatena `PASSEIOS_DESTAQUE` (`src/lib/passeios.ts` — conteúdo editorial fixo dos passeios com
@@ -8524,7 +8530,8 @@ telas da fase exigem conta logada; a migration `20261026b` ainda não estava apl
   `f.moeda`/`f.comprimento`/`f.data` (saíram os `Intl.NumberFormat('pt-BR')` locais). Ordenação de estados e
   cidades com `localeCompare` no idioma. O rascunho do chat de venda (`Venda.chat.rascunho`) sai no idioma do
   cliente. A exceção `components/home/search/venda/**` saiu do ESLint.
-- **Passeios:** `app/passeios/_components/Artigo.tsx` — `LayoutArtigo` (hero com `Passeios.<slug>.titulo`),
+- **Passeios** (*substituído pelo §131 em 18/12/2026 — os textos das matérias foram para o banco*):
+  `app/passeios/_components/Artigo.tsx` — `LayoutArtigo` (hero com `Passeios.<slug>.titulo`),
   `Figura`, `PorQueBoatzy` (`ArtigoPasseio.porQue.*`, 6 itens; Campeche mantém lista própria de 5), `CtaPasseio`,
   `metadadosPasseio(slug)` e `marcacao` (`<b>`, `<em>` em `t.rich`).
 - **Ajuda:** `FaqContent` — perguntas em `Ajuda.faq.<id>.{pergunta,resposta}` e categorias em
@@ -10645,7 +10652,8 @@ Objetivo: o site público ser encontrado no Google/Bing e compartilhado bem no F
 - `/embarcacoes/[id]` redireciona com **308** (`permanentRedirect`) para `/embarcacoes/[id]/roteiros`.
 
 ### 123.2 Sitemap — `src/app/sitemap.ts` (`revalidate = 3600`)
-Home, `/passeio-de-lancha/<regiao>`, `/buscar`, `/experiencias`, `/passeios/<slug>`, `/vendas`, institucionais e o
+Home, `/passeio-de-lancha/<regiao>`, `/buscar`, `/experiencias`, `/passeios/<slug>` (do banco, com `lastModified` e
+imagens — §131.5), `/vendas`, institucionais e o
 catálogo vivo: roteiros `ativo` (`/roteiros/<id>`, `lastModified = updated_at`, até 5 imagens — image sitemap),
 embarcações `status = 'ativo'` (`/embarcacoes/<id>/roteiros`), anúncios `anuncio_venda.status = 'ativo'`
 (`/vendas/<id>`) e operadores com página pública (`listarOperadoresPublicos()` em `src/lib/operador.ts`, mesma regra
@@ -10676,7 +10684,8 @@ de `getOperadorPublico`).
 
 ### 123.4 Páginas-pilar — `src/app/passeio-de-lancha/[regiao]/page.tsx`
 - Config em `src/lib/passeio-de-lancha.ts` (`REGIOES_LANCHA`: `florianopolis` filtra `municipios.nome =
-  'Florianópolis'`; `santa-catarina` filtra UF `SC`; `imagem` OG, `imagemHero`, `destinos`). `generateStaticParams`
+  'Florianópolis'`; `santa-catarina` filtra UF `SC`; `imagem` OG, `imagemHero`). Os guias de destino vêm do banco
+  (`experiencia.regioes_pilar`, §131.4) — `destinos` saiu da config em 18/12/2026. `generateStaticParams`
   + `dynamicParams = false` (região desconhecida → 404).
 - Conteúdo: hero com H1, trilha visível, "a partir de" (menor `preco_minimo_cliente` dos roteiros listados),
   grade de roteiros (`getRoteirosParaSeo` em `src/lib/roteiros-seo.ts` + `GradeRoteiros` em
@@ -10686,12 +10695,11 @@ de `getOperadorPublico`).
   os 5 guias; H1 da home = `Hero.sobretitulo` ("Passeios de lancha em Florianópolis com reserva 100% online").
 - Rodapé: links "Passeio de lancha em Florianópolis / Santa Catarina" em Explorar.
 
-### 123.5 Guias de destino — `src/app/passeios/_components/Artigo.tsx`
-- `metadadosPasseio(slug)`: título `ArtigoPasseio.<slug>.seoTitulo` ("Passeio de Lancha na/no … | Boatzy"),
-  canonical `/passeios/<slug>`, `og:type article`, imagem `/images/og/<slug>.jpg`.
-- `LayoutArtigo`: trilha visível, JSON-LD Article (about = `Passeio.destino`, novo campo em `src/lib/passeios.ts`) e
-  Breadcrumb; ao final, até 3 roteiros de SC (os que citam o destino no nome primeiro — `TERMOS_DESTINO`) e links
-  para as páginas-pilar.
+### 123.5 Guias de destino — `src/app/passeios/[slug]/page.tsx`
+> **18/12/2026:** os guias saíram das páginas fixas (`_components/Artigo.tsx`, `src/lib/passeios.ts`,
+> `TERMOS_DESTINO`) e passaram a ser matérias do banco, editadas no admin — ver **§131**. URLs, título focado na busca,
+> `og:type article`, imagem `/images/og/<slug>.jpg`, Article + Breadcrumb e os 3 roteiros relacionados continuam,
+> agora com datas, palavras-chave, destino estruturado, vídeos e FAQ (§131.5).
 
 ### 123.6 Idioma para robôs — `src/i18n/config.ts` (`ehRobo`), `src/i18n/request.ts`
 User-agent de buscador/pré-visualização (Googlebot, Bingbot, facebookexternalhit, WhatsApp, Telegram, Applebot,
@@ -11425,3 +11433,133 @@ concluída, constraints e permissões). Os testes da C1, C2 e C3 continuam passa
 - Remarcação e escolha da Garantia Clima: Fase D. Hoje "clima" = cancelamento com 100% pelo suporte.
 - Multa ao gestor que cancela (G06) e texto jurídico final (D16): Fase E.
 - Reembolso de opcional não fornecido: não entrou.
+
+## 131. Conteúdo do site — Experiências (matérias editoriais no banco) (18/12/2026)
+
+PRD §6.19. As 5 matérias de `/passeios/<slug>` (antes páginas fixas em `src/app/passeios/<slug>/page.tsx` com textos em
+`messages/*/passeios-artigos.json`) passam a vir da tabela `experiencia`, editadas no admin. **As URLs não mudaram**
+(`/passeios/<slug>`, já indexadas). Removidos: as 5 páginas fixas, `src/app/passeios/_components/Artigo.tsx`,
+`src/lib/passeios.ts` (`PASSEIOS_DESTAQUE`, `SlugPasseio`), `TERMOS_DESTINO` (`roteiros-seo.ts`), `destinos`
+(`passeio-de-lancha.ts`), os blocos por slug de `ArtigoPasseio`, o namespace `Passeios` e `PasseioDeLancha.comum.destinos`.
+
+### 131.1 Banco
+- **`20261223_experiencias.sql`** (estrutura) e **`20261223b_experiencias_conteudo.sql`** (as 5 matérias que já estavam
+  no site, nos 3 idiomas, com 65 blocos — `ON CONFLICT (slug) DO NOTHING`). Aplicar nesta ordem. Validadas no PGlite
+  (26 verificações: seed, constraints, coluna gerada, gatilho, RLS, idempotência).
+- Tabela `public.experiencia`:
+  - `id uuid`, `slug` (único, `^[a-z0-9]+(-[a-z0-9]+)*$`, ≤ 100), `slugs_anteriores text[]` (endereços antigos que
+    redirecionam com 301; índice GIN).
+  - `status` (`rascunho` | `publicado`), `ordem int` (menor primeiro em todo o site), `mostrar_na_home bool`,
+    `regioes_pilar text[]` (⊆ `florianopolis`, `santa-catarina`).
+  - Destino: `destino` (1–120), `cidade`, `uf` (`^[A-Z]{2}$`), `latitude`/`longitude numeric(9,6)` (as duas ou nenhuma),
+    `termos_roteiros text[]` (palavras buscadas no nome dos roteiros para "passeios relacionados").
+  - Imagens: `imagem_capa` (+ `_largura`/`_altura`) e `imagem_og` (+ dimensões; opcional, 1200×630).
+  - `textos jsonb` — `{ "pt-BR": {titulo, tituloCurto, resumo, seoTitulo, metaDescricao, altCapa, palavrasChave[]}, "en-US": …, "es": … }`.
+  - `blocos jsonb` — array de blocos (§131.2).
+  - `titulo text GENERATED ALWAYS AS (textos #>> '{pt-BR,titulo}') STORED` (busca e ordenação no admin).
+  - `publicado_em` (primeira publicação; mantida nas edições), `criado_em`, `atualizado_em` (gatilho
+    `financeiro_set_atualizado_em`), `criado_por`/`atualizado_por` → `users`.
+  - CHECK `experiencia_publicada_completa`: publicada exige `publicado_em` e `imagem_capa`.
+- RLS ligada + GRANTs da Data API. Policy `experiencia_leitura_publicada` (SELECT, anon/authenticated) só para
+  `status = 'publicado'`. Escrita só pelo servidor (`supabaseAdmin`) nas actions do admin.
+- Seed: `publicado_em` = data em que cada página entrou no git; coordenadas em branco (preencher no admin);
+  `metaTitulo` antigo da Ilha do Campeche (não usado) não foi migrado.
+
+### 131.2 Modelo — `src/lib/experiencias/modelo.ts` (puro; cliente e servidor)
+- Texto por idioma com **volta ao português campo a campo** (`textoNoIdioma`, `listaNoIdioma`, `faqNoIdioma`,
+  `textosNoIdioma` — `tituloCurto`/`seoTitulo`/`altCapa` caem no título; `metaDescricao` no resumo).
+- Blocos (`Bloco`, `TIPOS_BLOCO`, `INFO_BLOCO`), todos com `id` (`[a-z0-9]{4,16}`):
+  `paragrafo` (texto) · `titulo` (`nivel` 2|3) · `lista` (`ordenada`, itens) · `imagem` (`url`, dimensões, `alt`,
+  `legenda`) · `video` (`url` YouTube/Vimeo, `titulo`, `legenda`) · `destaque` (título opcional + texto) · `faq`
+  (título opcional + perguntas) · `porque_boatzy` (título + introdução + lista padrão `ArtigoPasseio.porQue.*`) ·
+  `cta` (título + texto + botão "Buscar embarcações").
+- Marcação inline nos textos: `**negrito**`, `*itálico*`, `[link](/caminho)` (renderizada por `TextoRico`).
+- `videoDeUrl(url)`: YouTube (`watch`, `youtu.be`, `shorts`, `embed`, `live`, `m.`) → embed
+  `youtube-nocookie.com` + miniatura `i.ytimg.com/vi/<id>/hqdefault.jpg`; Vimeo → `player.vimeo.com`. Outros
+  domínios → `null`.
+- `normalizarExperiencia(unknown)` (corta tamanhos — `LIMITES` —, descarta tipos/idiomas desconhecidos) e
+  `errosExperiencia(d, imagemAceita)`: rascunho exige slug, título pt (≥ 5), destino, UF e formatos; **publicar** exige
+  em pt título curto, resumo, título e descrição para o Google, alt da capa, capa, ≥ 1 parágrafo e cada bloco preenchido.
+  Erros de bloco vêm como `campo = 'bloco:<id>'`. `pendenciasTraducao(d, idioma)` conta campos sem tradução.
+- `slugificar` (acentos fora, apóstrofo vira hífen: "Caixa d'Aço" → `caixa-d-aco`), `contarPalavras`,
+  `minutosDeLeitura`, `urlsDeImagens`.
+- Simulação (fora do repo): as 5 matérias do seed passam na validação de publicação e não perdem nada na normalização.
+
+### 131.3 Servidor, upload e admin
+- `src/lib/experiencias/server.ts` (server-only): `listarExperienciasPublicadas({ home?, regiao? })` (ordem, título;
+  erro → `[]`), `buscarExperienciaPorSlug` (`React.cache`; `{ experiencia }` em qualquer status, `{ redirecionar }`
+  para slug antigo de publicada, ou `null`), `cartaoExperiencia(e, idioma)` → `CartaoExperiencia`,
+  `listarExperienciasAdmin({ q, status })` (ilike em título/slug/destino/cidade), `obterExperienciaPorId`,
+  `tabelaExperienciasDisponivel`.
+- Upload: `POST /api/administrator/conteudo/upload` → `processarUploadImagemExperiencia`
+  (`src/lib/experiencias/upload-server.ts`): só admin; `preparar` (URL assinada do R2, JPG/PNG/WEBP até
+  `MAX_IMAGE_SIZE_MB`) e `confirmar` (confere a assinatura binária). Chave
+  `conteudo/experiencias/<id>/<rand8>-<nome>.<ext>`. `imagemExperienciaAceita(url)` aceita esse prefixo do storage ou
+  `/images/...` do próprio site. O cliente usa `enviarImagem` (agora exportada de `src/lib/galeria-upload.ts`).
+- Actions (`src/app/administrator/(admin)/conteudo/experiencias/actions.ts`):
+  - `salvarExperiencia({ id, atualizadoEmBase, dados })` → `{ ok, id, slug, atualizadoEm }` | `{ ok: false, error, erros? }`.
+    Normaliza e valida; recusa edição concorrente (compara `atualizado_em`); recusa slug em uso; ao mudar o slug de
+    uma publicada, guarda o antigo em `slugs_anteriores` (e o tira de outras matérias se for reaproveitado);
+    `publicado_em` só na primeira publicação; auditoria `experiencia.criar`/`experiencia.editar`
+    (`financeiro_auditoria`); imagens que saíram da matéria são apagadas do storage depois da resposta (`after`).
+  - `excluirExperiencia(id)`: auditoria `experiencia.excluir` e apaga as imagens.
+  - Ambas revalidam `/administrator/conteudo` (layout), `/`, `/experiencias`, `/passeios/<slug>` (o endereço novo e
+    o anterior, quando mudou), `/passeio-de-lancha/[regiao]` e `/sitemap.xml`.
+- Menu: item **CONTEÚDO DO SITE** (`Newspaper`) com submenu **Experiências** no `AdminSidebar` (tipo `ItemMenu` ganhou
+  `filhos?`; submenu sempre visível, indentado, com `aria-current`). `/administrator/conteudo` redireciona para
+  Experiências. Cabeçalho e abas em `conteudo/_components/ConteudoAbas.tsx` (novas seções entram em `ABAS`).
+- Telas:
+  - `/administrator/conteudo/experiencias`: busca (GET `q`) + filtro (`status`), contagem, linhas com miniatura,
+    status, Home, páginas-pilar, ordem, endereço, local, "Atualizada em" (`formatarDataHora`) e ações Editar,
+    Ver no site/Pré-visualizar e Excluir (`BotaoExcluirExperiencia`, com confirmação). Aviso se a tabela não existe.
+  - `/nova` (id gerado no servidor, `proximaOrdem` = maior ordem + 1) e `/[id]` → `FormExperiencia` (cliente):
+    seletor de idioma com contagem de pendências (pt-BR obrigatório; nos outros, o texto pt aparece como sugestão);
+    **Capa e chamada** (capa, alt, título, título curto, resumo); **Conteúdo** (`EditorBlocos`: adicionar no fim ou
+    abaixo de qualquer bloco, mover, duplicar, remover); **Google e compartilhamento** (endereço gerado do destino até
+    ser editado, título e descrição com contador do ideal 60/155, prévia do resultado do Google, palavras-chave,
+    imagem 1200×630); **Publicação** (rascunho/publicada, mostrar na home, ordem, páginas-pilar); **Destino**
+    (destino, cidade, UF, latitude/longitude, termos dos passeios relacionados). Barra de salvar fixa no rodapé,
+    erros por campo, aviso ao sair com alterações. `CampoImagem` envia na hora e grava largura × altura.
+
+### 131.4 Site público
+- `/passeios/[slug]` (`src/app/passeios/[slug]/page.tsx`, dinâmica):
+  - slug inválido/inexistente → 404; slug antigo → `permanentRedirect` (301); **rascunho só para admin**, com faixa
+    "Rascunho" e `noindex`.
+  - Hero com trilha, H1, data de publicação/atualização (`<time dateTime>`) e tempo de leitura; blocos
+    (`BlocosExperiencia`); passeios relacionados (`getRoteirosParaSeo({ uf, termos, limite: 3 })`); "Outras
+    experiências" (3 seguintes na ordem, circular); links das páginas-pilar.
+  - Componentes em `src/components/experiencias/`: `BlocosExperiencia` (servidor; títulos com âncora `id`
+    slugificada, imagens `next/image` com `figcaption`, `porque_boatzy` com `t.rich`), `TextoRico` (react-markdown só
+    com `p/strong/em/a`; link interno → `next/link`, externo → nova aba `noopener noreferrer`),
+    `VideoExperiencia` (cliente; YouTube como "fachada": miniatura + botão, iframe nocookie só no clique; Vimeo com
+    iframe `loading="lazy"`), `CartaoExperienciaGrade`.
+- Textos fixos em `messages/*/passeios-artigos.json` (`ArtigoPasseio`): `porQue.*`, `buscarEmbarcacoes`,
+  `publicadoEm`, `atualizadoEm`, `leitura`, `outrasTitulo`, `verTodas`, `faqTitulo`, `assistirVideo`, `rascunho`.
+- `/experiencias`: lista do banco (a primeira é o destaque); JSON-LD ItemList + Breadcrumb.
+- Home: `MomentsSection` (servidor; `mostrar_na_home`) → `MomentsCarrossel` (cliente, o carrossel de antes); some se
+  não houver matéria. `PasseiosLanchaSection` lista os destinos do banco.
+- Páginas-pilar: seção de guias de destino lê `listarExperienciasPublicadas({ regiao })`; some se vazia.
+- `next.config.ts`: `i.ytimg.com` em `images.remotePatterns`.
+
+### 131.5 SEO
+- Metadados (`metadadosPagina`, `src/lib/seo.ts`, que ganhou `palavrasChave` → `keywords` e `artigo`): `title`
+  absoluto = título para o Google; description; canonical `/passeios/<slug>`; Open Graph **`article`** com
+  `publishedTime`, `modifiedTime`, `section`, `tags` e `authors`; imagem OG (ou capa) com dimensões reais; Twitter
+  `summary_large_image`; `robots` noindex em rascunho.
+- JSON-LD (`src/lib/seo-schema.ts`):
+  - `schemaArtigo` (reescrita): `Article` com `@id`, `headline` (≤ 110), `description`, todas as imagens,
+    `datePublished`/`dateModified`, `inLanguage`, `author`/`publisher` Organization, `mainEntityOfPage`,
+    `isPartOf` WebSite, `keywords`, `articleSection`, `wordCount`, `about` e `contentLocation` =
+    `TouristDestination` (nome, `PostalAddress` cidade/UF/BR, `geo` quando há coordenadas, `containedInPlace`) e
+    `video` (`schemaVideo` → `VideoObject` com nome, descrição, miniatura, `embedUrl`, `uploadDate`).
+  - `BreadcrumbList` (Início › Experiências › título curto) e `FAQPage` quando há bloco de perguntas.
+- Sitemap: cada matéria publicada com `lastModified = atualizado_em` e **todas as imagens** (image sitemap).
+- Na página: um H1, H2/H3 com âncoras, `alt` em toda imagem, links internos (outras experiências, pilares,
+  roteiros), datas visíveis.
+- Robôs continuam recebendo pt-BR (§123.6); traduções servem a quem navega em inglês/espanhol.
+
+### 131.6 Pendências
+- **Aplicar `20261223_experiencias.sql` e depois `20261223b_experiencias_conteudo.sql`** antes do deploy. Sem elas, a
+  home e `/experiencias` ficam sem matérias e `/passeios/<slug>` dá 404.
+- Imagens órfãs: imagens enviadas numa matéria nova que nunca foi salva ficam no storage.
+- Tradução automática (en/es) a partir do português: não entrou.
